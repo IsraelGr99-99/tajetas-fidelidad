@@ -5,12 +5,25 @@
   --cream: #f5ebe6;
   --mustard: #d48c46;
   --clay: #a65d46;
+  --clay-strong: #854735;
   --ink: #241914;
 }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--cream); color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+body { margin: 0; min-width: 320px; background: var(--cream); color: var(--ink); font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; }
 .grain { background-image: radial-gradient(rgba(61,44,36,.08) .7px, transparent .7px); background-size: 7px 7px; }
 .stamp { border: 1px solid rgba(61,44,36,.24); letter-spacing: .16em; }
+.eyebrow { color: var(--clay-strong); font-size: .7rem; font-weight: 700; letter-spacing: .2em; line-height: 1.4; text-transform: uppercase; }
+.status { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 999px; padding: .45rem .7rem; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.status-demo { border-color: rgba(133,71,53,.28); background: rgba(166,93,70,.1); color: var(--clay-strong); }
+.status-blocked { border-color: rgba(61,44,36,.16); background: rgba(61,44,36,.06); color: rgba(61,44,36,.58); }
+button, a, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
+button:disabled, input:disabled { cursor: not-allowed; }
+.skip-link { position: fixed; left: 1rem; top: 1rem; z-index: 50; transform: translateY(-160%); border-radius: 999px; background: var(--tobacco); color: var(--cream); padding: .75rem 1rem; font-size: .875rem; font-weight: 700; transition: transform .2s ease; }
+.skip-link:focus { transform: translateY(0); }
+::selection { background: var(--mustard); color: var(--tobacco); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
