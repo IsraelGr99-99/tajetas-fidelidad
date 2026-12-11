@@ -19,7 +19,7 @@ Diseñar una experiencia clara, atractiva y profesional para Loyalty de iautomex
 
 - Editar `supabase/**`, `src/actions/**`, `src/domain/**`, `src/lib/**`, `tests/db/**`, políticas RLS, RPC, migraciones, seeds o tablas. No ejecutar SQL ni tocar ningún proyecto Supabase, Storage o datos reales/ficticios.
 - Cambiar lógica de caja, precios, costos, stock, recetas, sellos, elegibilidad, permisos, roles, autenticación, MFA, consentimiento, privacidad o validaciones. No modificar importes ni hacer que una operación aparente éxito si el servidor no lo confirmó.
-- Cambiar rutas, redirecciones, parámetros, nombres de variables de entorno, API, integraciones, pagos, impresoras o archivos de configuración/dependencias. No instalar paquetes ni añadir librerías de animación sin autorización explícita del propietario y la justificación exigida en `docs/decisiones.md`.
+- Cambiar rutas, redirecciones, parámetros, nombres de variables de entorno, API, integraciones, pagos, impresoras o archivos de configuración/dependencias. No modificar `package.json` ni el lockfile, ni añadir librerías sin autorización explícita del propietario y la justificación exigida en `docs/decisiones.md`. `npm ci` para instalar las dependencias ya declaradas en este worktree sí está permitido.
 - Eliminar avisos de datos simulados, seguridad, accesibilidad, estados de error o información legal. No sustituir el piloto legado por la demo ni mezclar información de empresas.
 - Entrar con credenciales ajenas, copiar secretos, usar datos personales en capturas, aplicar cambios a Hostinger, publicar el sitio, hacer `push`, merge o PR, o cambiar `main`/`integration`, salvo instrucción directa posterior del propietario.
 
