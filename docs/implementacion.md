@@ -10,7 +10,9 @@
 
 ## Wallets
 
-Apple requiere Apple Developer Program, Pass Type ID y certificado de Pass Type. Google requiere una cuenta de Google Wallet API, issuer aprobado para producción y una cuenta de servicio. Las integraciones se implementarán detrás de interfaces para que el producto muestre “no configurado” cuando falten estos valores.
+Apple requiere Apple Developer Program, Pass Type ID y certificados de Pass Type/WWDR. Google requiere una cuenta de Google Wallet API, issuer aprobado para producción y una cuenta de servicio. La implementación actual está en `src/server/wallets`: valida la configuración y expone estados seguros para que el servidor responda “no configurado” cuando falten valores. No emite pases ni simula emisión.
+
+La referencia completa de variables, formatos y manejo de secretos está en [docs/wallets.md](wallets.md). Las variables deben existir únicamente en el entorno del servidor; nunca deben tener prefijo `NEXT_PUBLIC_` ni aparecer en logs, errores, documentación o respuestas HTTP.
 
 ## Dominio y despliegue
 
