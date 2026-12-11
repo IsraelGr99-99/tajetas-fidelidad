@@ -4,7 +4,7 @@ Sistema de fidelidad digital para el piloto de Café Nómada en San Pedro Cholul
 
 ## Estado actual
 
-Etapa 1 completada: base Next.js + TypeScript estricto, landing responsive y configuración de entorno sin secretos. La landing es una vista de producto; no simula registros, sellos ni integraciones Wallet.
+Etapa 1 completada: base Next.js + TypeScript estricto, landing responsive y primera vertical UI para portal cliente (`/cliente`) y consola empleado (`/empleado`). Las dos superficies usan estados explícitos de demo/no configurado: no hay autenticación, datos reales, ledger, registro de visitas ni integraciones Wallet.
 
 ## Ejecutar localmente
 
@@ -24,6 +24,8 @@ npm run dev
 ## Próximo bloque
 
 La siguiente etapa implementará migraciones de Supabase con empresas, sucursales, usuarios, campañas versionadas, ledger append-only, idempotencia y políticas RLS. Las credenciales no son necesarias para escribir las migraciones; sí lo serán para ejecutar y verificar contra un proyecto real.
+
+La UI queda preparada para conectar esas capacidades sin presentar acciones exitosas antes de tener autenticación, negocio, sucursal, campaña y RPC configurados.
 
 ## Límites declarados
 
