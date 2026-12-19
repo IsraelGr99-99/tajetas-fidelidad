@@ -44,3 +44,11 @@ Esto **no** está configurado por la CI ni por ningún agente. Hazlo a mano cuan
 6. Guarda y prueba con un PR que rompa algo a propósito, como una prueba fallida. El botón de fusionar debe quedar bloqueado.
 
 Opcional, en **Settings → Code security**: activa *Secret scanning* y *Push protection*. Son gratuitos en repositorios públicos; en privados dependen del plan. Activa también *Dependabot alerts*.
+
+## Falsos positivos de gitleaks
+
+`.gitleaksignore` lista huellas exactas (`commit:archivo:regla:línea`) de coincidencias revisadas a mano que no son secretos. No se desactivan reglas ni rutas completas. Antes de agregar una huella, revisa el contenido sin copiar el valor y anota aquí el motivo.
+
+| Fecha | Huella | Motivo |
+|---|---|---|
+| 2026-12-18 | `79e3927…:src/server/wallets/config.ts:private-key:119` | Validación de formato con el texto literal del encabezado PEM; no contiene llave. Solo en la etiqueta archivada `wallet-adapters`. |
