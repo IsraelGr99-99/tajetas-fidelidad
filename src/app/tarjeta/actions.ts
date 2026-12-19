@@ -13,7 +13,6 @@ import { googleWalletConfig, saveUrl } from "@/lib/wallet/google";
 import { createGoogleWalletPass, syncGoogleWallet } from "@/lib/wallet/sync";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { customerEnrollmentOpen } from "@/lib/customer/availability";
 
 export type FormState = { error: string | null };
 
@@ -23,7 +22,7 @@ export type FormState = { error: string | null };
  */
 export async function enrollAction(businessSlug: string, _prev: FormState, formData: FormData): Promise<FormState> {
   if (!isValidBusinessSlug(businessSlug)) return { error: "Negocio inválido." };
-  if (!customerEnrollmentOpen(businessSlug)) return { error: "El registro para este negocio aún no está habilitado." };
+  // El cierre del alta por negocio lo decide la RPC (`enrollment_closed`, ADR-033).
   const name = displayNameSchema.safeParse(String(formData.get("displayName") ?? ""));
   if (!name.success) return { error: name.error.issues[0]?.message ?? "Revisa tu nombre." };
   if (formData.get("privacy") !== "on") return { error: "Para crear tu tarjeta necesitas aceptar el aviso de privacidad." };
@@ -180,6 +179,7 @@ export async function reactivateMyAccountAction(businessSlug: string, _prev: For
   const { data, error } = await supabase.rpc("reactivate_my_customer_account", {
     p_business_slug: businessSlug, p_privacy_version: PRIVACY_VERSION,
   });
+  if (!error && data?.code === "enrollment_closed") return { error: rpcErrorMessage(data.code) };
   if (error || !data?.ok) return { error: "No pudimos reactivar tu tarjeta. Inténtalo de nuevo." };
   revalidatePath(customerPaths(businessSlug).card);
   redirect(`${customerPaths(businessSlug).card}?reactivada=1`);

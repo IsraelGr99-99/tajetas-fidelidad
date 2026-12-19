@@ -29,6 +29,7 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   contact_already_enrolled: "Ese correo o teléfono ya tiene una tarjeta. Inicia sesión con él.",
   business_not_found: "No encontramos la cafetería.",
   not_enrolled: "Aún no tienes tarjeta.",
+  enrollment_closed: "Este negocio todavía no acepta registros de clientes. Pregunta en el mostrador cuándo abrirá su programa.",
   duplicate_name: "Ya existe un registro con ese nombre.",
   last_active_branch: "Debe quedar al menos una sucursal activa.",
   branch_required: "Asigna al menos una sucursal.",

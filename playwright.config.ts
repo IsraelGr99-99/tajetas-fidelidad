@@ -35,5 +35,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Marca el servidor de pruebas: fuera de "producción estricta" (src/lib/security/deployment.ts),
+    // así el límite por dispositivo no exige la cabecera de IP del hosting.
+    env: { E2E: "true" },
   },
 });

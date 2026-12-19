@@ -78,15 +78,26 @@ export type Json = Record<string, unknown>;
 export class TestDb {
   private constructor(readonly pg: PGlite) {}
 
-  static async create(options: { storage?: boolean; seed?: boolean } = {}): Promise<TestDb> {
+  /**
+   * `stopBefore` deja la base justo antes de esa migración (sin seed), para probar
+   * cómo se aplica sobre datos ya existentes con `applyMigration`.
+   */
+  static async create(options: { storage?: boolean; seed?: boolean; stopBefore?: string } = {}): Promise<TestDb> {
     const pg = new PGlite();
     await pg.exec(SUPABASE_STUB);
     if (options.storage) await pg.exec(STORAGE_STUB);
     for (const file of readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort()) {
+      if (options.stopBefore && file >= options.stopBefore) break;
       await pg.exec(readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
     }
-    if (options.seed !== false) await pg.exec(readFileSync(path.join(ROOT, "supabase/seed.sql"), "utf8"));
+    if (options.seed !== false && !options.stopBefore) await pg.exec(readFileSync(path.join(ROOT, "supabase/seed.sql"), "utf8"));
     return new TestDb(pg);
+  }
+
+  /** Aplica una migración concreta (como superusuario). */
+  async applyMigration(file: string) {
+    await this.pg.exec("reset role;");
+    await this.pg.exec(readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
   }
 
   /** Ejecuta como superusuario (equivale a migraciones/seed; omite RLS). */
