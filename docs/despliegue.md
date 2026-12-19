@@ -25,7 +25,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `GOOGLE_WALLET_MODE` | `demo` (hasta que Google apruebe la emisión pública) | no |
 | `GOOGLE_WALLET_LOGO_URL` | la de `.env.local` (bucket `marca`) | no |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ver paso 4 | no |
-| `REQUIRE_CAPTCHA` | `true`. Con ella, el build y el arranque fallan si falta la Site Key de Turnstile (H-20). Debe estar definida **también al compilar** para que el error aparezca en el log del build | no |
+| `REQUIRE_CAPTCHA` | `true`. Con ella, el build y el arranque fallan si falta la Site Key de Turnstile (H-20). Debe estar definida **también al compilar** para que el error aparezca en el log del build. `next start` también lee `next.config.mjs`: deja `NEXT_PUBLIC_TURNSTILE_SITE_KEY` definida en el entorno de ejecución, no solo en el build | no |
 | `TRUSTED_IP_HEADER` | la cabecera con la IP real que **reescribe** tu hosting (Vercel: `x-vercel-forwarded-for`; Cloudflare: `cf-connecting-ip`). Obligatoria: sin ella, o si la cabecera no llega, el personal no puede pedir códigos (H-19). En Hostinger está **sin verificar**: confírmala con soporte o inspeccionando una petición antes de publicar | no |
 
 No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y desactivan la exigencia de `TRUSTED_IP_HEADER`. `ENABLE_MULTI_BUSINESS_ENROLLMENT` ya no existe: el alta de clientes de cada negocio la decide `businesses.customer_enrollment_open` en la base (ADR-033).
