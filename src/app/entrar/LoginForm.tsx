@@ -6,6 +6,7 @@ import { OTP_MAX_LENGTH, emailSchema, otpSchema } from "@/domain/customer/contac
 import { checkStaffCodeAction } from "@/actions/staff-login";
 import { MfaChallenge, needsSecondFactor } from "@/components/staff/Mfa";
 import { Captcha, CAPTCHA_SITE_KEY } from "@/components/ui/Captcha";
+import { useHydrated } from "@/components/ui/useHydrated";
 import { captchaFailedMessage } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -36,6 +37,7 @@ export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("password");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const hydrated = useHydrated();
   const errorId = useId();
   const hintId = useId();
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -215,7 +217,7 @@ export function LoginForm({ next }: { next: string }) {
           </div>
           <Captcha onToken={setCaptcha} resetKey={captchaReset} />
           {feedback}
-          <button type="submit" disabled={busy} className={submitClass}>
+          <button type="submit" disabled={busy || !hydrated} className={submitClass}>
             {busy ? <Spinner /> : null}
             {status.kind === "submitting" ? "Verificando…" : status.kind === "success" ? "Entrando…" : "Iniciar sesión"}
           </button>
@@ -250,7 +252,7 @@ export function LoginForm({ next }: { next: string }) {
             />
           </div>
           {feedback}
-          <button type="submit" disabled={busy} className={submitClass}>
+          <button type="submit" disabled={busy || !hydrated} className={submitClass}>
             {busy ? <Spinner /> : null}
             {busy ? "Verificando…" : "Entrar"}
           </button>
@@ -267,7 +269,7 @@ export function LoginForm({ next }: { next: string }) {
           </div>
           <Captcha onToken={setCaptcha} resetKey={captchaReset} />
           {feedback}
-          <button type="submit" disabled={busy} className={submitClass}>
+          <button type="submit" disabled={busy || !hydrated} className={submitClass}>
             {busy ? <Spinner /> : null}
             {busy ? "Enviando…" : "Enviarme el código"}
           </button>
