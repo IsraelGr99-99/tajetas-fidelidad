@@ -46,6 +46,16 @@ El auditor volvió a revisar los commits de corrección:
   - **N4:** el límite por dispositivo usa solo la cabecera de confianza del hosting (`TRUSTED_IP_HEADER`).
   - **B2:** los bloqueos se toman en orden de `id` para evitar interbloqueos.
 
+## Endurecimiento de acceso (2026-12-18, ADR-033)
+
+Hallazgos H-07 (parte técnica), H-19 y H-20 de la auditoría del 18/12/2026:
+
+- **H-07 · Alta de clientes por negocio.** La decide `businesses.customer_enrollment_open` (falso por defecto) dentro de las RPC `enroll_customer`, `enroll_customer_with_birthday` y `reactivate_my_customer_account`, que responden `enrollment_closed` si está cerrada. Llamarlas directo con la llave publicable ya no salta el cierre. Solo `service_role` o una migración pueden abrirla. La UI lo traduce como “Este negocio todavía no acepta registros de clientes”. Pendiente: aviso de privacidad versionado por negocio.
+- **H-19 · IP de confianza.** En producción estricta (`NODE_ENV=production` sin `CI` ni `E2E`), si `TRUSTED_IP_HEADER` falta o la cabecera no llega, `checkStaffCodeAction` rechaza la solicitud con un mensaje genérico. Ya no agrupa a todos en el cubo `desconocido`. El nombre de la cabecera se valida con zod en `src/lib/env.ts`. **Nunca** definas `CI` ni `E2E` en el hosting: desactivan esta regla. Elige una cabecera que el proxy del hosting **reescriba** siempre; una que el navegador pueda enviar (`x-forwarded-for` sin proxy que la limpie) es falsificable.
+- **H-20 · CAPTCHA obligatorio.** Con `REQUIRE_CAPTCHA=true`, `next build` y el arranque del servidor fallan si falta `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. El control real es el CAPTCHA activado en **Supabase Auth** (Attack Protection), que valida el token en cada petición de Auth. El filtro `checkStaffCodeAction` es **experiencia de uso, no una barrera**: con la llave publicable cualquiera puede llamar `signInWithOtp({shouldCreateUser:true})` directo, y solo el CAPTCHA de Supabase y sus límites lo frenan.
+
+Pruebas: `tests/db/enrollment-closed.test.ts`, `src/lib/security/deployment.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts`.
+
 ## Controles vigentes
 
 | Amenaza | Control | Verificación |
@@ -57,7 +67,8 @@ El auditor volvió a revisar los commits de corrección:
 | Doble acreditación o canje | Idempotencia, folio único por sucursal (HMAC), `FOR UPDATE`, CHECK ≥ 0 | `loyalty.test.ts` |
 | Fraude interno | Sin auto-acreditación; acreditar sin QR exige gerente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
 | Robo de credenciales de administración | MFA TOTP con `aal2` para administrar | `audit-fixes.test.ts` |
-| Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile (activar) | `staff-login.test.ts` |
+| Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile en Supabase Auth (activar), exigido en el build con `REQUIRE_CAPTCHA=true`; límite por dispositivo que falla cerrado sin IP de confianza | `staff-login.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts` |
+| Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna solo modificable por `service_role` | `enrollment-closed.test.ts` |
 | XSS | CSP con nonce y `strict-dynamic`; sin HTML de usuarios; el QR es SVG generado en el servidor | `landing.spec.ts` (sin violaciones de CSP) |
 | Clickjacking y sniffing | `frame-ancestors 'none'`, `nosniff`, HSTS | `landing.spec.ts` |
 | Alteración del historial | Triggers append-only (ledger, auditoría, versiones de campaña) para los roles de la app | `security.test.ts` |
@@ -65,7 +76,8 @@ El auditor volvió a revisar los commits de corrección:
 | Datos temporales | `private.cleanup_ephemeral()` cada hora con pg_cron | `audit-fixes.test.ts` |
 
 ## Pendientes antes de producción
-- Activar CAPTCHA en Supabase y definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- Activar CAPTCHA en Supabase, definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `REQUIRE_CAPTCHA=true` en producción.
+- Definir `TRUSTED_IP_HEADER` con la cabecera que el hosting reescribe y comprobarla en Hostinger (sin ella, el personal no puede pedir códigos en producción).
 - Hacer obligatoria la MFA para owner/admin (hoy es opcional y se recomienda en Cuenta).
 - Pruebas de concurrencia con varias conexiones contra Supabase. PGlite usa una sola, así que las carreras de bloqueo no se pudieron reproducir.
 - Alertas: barista con proporción alta de sellos, ajustes grandes, reversos de canje.

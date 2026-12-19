@@ -38,6 +38,8 @@ test("un cliente puede tener tarjetas independientes y borrar solo una", async (
   await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [owner.userId]);
   const created = await db.rpc(owner.userId, "create_demo_business", ["reposteria-luna", "Repostería Luna", "Principal"], "aal2");
   expect(created.ok).toBe(true);
+  // Los negocios nuevos nacen con el alta cerrada; solo service_role la abre.
+  await db.service("update public.businesses set customer_enrollment_open = true where slug = 'reposteria-luna'");
   const customer = await db.createCustomer();
   const second = await db.rpc(customer.userId, "enroll_customer", ["reposteria-luna", "Cliente", "2026-10-23"]);
   expect(second.ok).toBe(true);

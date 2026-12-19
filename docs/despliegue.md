@@ -25,6 +25,10 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `GOOGLE_WALLET_MODE` | `demo` (hasta que Google apruebe la emisión pública) | no |
 | `GOOGLE_WALLET_LOGO_URL` | la de `.env.local` (bucket `marca`) | no |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ver paso 4 | no |
+| `REQUIRE_CAPTCHA` | `true`. Con ella, el build y el arranque fallan si falta la Site Key de Turnstile (H-20). Debe estar definida **también al compilar** para que el error aparezca en el log del build | no |
+| `TRUSTED_IP_HEADER` | la cabecera con la IP real que **reescribe** tu hosting (Vercel: `x-vercel-forwarded-for`; Cloudflare: `cf-connecting-ip`). Obligatoria: sin ella, o si la cabecera no llega, el personal no puede pedir códigos (H-19). En Hostinger está **sin verificar**: confírmala con soporte o inspeccionando una petición antes de publicar | no |
+
+No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y desactivan la exigencia de `TRUSTED_IP_HEADER`. `ENABLE_MULTI_BUSINESS_ENROLLMENT` ya no existe: el alta de clientes de cada negocio la decide `businesses.customer_enrollment_open` en la base (ADR-033).
 
 Generar el pepper:
 ```bash
@@ -44,7 +48,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   1. Crea un widget Turnstile gratuito en Cloudflare, con el dominio de la demo y `localhost`.
   2. Pon su **Secret Key** en Supabase y activa CAPTCHA.
   3. Define `NEXT_PUBLIC_TURNSTILE_SITE_KEY` con la **Site Key**.
-  4. Activa los dos lados juntos: si solo lo activas en Supabase, las altas fallan.
+  4. Activa los dos lados juntos: si solo lo activas en Supabase, las altas fallan. Define `REQUIRE_CAPTCHA=true` para que un build sin Site Key no se publique sin CAPTCHA en silencio. El control real es el CAPTCHA de Supabase; el filtro de correos del personal en `/entrar` es solo experiencia de uso.
   5. En **Hostname Management** del widget agrega `loyalty.iautomexa.com` y, mientras desarrollas, `localhost`. Si falta el dominio, el widget muestra "No es posible conectarse al sitio web" (error **110200**). Quita `localhost` antes de producción.
   6. Las direcciones IP (por ejemplo `192.168.100.25`) no se pueden autorizar. Para probar desde el celular en la red local, usa el dominio publicado.
   7. Pruebas automáticas (Playwright): Cloudflare recomienda sus llaves de prueba (`1x00000000000000000000AA` y el secreto `1x0000000000000000000000000000000AA`) en un proyecto de Supabase de pruebas, no en el de producción.
@@ -66,6 +70,8 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - [ ] `https://loyalty.iautomexa.com` carga la portada sin errores de CSP en la consola del navegador.
 - [ ] `/` y `/en` tienen canonical al dominio final, `robots` permite indexarlas y `/sitemap.xml` solo enumera esas dos rutas. El panel, cuenta y tarjeta siguen `noindex`.
 - [ ] Registro de cliente con código por correo; el QR aparece en `/tarjeta`.
+- [ ] Migración `20261218110000_alta_clientes_por_negocio.sql` aplicada tras un respaldo, y `select slug, customer_enrollment_open from businesses` muestra solo `cafe-nomada` en `true`.
+- [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.
 - [ ] "Agregar a Google Wallet" con una cuenta de prueba y el pase actualizado después de otro sello.
