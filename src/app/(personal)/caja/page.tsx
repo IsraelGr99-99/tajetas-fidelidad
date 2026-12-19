@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { NO_ACCESS_PATH } from "@/domain/staff/routes";
-import { requireStaffWithBranch } from "@/lib/staff/session";
+import { requireModules, requireStaff, requireStaffWithBranch } from "@/lib/staff/session";
 import { demoProductImage } from "@/lib/demo-product-images";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Checkout } from "./Checkout";
@@ -15,6 +15,7 @@ const catalogSchema = z.object({ ok: z.literal(true), products: z.array(z.object
 })) });
 
 export default async function CheckoutPage() {
+  requireModules((await requireStaff()).membership, "pos");
   const { membership, activeBranch } = await requireStaffWithBranch("/caja");
   if (!["owner", "admin", "manager", "barista"].includes(membership.role)) redirect(NO_ACCESS_PATH);
   const supabase = await createSupabaseServerClient();

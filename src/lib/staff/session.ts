@@ -1,8 +1,8 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { type Capability, type Membership, can, resolveActiveBranch, resolveActiveMembership, staffContextSchema } from "@/domain/staff/permissions";
+import { type BusinessModule, type Capability, type Membership, can, hasModules, resolveActiveBranch, resolveActiveMembership, staffContextSchema } from "@/domain/staff/permissions";
 import { BRANCH_PICKER_PATH, LOGIN_PATH, NO_ACCESS_PATH, SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -103,4 +103,12 @@ export async function requireCapability(capability: Capability) {
   const session = await requireStaff();
   if (!can(session.membership.role, capability)) redirect(NO_ACCESS_PATH);
   return session;
+}
+
+/**
+ * Exige que el negocio activo tenga los módulos pedidos (ADR-034). Si están
+ * congelados, la ruta no existe para ese negocio: responde 404.
+ */
+export function requireModules(membership: Membership, ...modules: BusinessModule[]) {
+  if (!hasModules(membership, ...modules)) notFound();
 }

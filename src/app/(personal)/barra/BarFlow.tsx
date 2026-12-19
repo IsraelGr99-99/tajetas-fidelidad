@@ -33,12 +33,15 @@ export function BarFlow({
   branchId,
   branchName,
   initialClaim,
+  posEnabled = false,
 }: {
   catalog: CatalogProduct[];
   branchId: string;
   branchName: string;
   /** Solo para vistas previas y pruebas: arranca con una tarjeta ya apartada (el servidor valida el apartado igual). */
   initialClaim?: Claim;
+  /** Caja habilitada para el negocio (ADR-034). Solo cambia el aviso de precarga; el sello no depende de la caja. */
+  posEnabled?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>(() =>
     initialClaim
@@ -187,7 +190,7 @@ export function BarFlow({
           <h1 className="mt-2 text-3xl font-bold text-slate-950 sm:text-4xl">Fidelidad</h1>
           <p className="mt-2 text-sm text-slate-600">Escanea el QR del cliente. El sistema reconocerá si corresponde sumar un sello o entregar una recompensa.</p>
         </header>
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">Si acabas de registrar una venta en caja en este dispositivo, se precargarán sus datos después de escanear una tarjeta de visita. Revisa el ticket antes de acreditar.</div>
+        {posEnabled && <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">Si acabas de registrar una venta en caja en este dispositivo, se precargarán sus datos después de escanear una tarjeta de visita. Revisa el ticket antes de acreditar.</div>}
         {phase.name === "scan" && phase.error ? <Notice tone="error" title={phase.error} /> : null}
         {phase.name === "claiming" ? (
           <div role="status" className="grid aspect-square place-items-center rounded-3xl bg-tabaco text-crema">

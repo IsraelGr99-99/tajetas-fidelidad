@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { formatMxn } from "@/lib/format";
-import { requireCapability } from "@/lib/staff/session";
+import { requireCapability, requireModules } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Ventas por empleado" };
@@ -15,6 +15,7 @@ const PAGE_SIZE = 15;
 
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ sucursal?: string; pagina?: string }> }) {
   const { membership } = await requireCapability("manage_staff");
+  requireModules(membership, "pos");
   const params = await searchParams;
   const requested = params.sucursal;
   const branchId = membership.branches.find((b) => b.id === requested)?.id ?? null;
