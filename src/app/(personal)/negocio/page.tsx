@@ -4,6 +4,7 @@ import { DailyBars, RankBars } from "@/components/charts/Charts";
 import { Notice } from "@/components/staff/OperationParts";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { activeCustomerLabel } from "@/domain/loyalty/customer-display";
+import { hasModules } from "@/domain/staff/permissions";
 import { formatDateTime, formatMxn, lastDaysRange } from "@/lib/format";
 import { requireCapability } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -47,6 +48,16 @@ type OperationsDashboard = {
   recent_events: { kind: "sale" | "stock"; label: string; created_at: string; amount_cents: number | null; quantity_delta: number | null }[];
 };
 
+type LoyaltySummary = {
+  ok: true;
+  customers_new_7d: number;
+  earns_today: number;
+  earns_7d: number;
+  redeems_7d: number;
+  reversals_7d: number;
+  rewards_outstanding: number;
+};
+
 const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)} %`);
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ rango?: string; demo?: string }> }) {
@@ -56,17 +67,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const includeDemo = params.demo !== "0";
   const { from, to } = lastDaysRange(days);
 
+  // Módulos congelados en la v1 (ADR-034): sin ellos no se consultan finanzas ni el tablero operativo.
+  const finance = hasModules(membership, "finance");
+  const operationsEnabled = hasModules(membership, "pos", "inventory");
   const supabase = await createSupabaseServerClient();
-  const [res, activeCards, operationsResult] = await Promise.all([
-    supabase?.rpc("finance_dashboard", { p_business_id: membership.business_id, p_from: from, p_to: to, p_include_demo: includeDemo }),
+  const [res, activeCards, operationsResult, summaryResult] = await Promise.all([
+    !finance ? null : supabase?.rpc("finance_dashboard", { p_business_id: membership.business_id, p_from: from, p_to: to, p_include_demo: includeDemo }),
     supabase?.from("loyalty_cards")
       .select("id, public_serial, created_at, customers!inner(display_name, status)", { count: "exact" })
       .eq("business_id", membership.business_id)
       .eq("customers.status", "active")
       .order("created_at", { ascending: false })
       .limit(5),
-    supabase?.rpc("operations_dashboard", { p_business_id: membership.business_id, p_branch_id: activeBranch?.id ?? null }),
+    !operationsEnabled ? null : supabase?.rpc("operations_dashboard", { p_business_id: membership.business_id, p_branch_id: activeBranch?.id ?? null }),
+    finance ? null : supabase?.rpc("business_summary", { p_business_id: membership.business_id }),
   ]);
+  const summary = (summaryResult?.data?.ok ? summaryResult.data : null) as LoyaltySummary | null;
   const d = (res?.data?.ok ? res.data : null) as Dashboard | null;
   const operations = (operationsResult?.data?.ok ? operationsResult.data : null) as OperationsDashboard | null;
   const activeCardRows = activeCards?.error ? null : activeCards?.data ?? null;
@@ -83,24 +99,29 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <div className="min-w-0">
           <p className="workspace-kicker">Resumen · {membership.business_name}</p>
           <h1 className="mt-1.5 text-3xl font-extrabold tracking-[-0.045em] text-slate-950 sm:text-[2.6rem] sm:leading-[1.05]">Resumen del negocio</h1>
-          <p className="mt-2 max-w-2xl text-[0.95rem] text-slate-600">Así va {membership.business_name} en los últimos {days} días.</p>
+          <p className="mt-2 max-w-2xl text-[0.95rem] text-slate-600">{finance ? `Así va ${membership.business_name} en los últimos ${days} días.` : `Así va el programa de fidelidad de ${membership.business_name}.`}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {finance && <div className="flex flex-wrap items-center gap-2">
           <nav aria-label="Periodo de los reportes" className="flex gap-1 rounded-full border border-slate-200/80 bg-white/80 p-1 shadow-[0_6px_16px_-12px_rgb(11_18_32/.4)]">
             {RANGES.map((r) => <Link key={r} href={href(r, includeDemo)} aria-current={r === days ? "page" : undefined} className={`inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-semibold transition ${r === days ? "bg-slate-950 text-white" : "text-slate-600 hover:text-slate-950"}`}>{r} días</Link>)}
           </nav>
           {d?.has_demo && <Link href={href(days, !includeDemo)} className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white/80 px-4 text-sm font-semibold text-slate-700 hover:border-slate-300">{includeDemo ? "Ocultar DEMO" : "Mostrar DEMO"}</Link>}
-        </div>
+        </div>}
       </header>
 
       <nav aria-label="Acciones de administración" className="flex flex-wrap gap-2">
-        <QuickLink href="/negocio/ventas" icon="cart" label="Ventas y empleados" />
-        <QuickLink href="/negocio/inventario" icon="box" label="Existencias y alertas" />
-        <QuickLink href="/negocio/finanzas" icon="doc" label="Importaciones y gastos" />
+        {hasModules(membership, "pos") && <QuickLink href="/negocio/ventas" icon="cart" label="Ventas y empleados" />}
+        {hasModules(membership, "inventory") && <QuickLink href="/negocio/inventario" icon="box" label="Existencias y alertas" />}
+        {finance && <QuickLink href="/negocio/finanzas" icon="doc" label="Importaciones y gastos" />}
+        {!finance && <>
+          <QuickLink href="/negocio/clientes" icon="customers" label="Clientes" />
+          <QuickLink href="/negocio/programa" icon="campaign" label="Programa" />
+          <QuickLink href="/movimientos" icon="activity" label="Movimientos" />
+        </>}
       </nav>
 
       {/* Fuentes de las cifras: un aviso compacto en lugar de varios párrafos */}
-      <details className="group rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-1 text-sm text-slate-600">
+      {finance && <details className="group rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-1 text-sm text-slate-600">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full bg-[#2949da]/10 text-xs font-bold text-[#2949da]">i</span>
           ¿De dónde salen estas cifras?
@@ -113,9 +134,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <li><strong className="text-slate-800">Clientes con tarjeta</strong> es el total histórico de clientes vigentes; no depende del periodo.</li>
           {d?.has_demo && includeDemo ? <li><strong className="text-slate-800">Reportes ficticios:</strong> las ventas importadas y los gastos de este entorno ilustran cómo se vería un negocio en operación; no son transacciones reales. Puedes ocultarlos con «Ocultar DEMO».</li> : null}
         </ul>
-      </details>
+      </details>}
 
-      {!d ? <Notice tone="error" title={rpcErrorMessage(res?.data?.code)} /> : null}
+      {finance && !d ? <Notice tone="error" title={rpcErrorMessage(res?.data?.code)} /> : null}
 
       {d && !d.has_pos_data ? (
         <Notice tone="info" title="Aún no hay ventas del punto de venta en este periodo">
@@ -168,7 +189,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {/* Sucursales */}
-      <section id="comparar-sucursales" aria-labelledby="comparar-title" className="workspace-card scroll-mt-24 p-5 sm:p-6">
+      {finance && <section id="comparar-sucursales" aria-labelledby="comparar-title" className="workspace-card scroll-mt-24 p-5 sm:p-6">
         <PanelHead id="comparar-title" kicker={`Últimos ${days} días`} title="Comparar sucursales" text="Reportes importados y gastos asignados a cada local. Los gastos generales sin sucursal quedan fuera." />
         {activeBranch && <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-[#2949da]/15 bg-[#2949da]/[0.04] px-4 py-3 text-sm text-slate-700">
           <strong className="text-slate-950">Tu sucursal activa: {activeBranch.name}.</strong>
@@ -208,10 +229,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div> : <EmptyState text="Aún no hay datos de sucursales para comparar." action={{ href: "/negocio/finanzas", label: "Importar un reporte" }} />}
         <p className="mt-3 text-xs text-slate-500">Resultado estimado = ventas importadas − costos conocidos − gastos asignados. Si faltan costos, la ganancia real puede ser menor.</p>
         {d && d.unallocated_expenses_cents > 0 ? <p className="mt-1 text-xs text-slate-500">Gastos generales sin sucursal: {formatMxn(d.unallocated_expenses_cents)} (no incluidos en la tabla).</p> : null}
-      </section>
+      </section>}
 
       {/* Operación de la semana */}
-      <section id="operacion-semana" aria-labelledby="operacion-semana-title" className="workspace-card scroll-mt-24 p-5 sm:p-6">
+      {operationsEnabled && <section id="operacion-semana" aria-labelledby="operacion-semana-title" className="workspace-card scroll-mt-24 p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <PanelHead id="operacion-semana-title" kicker={`Desde el lunes · ${activeBranch?.name ?? "todas las sucursales"}`} title="Esta semana en la operación" text="Ventas registradas en la caja de Loyalty y pendientes de inventario. No incluye reportes importados." />
           <Link href="/negocio/inventario" className="inline-flex min-h-10 items-center text-sm font-semibold text-[#2949da] hover:underline">Abrir inventario →</Link>
@@ -235,7 +256,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               : <EmptyState text="Aún no hay ventas ni movimientos de stock esta semana." action={{ href: "/caja", label: "Registrar una venta en Caja" }} />}
           </div>
         </>}
-      </section>
+      </section>}
 
       {/* Fidelidad */}
       <section id="clientes-activos" aria-labelledby="clientes-activos-title" className="workspace-card scroll-mt-24 overflow-hidden">
@@ -274,6 +295,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <Mini label="Recompensas pendientes" value={String(d.loyalty.rewards_outstanding)} note={`Valor máximo ${formatMxn(d.loyalty.rewards_outstanding_value_cents)}`} />
             </dl>
           </div> : null}
+          {!finance ? <div className="border-t border-slate-100 bg-gradient-to-br from-[#2a1f6b] via-[#3b2ea8] to-[#5b3fd6] p-5 text-white sm:p-6 lg:border-l lg:border-t-0">
+            <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-white/70">Programa de fidelidad · últimos 7 días</p>
+            {summary ? <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
+              <Mini label="Clientes nuevos" value={String(summary.customers_new_7d)} />
+              <Mini label="Sellos hoy" value={String(summary.earns_today)} />
+              <Mini label="Sellos" value={String(summary.earns_7d)} />
+              <Mini label="Canjes" value={String(summary.redeems_7d)} />
+              <Mini label="Reversos" value={String(summary.reversals_7d)} />
+              <Mini label="Recompensas pendientes" value={String(summary.rewards_outstanding)} note="Total histórico" />
+            </dl> : <p role="alert" className="mt-4 text-sm text-white/85">{rpcErrorMessage(summaryResult?.data?.code)}</p>}
+          </div> : null}
         </div>
       </section>
 
@@ -304,7 +336,7 @@ function PanelHead({ id, kicker, title, text }: { id: string; kicker: string; ti
   );
 }
 
-function QuickLink({ href, icon, label }: { href: string; icon: "cart" | "box" | "doc"; label: string }) {
+function QuickLink({ href, icon, label }: { href: string; icon: "cart" | "box" | "doc" | "customers" | "campaign" | "activity"; label: string }) {
   return (
     <Link href={href} className="group inline-flex min-h-11 items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/80 py-1.5 pl-1.5 pr-4 text-sm font-semibold text-slate-800 shadow-[0_6px_16px_-12px_rgb(11_18_32/.4)] transition hover:-translate-y-px hover:border-slate-300 hover:bg-white">
       <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-slate-600 transition group-hover:bg-[#2949da] group-hover:text-white">
@@ -312,6 +344,9 @@ function QuickLink({ href, icon, label }: { href: string; icon: "cart" | "box" |
           {icon === "cart" && <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M8 14h3M8 17h7" /></>}
           {icon === "box" && <path d="m3 7 9-4 9 4-9 4-9-4ZM3 7v10l9 4 9-4V7M12 11v10" />}
           {icon === "doc" && <path d="M4 4h16v16H4zM7 9h10M7 13h10M7 17h6" />}
+          {icon === "customers" && <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0M17 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 4 6" /></>}
+          {icon === "campaign" && <path d="M4 10h4l10-5v14L8 14H4v-4ZM8 14l2 6h3" />}
+          {icon === "activity" && <path d="M4 6h16M4 12h16M4 18h16" />}
         </svg>
       </span>
       {label}

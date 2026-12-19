@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { z } from "zod";
-import { requireCapability } from "@/lib/staff/session";
+import { requireCapability, requireModules } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { InventoryManager } from "./InventoryManager";
 
@@ -25,6 +25,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const initialView = params.vista === "recetas" || params.producto ? "recipes" : ["gestionar", "ajustar", "importar"].includes(params.vista ?? "") ? "manage" : "stock";
   const initialManageMode = params.vista === "ajustar" ? "adjust" : params.vista === "importar" ? "import" : "create";
   const { membership, activeBranch } = await requireCapability("manage_staff");
+  requireModules(membership, "inventory");
   const supabase = await createSupabaseServerClient();
   if (!supabase) return <p>Inventario no configurado: conecta Supabase.</p>;
   const [{ data, error }, catalogResult] = await Promise.all([

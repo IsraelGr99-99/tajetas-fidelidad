@@ -18,7 +18,8 @@ export type ProductValues = {
   imageUrl: string | null;
 };
 
-export function ProductForm({ product, categories }: { product: ProductValues | null; categories: string[] }) {
+/** `recipesEnabled`: inventario habilitado para el negocio (ADR-034); sin él no se sugiere configurar recetas. */
+export function ProductForm({ product, categories, recipesEnabled = true }: { product: ProductValues | null; categories: string[]; recipesEnabled?: boolean }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(upsertProductAction, { ok: false, message: null });
   const p = product ?? { id: null, baseName: "", variantLabel: null, category: categories[0] ?? "", priceCents: 0, costCents: null, eligible: true, active: true, imageUrl: null };
   const [savedId, setSavedId] = useState<string | null>(p.id);
@@ -105,7 +106,7 @@ export function ProductForm({ product, categories }: { product: ProductValues | 
       <button type="submit" disabled={pending} className="workspace-action disabled:opacity-70">
         {pending ? "Guardando…" : savedId ? "Guardar cambios" : "Agregar producto"}
       </button>
-      {state.ok && !p.id && state.productId && <p className="text-sm text-slate-700">Siguiente: <a href={`/negocio/inventario?vista=recetas&producto=${encodeURIComponent(state.productId)}#recipe-editor`} className="font-bold text-blue-700 underline underline-offset-2">configura la receta de este producto</a> para que caja descuente sus insumos al vender.</p>}
+      {recipesEnabled && state.ok && !p.id && state.productId && <p className="text-sm text-slate-700">Siguiente: <a href={`/negocio/inventario?vista=recetas&producto=${encodeURIComponent(state.productId)}#recipe-editor`} className="font-bold text-blue-700 underline underline-offset-2">configura la receta de este producto</a> para que caja descuente sus insumos al vender.</p>}
     </form>
     {savedId && <ProductImageManager key={savedId} productId={savedId} initialUrl={savedImageUrl} />}
     </div>

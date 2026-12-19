@@ -5,7 +5,7 @@ import { ExpenseImport, SalesImport } from "@/components/imports/Importers";
 import { Notice } from "@/components/staff/OperationParts";
 import { SectionNav } from "@/components/staff/SectionNav";
 import { formatDate, formatMxn, lastDaysRange } from "@/lib/format";
-import { requireCapability } from "@/lib/staff/session";
+import { requireCapability, requireModules } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DeleteRecordButton, DemoControls, ExpenseForm } from "./FinanceControls";
 
@@ -30,6 +30,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const rawPage = (await searchParams).gastos;
   const requestedPage = typeof rawPage === "string" && /^[1-9]\d{0,3}$/.test(rawPage) ? Number(rawPage) : 1;
   const { membership } = await requireCapability("manage_staff");
+  requireModules(membership, "finance");
   const supabase = await createSupabaseServerClient();
   const [records, branchesRes, expenseResult] = await Promise.all([
     supabase?.rpc("finance_records", { p_business_id: membership.business_id }),
