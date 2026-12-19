@@ -75,8 +75,21 @@ export const IDS = {
 
 export type Json = Record<string, unknown>;
 
+export type Aal = "aal1" | "aal2";
+
 export class TestDb {
+  /**
+   * Owner/admin con factor TOTP verificado: la app los lleva a completar el
+   * segundo paso antes de usar la consola (ADR-032), así que por omisión sus
+   * llamadas van con `aal2`. Las pruebas de MFA pasan `aal1` explícito.
+   */
+  private readonly secondFactorDone = new Set<string>();
+
   private constructor(readonly pg: PGlite) {}
+
+  private resolveAal(userId: string | null, aal: Aal | undefined): Aal {
+    return aal ?? (userId && this.secondFactorDone.has(userId) ? "aal2" : "aal1");
+  }
 
   static async create(options: { storage?: boolean; seed?: boolean } = {}): Promise<TestDb> {
     const pg = new PGlite();
@@ -96,8 +109,8 @@ export class TestDb {
   }
 
   /** Ejecuta como un usuario de Supabase (rol `authenticated` + claims) o como `anon`. */
-  async as<T = Json>(userId: string | null, sql: string, params: unknown[] = [], aal: "aal1" | "aal2" = "aal1"): Promise<T[]> {
-    const claims = userId ? JSON.stringify({ sub: userId, role: "authenticated", aal }) : "";
+  async as<T = Json>(userId: string | null, sql: string, params: unknown[] = [], aal?: Aal): Promise<T[]> {
+    const claims = userId ? JSON.stringify({ sub: userId, role: "authenticated", aal: this.resolveAal(userId, aal) }) : "";
     await this.pg.query("select set_config('request.jwt.claims', $1, false)", [claims]);
     await this.pg.exec(`set role ${userId ? "authenticated" : "anon"}`);
     try {
@@ -119,7 +132,7 @@ export class TestDb {
   }
 
   /** Llama a una RPC y devuelve su jsonb. */
-  async rpc(userId: string | null, fn: string, args: unknown[], aal: "aal1" | "aal2" = "aal1"): Promise<Json> {
+  async rpc(userId: string | null, fn: string, args: unknown[], aal?: Aal): Promise<Json> {
     const placeholders = args.map((_, i) => `$${i + 1}`).join(", ");
     const rows = await this.as<{ r: Json }>(userId, `select public.${fn}(${placeholders}) as r`, args, aal);
     return rows[0].r;
@@ -135,7 +148,20 @@ export class TestDb {
     return id;
   }
 
-  async createStaff(role: "owner" | "admin" | "manager" | "barista", opts: { branchAccess?: boolean; businessId?: string } = {}) {
+  /** Inscribe un factor TOTP verificado (como hace Supabase Auth tras `mfa.verify`). */
+  async enrollMfa(userId: string, opts: { sessionAal2ByDefault?: boolean } = {}) {
+    await this.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [userId]);
+    if (opts.sessionAal2ByDefault ?? true) this.secondFactorDone.add(userId);
+  }
+
+  /**
+   * Personal de prueba. Owner/admin se crean por omisión con factor verificado y
+   * sesión `aal2` (estado normal tras ADR-032); `mfa: false` crea uno sin factor.
+   */
+  async createStaff(
+    role: "owner" | "admin" | "manager" | "barista",
+    opts: { branchAccess?: boolean; businessId?: string; mfa?: boolean } = {},
+  ) {
     const userId = await this.createUser({ email: `${role}-${randomUUID().slice(0, 8)}@staff.test` });
     const businessId = opts.businessId ?? IDS.business;
     const [staff] = await this.admin<{ id: string }>(
@@ -154,6 +180,7 @@ export class TestDb {
         businessId,
       ]);
     }
+    if (opts.mfa ?? (role === "owner" || role === "admin")) await this.enrollMfa(userId);
     return { userId, staffId: staff.id };
   }
 
