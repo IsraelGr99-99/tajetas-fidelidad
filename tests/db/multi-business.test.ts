@@ -7,7 +7,8 @@ beforeAll(async () => { db = await TestDb.create(); });
 afterAll(async () => { await db?.close(); });
 
 test("solo propietario con correo verificado y segundo factor crea un negocio DEMO aislado", async () => {
-  const owner = await db.createStaff("owner");
+  // Sin factor de inicio (mfa: false) para probar el rechazo; se inscribe abajo.
+  const owner = await db.createStaff("owner", { mfa: false });
   const barista = await db.createStaff("barista");
   const input = ["heladeria-sol", "Heladería Sol", "Centro"];
 

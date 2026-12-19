@@ -9,7 +9,7 @@ Un agente auditor revisó en modo de solo lectura las migraciones, el proxy, las
 | M1 | Media | El personal podía acreditarse sellos en su propia tarjeta de cliente | ✅ `self_service_forbidden` al apartar, acreditar y canjear |
 | M2 | Media | Tras eliminar la cuenta, el pase de Google Wallet seguía activo y con el nombre | ✅ La versión de la tarjeta se incrementa y el pase se sincroniza (inactivo, sin nombre) |
 | M3 | Media | Abuso del envío de códigos (agotar el cupo de correos o SMS) | 🟡 CAPTCHA Turnstile listo en la app. **Falta activarlo en Supabase** (ver despliegue) |
-| M4 | Media | Owner/admin solo con contraseña | ✅ MFA TOTP opcional: con un factor verificado, administrar exige sesión `aal2`. 🟡 Hacerlo obligatorio antes de producción |
+| M4 | Media | Owner/admin solo con contraseña | ✅ MFA TOTP **obligatoria** (H-02, ADR-032, `20261218100000_mfa_obligatoria.sql`): owner/admin necesitan siempre sesión `aal2` con factor verificado para administrar, barra y caja. La app los lleva a inscribir o confirmar el código en `/cuenta/verificacion` |
 | B1 | Baja | Usuarios ajenos llenaban la bitácora de la empresa | ✅ Rechazos ajenos se guardan sin empresa, con límite por usuario; IP tomada de la cabecera del proveedor |
 | B2 | Baja | Carrera en "último owner" y "última sucursal activa" | ✅ Bloqueo de filas antes de contar |
 | B3 | Baja | El tiempo de respuesta revelaba qué correos son del personal | ⚠️ Riesgo aceptado: con CAPTCHA activo, el código lo debe pedir el navegador (Supabase valida el token del visitante; reenviarlo desde el servidor daba `captcha_failed`). Quien inspeccione la red puede deducir si un correo es del personal; queda limitado a 5 consultas por correo y 20 por dispositivo por hora |
@@ -36,12 +36,12 @@ El auditor volvió a revisar los commits de corrección:
 - **Parciales:**
   - **M1:** un barista todavía podría sumarse sellos con una segunda cuenta de cliente. Mitigación pendiente: cruzar con el POS y alertar por barista.
   - **M3:** el CAPTCHA falta activarlo en Supabase.
-  - **M4:** la MFA es opcional. Riesgo: con una contraseña robada de una cuenta sin factor, alguien podría inscribir su propio factor.
+  - **M4:** la MFA era opcional. Cerrado en ADR-032: ahora es obligatoria para owner/admin. Riesgo residual: quien robe la contraseña o el correo de un owner/admin que **todavía no** inscribió su factor puede inscribir el suyo en el primer ingreso. Por eso, antes de aplicar la migración en producción cada owner/admin real debe inscribir su TOTP (ver `docs/despliegue.md`).
   - **B5:** el panel incluye DEMO por defecto.
   - **I2:** los clientes ven `change_reason` de la campaña.
 - **Nuevos hallazgos, corregidos:**
   - **N1 (media):** el proxy no reenviaba a la página las cookies de sesión renovadas. Ahora se copian a los encabezados de la petición.
-  - **N2:** owner/admin con MFA y sesión aal1 no podían operar la barra. Ahora la barra no exige aal2 y la administración sí.
+  - **N2:** owner/admin con MFA y sesión aal1 no podían operar la barra. Ahora la barra no exige aal2 y la administración sí. *Revisado en ADR-032:* se mantiene para manager y barista; owner/admin vuelven a necesitar `aal2` también en barra y caja.
   - **N3:** los fallos de envío del código al personal se registran en la auditoría, sin el correo.
   - **N4:** el límite por dispositivo usa solo la cabecera de confianza del hosting (`TRUSTED_IP_HEADER`).
   - **B2:** los bloqueos se toman en orden de `id` para evitar interbloqueos.
@@ -56,7 +56,7 @@ El auditor volvió a revisar los commits de corrección:
 | NFC clonado | El id NFC solo indica sucursal; no autoriza nada | `loyalty.test.ts` |
 | Doble acreditación o canje | Idempotencia, folio único por sucursal (HMAC), `FOR UPDATE`, CHECK ≥ 0 | `loyalty.test.ts` |
 | Fraude interno | Sin auto-acreditación; acreditar sin QR exige gerente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
-| Robo de credenciales de administración | MFA TOTP con `aal2` para administrar | `audit-fixes.test.ts` |
+| Robo de credenciales de administración | MFA TOTP obligatoria: owner/admin sin `aal2` + factor verificado no tienen rol en la base (RPC, RLS, Storage, barra y caja) | `mfa.test.ts`, `audit-fixes.test.ts` |
 | Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile (activar) | `staff-login.test.ts` |
 | XSS | CSP con nonce y `strict-dynamic`; sin HTML de usuarios; el QR es SVG generado en el servidor | `landing.spec.ts` (sin violaciones de CSP) |
 | Clickjacking y sniffing | `frame-ancestors 'none'`, `nosniff`, HSTS | `landing.spec.ts` |
@@ -66,7 +66,8 @@ El auditor volvió a revisar los commits de corrección:
 
 ## Pendientes antes de producción
 - Activar CAPTCHA en Supabase y definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
-- Hacer obligatoria la MFA para owner/admin (hoy es opcional y se recomienda en Cuenta).
+- ~~Hacer obligatoria la MFA para owner/admin~~ (hecho en ADR-032). Antes de aplicar `20261218100000_mfa_obligatoria.sql` en producción, cada owner/admin real debe inscribir su TOTP; sin eso quedará redirigido a inscribirlo en su siguiente ingreso.
+- Recuperación de MFA: hoy, si un owner/admin pierde su teléfono, otra persona con acceso al panel de Supabase debe quitar su factor (Authentication → Users). Falta un procedimiento documentado y auditado.
 - Pruebas de concurrencia con varias conexiones contra Supabase. PGlite usa una sola, así que las carreras de bloqueo no se pudieron reproducir.
 - Alertas: barista con proporción alta de sellos, ajustes grandes, reversos de canje.
 - Cruce de ventas con tarjeta contra el POS importado, por folio y día.

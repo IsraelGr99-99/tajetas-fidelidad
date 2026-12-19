@@ -5,7 +5,7 @@ import { Notice } from "@/components/staff/OperationParts";
 import { MfaSetup } from "@/components/staff/Mfa";
 import { SignOutButton } from "@/components/staff/SignOutButton";
 import { ROLE_LABELS, capabilitiesOf } from "@/domain/staff/permissions";
-import { safeNextPath } from "@/domain/staff/routes";
+import { SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
 import { requireStaff } from "@/lib/staff/session";
 
 export const metadata: Metadata = { title: "Cuenta" };
@@ -24,12 +24,20 @@ const CAPABILITY_TEXT: Record<string, string> = {
 };
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; siguiente?: string }> }) {
-  const { membership, memberships, activeBranch, email } = await requireStaff();
+  // Owner/admin sin segundo paso pueden abrir Cuenta (cambiar de negocio, cerrar sesión).
+  const { membership, memberships, activeBranch, email } = await requireStaff({ allowPendingSecondFactor: true });
   const { error, siguiente } = await searchParams;
   const returnTo = safeNextPath(siguiente);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
+      {membership.mfa_pending ? <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-amber-950">
+        <p className="font-bold">{membership.mfa_enrolled ? "Confirma tu código para continuar" : "Activa la verificación en dos pasos para continuar"}</p>
+        <p className="mt-1 text-sm leading-6">Es obligatoria para propietarios y administración. Hasta completarla no podrás usar la consola de este negocio.</p>
+        <Link href={`${SECOND_FACTOR_PATH}?siguiente=${encodeURIComponent(returnTo)}`} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-amber-900 px-5 text-sm font-bold text-white hover:bg-amber-950">
+          {membership.mfa_enrolled ? "Escribir el código" : "Activar ahora"} →
+        </Link>
+      </div> : null}
       <section className="rounded-3xl bg-papel p-6">
         <p className="bitacora text-arcilla-texto">{membership.business_name}</p>
         <h1 className="mt-2 text-3xl text-tabaco">{membership.display_name}</h1>
