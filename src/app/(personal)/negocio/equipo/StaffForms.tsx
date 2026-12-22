@@ -44,7 +44,7 @@ function RoleAndBranches({
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm text-tabaco">
             {branches.map((b) => (
               <label key={b.id} className="flex items-center gap-2">
-                <input type="checkbox" name="branchIds" value={b.id} defaultChecked={defaultBranchIds.includes(b.id)} className="h-5 w-5 accent-[#3d2c24]" />
+                <input type="checkbox" name="branchIds" value={b.id} defaultChecked={defaultBranchIds.includes(b.id)} className="h-5 w-5 accent-tabaco" />
                 {b.name}
               </label>
             ))}
@@ -102,7 +102,7 @@ export function StaffMemberForm({
       <input type="hidden" name="staffMemberId" value={member.id} />
       <RoleAndBranches uid={member.id} roles={roles} branches={branches} defaultRole={member.role} defaultBranchIds={member.branch_ids} />
       <label className="flex items-center gap-2 text-sm text-tabaco">
-        <input type="checkbox" name="active" defaultChecked={member.active} className="h-5 w-5 accent-[#3d2c24]" /> Activo (al desactivarlo pierde
+        <input type="checkbox" name="active" defaultChecked={member.active} className="h-5 w-5 accent-tabaco" /> Activo (al desactivarlo pierde
         el acceso de inmediato)
       </label>
       <FormMessage state={state} />

@@ -1,18 +1,21 @@
 import { describe, expect, test } from "vitest";
 import { formatMxn } from "@/lib/format";
-import { PILOT_CAMPAIGN, campaignRulesSchema, describeProgress, describeRewardCap } from "./campaign";
+import { campaignRulesSchema, describeProgress, describeRewardCap } from "./campaign";
+
+const RULES = {
+  name: "Tarjeta de sellos",
+  rewardDescription: "Una recompensa de cortesía",
+  stampsRequired: 9,
+  rewardCap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null },
+};
 
 describe("reglas de campaña", () => {
-  test("la regla del piloto: 9 sellos, 1 por compra, tope por bebida del ticket", () => {
-    expect(PILOT_CAMPAIGN).toMatchObject({
-      stampsRequired: 9,
-      stampsPerPurchase: 1,
-      rewardCap: { kind: "min_eligible_item_in_completing_ticket" },
-    });
+  test("acepta una regla con tope por producto del ticket: 1 sello por compra", () => {
+    expect(campaignRulesSchema.parse(RULES)).toMatchObject({ ...RULES, stampsPerPurchase: 1 });
   });
 
   test("rechaza valores fuera de rango y campos desconocidos", () => {
-    const base = { ...PILOT_CAMPAIGN };
+    const base = campaignRulesSchema.parse(RULES);
     expect(campaignRulesSchema.safeParse({ ...base, stampsRequired: 0 }).success).toBe(false);
     expect(campaignRulesSchema.safeParse({ ...base, stampsPerPurchase: 10 }).success).toBe(false);
     expect(campaignRulesSchema.safeParse({ ...base, rewardCap: { kind: "fixed", maxCents: null } }).success).toBe(false);
@@ -22,7 +25,7 @@ describe("reglas de campaña", () => {
   test("aplica valores por defecto conservadores", () => {
     const parsed = campaignRulesSchema.parse({
       name: "Prueba",
-      rewardDescription: "Café",
+      rewardDescription: "Un postre",
       stampsRequired: 5,
       rewardCap: { kind: "fixed", maxCents: 5000 },
     });

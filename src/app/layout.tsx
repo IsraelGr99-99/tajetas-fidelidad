@@ -1,18 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { headers } from "next/headers";
-import { Courier_Prime, Figtree, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Courier_Prime, Figtree, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  axes: ["SOFT", "WONK", "opsz"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
 const courier = Courier_Prime({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-courier", display: "swap" });
-// Tipografía de iautomexa: solo la usa la página de venta de iautomexa Loyalty.
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 
 export const metadata: Metadata = {
@@ -21,12 +14,12 @@ export const metadata: Metadata = {
   description: "Tarjetas de fidelidad digitales y un panel para operar programas de recompensas por negocio.",
   applicationName: "iautomexa Loyalty",
   openGraph: { locale: "es_MX", type: "website", siteName: "iautomexa Loyalty" },
-  // Hasta que se autorice el piloto público, no indexar.
+  // Hasta que se autorice la apertura al público, no indexar.
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#3D2C24",
+  themeColor: "#14233b",
   width: "device-width",
   initialScale: 1,
 };
@@ -36,7 +29,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await connection();
   const locale = (await headers()).get("x-site-locale") === "en" ? "en" : "es-MX";
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className={`${fraunces.variable} ${figtree.variable} ${courier.variable} ${jakarta.variable}`}>
+    <html lang={locale} data-scroll-behavior="smooth" className={`${figtree.variable} ${courier.variable} ${jakarta.variable}`}>
       <body className="min-h-dvh antialiased">
         <a
           href="#contenido"

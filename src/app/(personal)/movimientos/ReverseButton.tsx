@@ -50,10 +50,10 @@ export function ReverseButton({ eventId, eventType }: { eventId: string; eventTy
               <legend className={labelClass}>¿Qué pasó con la compra?</legend>
               <div className="mt-2 flex gap-4 text-sm">
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="purchaseStatus" value="voided" defaultChecked className="h-4 w-4 accent-[#3d2c24]" /> Se anuló
+                  <input type="radio" name="purchaseStatus" value="voided" defaultChecked className="h-4 w-4 accent-tabaco" /> Se anuló
                 </label>
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="purchaseStatus" value="refunded" className="h-4 w-4 accent-[#3d2c24]" /> Se devolvió
+                  <input type="radio" name="purchaseStatus" value="refunded" className="h-4 w-4 accent-tabaco" /> Se devolvió
                 </label>
               </div>
             </fieldset>

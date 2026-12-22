@@ -31,7 +31,7 @@ const serverEnvSchema = z.object({
   GOOGLE_WALLET_ISSUER_ID: optional,
   GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64: optional,
   GOOGLE_WALLET_MODE: z.enum(["demo", "public"]).default("demo"),
-  /** Imagen pública HTTPS del logotipo (Google la descarga para mostrarla en el pase). */
+  /** Logotipo por omisión (PNG público HTTPS) para los negocios que no han subido el suyo. */
   GOOGLE_WALLET_LOGO_URL: z.url().optional().or(z.literal("").transform(() => undefined)),
   /** Cabecera con la IP real que reescribe el hosting (H-19). Obligatoria en producción estricta. */
   TRUSTED_IP_HEADER: z.literal("").transform(() => undefined).or(trustedIpHeaderSchema).optional(),

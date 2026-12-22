@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Notice } from "@/components/staff/OperationParts";
 import { SectionNav } from "@/components/staff/SectionNav";
 import { DEFAULT_CARD_THEME } from "@/domain/loyalty/branding";
+import { readBusinessProfile } from "@/lib/customer/business";
 import { formatDateTime, formatMxn } from "@/lib/format";
 import { requireCapability } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -33,15 +34,8 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
   const requestedPage = typeof rawPage === "string" && /^[1-9]\d{0,3}$/.test(rawPage) ? Number(rawPage) : 1;
   const { membership } = await requireCapability("manage_campaigns");
   const supabase = await createSupabaseServerClient();
-  const themeResult = await supabase?.from("businesses").select("name,card_background_color,card_secondary_color,card_text_color,card_logo_path").eq("id", membership.business_id).single();
-  const themeRow = themeResult?.data;
-  const theme = themeRow ? {
-    businessName: themeRow.name,
-    background: themeRow.card_background_color,
-    secondary: themeRow.card_secondary_color,
-    text: themeRow.card_text_color,
-    logoUrl: themeRow.card_logo_path && supabase ? supabase.storage.from("business-logos").getPublicUrl(themeRow.card_logo_path).data.publicUrl : null,
-  } : { ...DEFAULT_CARD_THEME, businessName: membership.business_name };
+  const profile = supabase ? await readBusinessProfile(supabase, { id: membership.business_id }).catch(() => null) : null;
+  const theme = profile?.theme ?? { ...DEFAULT_CARD_THEME, businessName: membership.business_name };
   const campaign = await supabase?.from("campaigns").select("id, name").eq("business_id", membership.business_id).eq("is_active", true).maybeSingle();
   const versions = campaign?.data
     ? await supabase
@@ -66,11 +60,12 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
           Cada cambio crea una versión nueva; las anteriores no se modifican. Los sellos acumulados se conservan y las recompensas ya ganadas
           mantienen el tope con el que se emitieron.
         </p>
+        <p className="mt-3 text-sm"><Link href="/negocio/marca" className="font-semibold text-blue-700 underline underline-offset-4">Cambiar nombre, textos y datos de privacidad →</Link></p>
       </div>
 
       <SectionNav label="Secciones del programa" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-campana", label: "Cambiar regla" }, { href: "#historial-campana", label: "Historial" }]} />
 
-      <div id="diseno-tarjeta" className="scroll-mt-24">{themeResult?.error ? <Notice tone="error" title="El diseño de tarjeta aún no está disponible. Aplica la migración de identidad visual." /> : <CardThemeForm key={themeRow?.card_logo_path ?? "no-logo"} initial={theme} />}</div>
+      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="El diseño de tarjeta aún no está disponible. Aplica la migración de identidad visual." /> : <CardThemeForm key={theme.logoUrl ?? "no-logo"} initial={theme} />}</div>
 
       {!current ? (
         <Notice tone="error" title="No hay una campaña activa configurada." />
@@ -86,7 +81,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
               compra, espera de {Math.round(current.min_seconds_between_earns / 60)} min, máximo {current.max_earns_per_day} al día. Tope:{" "}
               {current.reward_cap_kind === "fixed"
                 ? formatMxn(current.reward_cap_max_cents ?? 0)
-                : `bebida elegible más barata del ticket${current.reward_cap_max_cents ? `, máximo ${formatMxn(current.reward_cap_max_cents)}` : ""}`}
+                : `producto elegible más barato del ticket${current.reward_cap_max_cents ? `, máximo ${formatMxn(current.reward_cap_max_cents)}` : ""}`}
               .
             </p>
           </section>

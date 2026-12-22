@@ -172,7 +172,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
             required
             disabled={busy}
             aria-describedby={feedback ? feedbackId : undefined}
-            className="mt-2 block min-h-14 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-center font-mono text-2xl tracking-[0.3em] text-tinta outline-none focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza disabled:opacity-60"
+            className="mt-2 block min-h-14 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-center font-mono text-2xl tracking-[0.3em] text-tinta outline-none focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla disabled:opacity-60"
           />
         </div>
         <Captcha onToken={setCaptcha} resetKey={captchaReset} />
@@ -220,7 +220,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
             return (
               <label
                 key={value}
-                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-mostaza ${
+                className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold transition has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-arcilla ${
                   channel === value ? "bg-papel text-tabaco shadow" : "text-tabaco/75"
                 } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
               >
@@ -261,7 +261,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
           required
           disabled={busy}
           aria-describedby={feedback ? feedbackId : undefined}
-          className="mt-2 block min-h-12 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-base text-tinta outline-none placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza disabled:opacity-60"
+          className="mt-2 block min-h-12 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-base text-tinta outline-none placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla disabled:opacity-60"
         />
         <p className="mt-2 text-sm text-tabaco/75">Te enviaremos un código de verificación. Solo guardamos este dato.</p>
       </div>

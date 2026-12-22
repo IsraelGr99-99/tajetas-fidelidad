@@ -28,7 +28,7 @@ export function BranchForm({ branch }: { branch: { id: string; name: string; add
         </div>
       </div>
       <label className="flex items-center gap-2 text-sm text-tabaco">
-        <input type="checkbox" name="active" defaultChecked={branch?.active ?? true} className="h-5 w-5 accent-[#3d2c24]" /> Activa
+        <input type="checkbox" name="active" defaultChecked={branch?.active ?? true} className="h-5 w-5 accent-tabaco" /> Activa
       </label>
       <FormMessage state={state} />
       <button type="submit" disabled={pending} className="btn btn-oscuro disabled:opacity-70">

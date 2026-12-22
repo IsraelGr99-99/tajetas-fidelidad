@@ -57,7 +57,7 @@ export function describeHistoryEntry(e: HistoryEntry): { title: string; detail: 
     case "manual_adjustment":
       return {
         title: e.stamps_delta > 0 ? `Ajuste: +${e.stamps_delta} sellos` : `Ajuste: ${e.stamps_delta} sellos`,
-        detail: "Realizado por la cafetería",
+        detail: "Realizado por el negocio",
         tone: e.stamps_delta > 0 ? "positive" : "neutral",
       };
   }

@@ -25,13 +25,11 @@ export async function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", csp);
   const { pathname, search } = request.nextUrl;
 
-  // Tarjeta del cliente: sin sesión, al acceso con código.
+  // Tarjeta del cliente: sin sesión, al acceso con código de ese negocio.
   const tenantCard = pathname.match(/^\/c\/([a-z0-9]+(?:-[a-z0-9]+)*)\/tarjeta(?:\/(.*))?$/);
-  const isCard = pathname === "/tarjeta" || (pathname.startsWith("/tarjeta/") && pathname !== "/tarjeta/acceso")
-    || Boolean(tenantCard && tenantCard[2] !== "acceso");
-  if (isCard && !userId) {
+  if (tenantCard && tenantCard[2] !== "acceso" && !userId) {
     const url = request.nextUrl.clone();
-    url.pathname = tenantCard ? `/c/${tenantCard[1]}/tarjeta/acceso` : "/tarjeta/acceso";
+    url.pathname = `/c/${tenantCard[1]}/tarjeta/acceso`;
     url.search = "";
     return NextResponse.redirect(url);
   }
@@ -47,5 +45,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|brand/|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)"],
 };

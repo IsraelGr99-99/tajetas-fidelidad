@@ -88,12 +88,12 @@ export function CampaignForm({ current }: { current: CampaignValues }) {
               value="min_eligible_item_in_completing_ticket"
               checked={capKind === "min_eligible_item_in_completing_ticket"}
               onChange={() => setCapKind("min_eligible_item_in_completing_ticket")}
-              className="mt-0.5 h-4 w-4 accent-[#3d2c24]"
+              className="mt-0.5 h-4 w-4 accent-tabaco"
             />
             La bebida elegible más barata del ticket que completó la tarjeta (regla del piloto)
           </label>
           <label className="flex items-start gap-2">
-            <input type="radio" name="capKind" value="fixed" checked={capKind === "fixed"} onChange={() => setCapKind("fixed")} className="mt-0.5 h-4 w-4 accent-[#3d2c24]" />
+            <input type="radio" name="capKind" value="fixed" checked={capKind === "fixed"} onChange={() => setCapKind("fixed")} className="mt-0.5 h-4 w-4 accent-tabaco" />
             Un monto fijo
           </label>
         </div>

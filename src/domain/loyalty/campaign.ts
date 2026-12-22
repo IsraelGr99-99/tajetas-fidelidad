@@ -8,7 +8,7 @@ import { z } from "zod";
  */
 export const rewardCapSchema = z.discriminatedUnion("kind", [
   z.object({
-    /** Tope = precio de la bebida elegible más barata del ticket que completó el ciclo. */
+    /** Tope = precio de el producto elegible más barato del ticket que completó el ciclo. */
     kind: z.literal("min_eligible_item_in_completing_ticket"),
     /** Tope adicional opcional en centavos (se aplica el menor de ambos). */
     maxCents: z.number().int().positive().max(1_000_000).nullable(),
@@ -36,17 +36,6 @@ export const campaignRulesSchema = z
 
 export type CampaignRules = z.infer<typeof campaignRulesSchema>;
 export type RewardCap = z.infer<typeof rewardCapSchema>;
-
-/** Regla del piloto Café Nómada (editable desde administración; aquí solo es el valor inicial). */
-export const PILOT_CAMPAIGN: CampaignRules = campaignRulesSchema.parse({
-  name: "Bitácora del viajero",
-  rewardDescription: "Una bebida estándar de cortesía",
-  stampsRequired: 9,
-  stampsPerPurchase: 1,
-  rewardCap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null },
-  minSecondsBetweenEarns: 600,
-  maxEarnsPerDay: 3,
-});
 
 export type CardProgress = {
   stampsBalance: number;
@@ -76,6 +65,6 @@ export function describeProgress({ stampsBalance, stampsRequired, rewardsAvailab
 /** Texto legible de la regla del tope de recompensa. */
 export function describeRewardCap(cap: RewardCap, formatCents: (cents: number) => string): string {
   if (cap.kind === "fixed") return `Hasta ${formatCents(cap.maxCents)}`;
-  const base = "Hasta el valor de la bebida elegible de menor precio del ticket que completó tu tarjeta";
+  const base = "Hasta el valor del producto elegible de menor precio del ticket que completó tu tarjeta";
   return cap.maxCents ? `${base}, con un máximo de ${formatCents(cap.maxCents)}` : base;
 }

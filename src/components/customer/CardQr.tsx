@@ -38,7 +38,7 @@ export function CardQr({
   stampsBalance: number;
   stampsRequired: number;
   rewardDescription: string;
-  theme?: CardTheme;
+  theme: CardTheme;
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>({ state: "loading", purpose: "identify" });

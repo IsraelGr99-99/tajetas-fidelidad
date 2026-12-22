@@ -337,7 +337,7 @@ export function BarFlow({
           autoComplete="off"
           maxLength={40}
           placeholder="Ej. A-10234"
-          className="mt-2 block min-h-14 w-full rounded-2xl border border-tabaco/25 bg-papel px-4 font-mono text-xl uppercase text-tinta outline-none placeholder:normal-case placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza"
+          className="mt-2 block min-h-14 w-full rounded-2xl border border-tabaco/25 bg-papel px-4 font-mono text-xl uppercase text-tinta outline-none placeholder:normal-case placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla"
         />
       </div>
 
@@ -370,7 +370,7 @@ export function BarFlow({
                     type="checkbox"
                     checked={s.complimentary}
                     onChange={(e) => { setTicketConfirmed(false); setLines((prev) => ({ ...prev, [s.product.id]: { ...prev[s.product.id], complimentary: e.target.checked } })); }}
-                    className="h-4 w-4 accent-[#3d2c24]"
+                    className="h-4 w-4 accent-tabaco"
                   />
                   Cortesía
                 </label>
