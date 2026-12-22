@@ -1,4 +1,5 @@
 import { chromium, type FullConfig } from "@playwright/test";
+import { BUSINESS_PATH } from "./env";
 
 /**
  * Calentamiento: en Windows, las primeras navegaciones de un Chromium recién lanzado
@@ -11,7 +12,7 @@ export default async function globalSetup(config: FullConfig) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    for (const path of ["/", "/c/cafe-nomada", "/tarjeta/acceso", "/entrar"]) {
+    for (const path of ["/", BUSINESS_PATH, `${BUSINESS_PATH}/tarjeta/acceso`, "/entrar"]) {
       await page.goto(baseURL + path, { timeout: 90_000 });
     }
   } finally {
