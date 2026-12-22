@@ -3,7 +3,7 @@ import { type Aal, IDS, TestDb, idemKey, ticketHash } from "./harness";
 
 /**
  * H-02 / ADR-032: owner y admin necesitan SIEMPRE una sesión aal2 con un factor
- * verificado para administrar (y para operar barra y caja). Manager y barista no cambian.
+ * verificado para administrar (y para operar la barra). Manager y barista no cambian.
  */
 let db: TestDb;
 let customer: { userId: string; cardId: string };
@@ -66,12 +66,12 @@ describe.each(["owner", "admin"] as const)("%s sin aal2 no administra", (role) =
     for (const [fn, r] of Object.entries(ok)) expect({ fn, ok: r.ok }).toEqual({ fn, ok: true });
   });
 
-  test("barra y caja también exigen aal2 para owner/admin", async () => {
+  test("la barra y su catálogo también exigen aal2 para owner/admin", async () => {
     const staff = await db.createStaff(role, { branchAccess: false });
     const token = await db.scanToken(customer.userId, customer.cardId);
     expect((await db.rpc(staff.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).ok).toBe(false);
-    expect((await db.rpc(staff.userId, "pos_catalog", [IDS.branch], "aal1")).ok).toBe(false);
-    expect((await db.rpc(staff.userId, "pos_catalog", [IDS.branch], "aal2")).ok).toBe(true);
+    expect((await db.rpc(staff.userId, "staff_catalog", [IDS.business], "aal1")).ok).toBe(false);
+    expect((await db.rpc(staff.userId, "staff_catalog", [IDS.business], "aal2")).ok).toBe(true);
     const token2 = await db.scanToken(customer.userId, customer.cardId);
     expect((await db.rpc(staff.userId, "staff_claim_card", [IDS.branch, token2, ticketHash()], "aal2")).ok).toBe(true);
   });
@@ -106,11 +106,11 @@ describe.each(["owner", "admin"] as const)("%s sin aal2 no administra", (role) =
 });
 
 describe("manager y barista no cambian (ADR-018/N2)", () => {
-  test("barista sin factor opera la barra y la caja con aal1", async () => {
+  test("barista sin factor opera la barra y lee su catálogo con aal1", async () => {
     const barista = await db.createStaff("barista");
     const token = await db.scanToken(customer.userId, customer.cardId);
     expect((await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).ok).toBe(true);
-    expect((await db.rpc(barista.userId, "pos_catalog", [IDS.branch], "aal1")).ok).toBe(true);
+    expect((await db.rpc(barista.userId, "staff_catalog", [IDS.business], "aal1")).ok).toBe(true);
     const ctx = await db.rpc(barista.userId, "get_staff_context", [], "aal1");
     expect((ctx.memberships as { mfa_pending: boolean; mfa_enrolled: boolean }[])[0]).toMatchObject({ mfa_pending: false, mfa_enrolled: false });
   });

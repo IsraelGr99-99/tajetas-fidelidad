@@ -22,7 +22,7 @@ describe("categorías y variantes", () => {
     expect(await db.as(barista.userId, "select id from public.product_categories")).toEqual([]);
   });
 
-  test("tamaños independientes conservan precio, costo y receta propia", async () => {
+  test("tamaños independientes conservan precio y costo propios", async () => {
     const small = await db.rpc(owner.userId, "upsert_product_variant", [IDS.business, null, "Americano nuevo", "Chico", "Bebidas", 4500, 1300, true, true]);
     const large = await db.rpc(owner.userId, "upsert_product_variant", [IDS.business, null, "americano nuevo", "Grande", "bebidas", 5900, 1900, true, true]);
     expect(small.ok).toBe(true);
@@ -40,15 +40,6 @@ describe("categorías y variantes", () => {
       .toMatchObject({ code: "duplicate_name" });
   });
 
-  test("insumo KG y kg reutiliza el registro; nombre con otra unidad se rechaza", async () => {
-    const a = await db.rpc(owner.userId, "upsert_stock_item", [IDS.business, "Grano especial", "KG"]);
-    const b = await db.rpc(owner.userId, "upsert_stock_item", [IDS.business, "grano  especial", "kg"]);
-    expect(a).toMatchObject({ ok: true });
-    expect(b.item_id).toBe(a.item_id);
-    expect(await db.rpc(owner.userId, "upsert_stock_item", [IDS.business, "GRANO ESPECIAL", "g"]))
-      .toMatchObject({ code: "unit_conflict" });
-  });
-
   test("importación masiva actualiza variante existente sin duplicar", async () => {
     const rows = [{ name: "Bebida de prueba", variant_label: "Chica", category: "Bebidas", price_cents: 4000, cost_cents: 1000, eligible: true, active: true }];
     expect(await db.rpc(owner.userId, "bulk_upsert_product_variants", [IDS.business, JSON.stringify(rows)]))
@@ -58,15 +49,5 @@ describe("categorías y variantes", () => {
     rows[0].price_cents = 4400;
     expect(await db.rpc(owner.userId, "bulk_upsert_product_variants", [IDS.business, JSON.stringify(rows)]))
       .toMatchObject({ ok: true, inserted: 0, updated: 1 });
-  });
-
-  test("conteo importado no duplica insumos por mayúsculas", async () => {
-    const rows = [{ name: "Grano importado", unit: "KG", quantity: 5, minimum: 1 }];
-    expect(await db.rpc(owner.userId, "import_stock_count", [IDS.branch, JSON.stringify(rows)])).toMatchObject({ ok: true, rows: 1 });
-    rows[0].name = "grano importado";
-    rows[0].unit = "kg";
-    expect(await db.rpc(owner.userId, "import_stock_count", [IDS.branch, JSON.stringify(rows)])).toMatchObject({ ok: true, rows: 1 });
-    const items = await db.admin("select id from public.stock_items where business_id = $1 and private.catalog_key(name) = 'grano importado'", [IDS.business]);
-    expect(items).toHaveLength(1);
   });
 });

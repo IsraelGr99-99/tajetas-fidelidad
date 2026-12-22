@@ -96,12 +96,13 @@ describe("B4: un cambio de regla no emite recompensas en masa", () => {
 describe("B5: la sucursal demo no se activa", () => {
   test("upsert_branch rechaza activar una sucursal demo", async () => {
     const owner = await db.createStaff("owner", { branchAccess: false });
-    expect((await db.rpc(owner.userId, "generate_demo_finance", [IDS.business, 7])).ok).toBe(true);
-    const [demo] = await db.admin<{ id: string }>("select id from public.branches where is_demo");
+    const [demo] = await db.admin<{ id: string }>(
+      "insert into public.branches (business_id, slug, name, active, is_demo) values ($1, 'angelopolis-demo', 'Angelópolis (DEMO)', false, true) returning id",
+      [IDS.business],
+    );
     expect(await db.rpc(owner.userId, "upsert_branch", [IDS.business, demo.id, "x", "Angelópolis (DEMO)", null, true])).toMatchObject({
       code: "demo_branch_locked",
     });
-    await db.rpc(owner.userId, "clear_demo_finance", [IDS.business]);
   });
 });
 
@@ -150,15 +151,11 @@ describe("I5: inventario de funciones ejecutables", () => {
       "public.list_ledger", "public.business_summary", "public.upsert_product", "public.upsert_branch", "public.invite_staff",
       "public.revoke_staff_invitation", "public.claim_staff_invitations", "public.update_staff_member", "public.list_staff",
       "public.admin_find_customers", "public.delete_my_customer_data", "public.staff_claim_card", "public.staff_release_hold",
-      "public.my_card_status", "public.staff_catalog", "public.bulk_upsert_products", "public.set_product_cost", "public.admin_catalog",
-      "public.import_sales", "public.delete_sales_import", "public.add_expenses", "public.delete_expense", "public.generate_demo_finance",
-      "public.clear_demo_finance", "public.finance_dashboard", "public.finance_records",
-      "public.upsert_stock_item", "public.set_product_recipe", "public.adjust_stock", "public.import_stock_count",
-      "public.record_pos_sale", "public.inventory_overview", "public.pos_catalog", "public.pos_sales_report",
+      "public.my_card_status", "public.staff_catalog", "public.bulk_upsert_products", "public.admin_catalog",
       "public.upsert_product_category", "public.upsert_product_variant", "public.bulk_upsert_product_variants", "public.set_product_image_path",
-      "public.operations_dashboard", "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
+      "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
       "public.get_my_account_status", "public.disable_my_customer_account", "public.reactivate_my_customer_account",
-      "public.change_stock_item_unit", "public.set_business_card_theme", "public.create_demo_business",
+      "public.set_business_card_theme", "public.create_demo_business",
       "private.staff_role_in", "private.has_role", "private.can_operate_branch", "private.owns_card",
     ]);
     const rows = await db.admin<{ name: string }>(`
