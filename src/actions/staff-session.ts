@@ -52,7 +52,7 @@ export async function selectBranchAction(formData: FormData) {
     redirect("/cuenta?error=sucursal");
   }
 
-  // La sucursal es una preferencia, no una credencial. En el piloto HTTP local/LAN
+  // La sucursal es una preferencia, no una credencial. En HTTP local/LAN
   // el atributo Secure impediría conservarla; en HTTPS sí se exige.
   const origin = (await headers()).get("origin");
   (await cookies()).set(BRANCH_COOKIE, parsed.data.branchId, {

@@ -192,24 +192,19 @@
 .roleChips li { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 700; }
 .roleChips li:first-child { border-color: transparent; background: var(--ink); color: #fff; }
 
-.tileDash { flex-direction: row; align-items: flex-end; }
-.tileDash .tileCopy { flex: 1; align-self: flex-start; }
-.miniChart { flex: 1.1; height: 150px; display: flex; align-items: flex-end; gap: 6%; }
-.miniChart i { flex: 1; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--violet), var(--primary)); transform-origin: bottom; }
-.miniChart i:last-child { background: linear-gradient(180deg, #ffb59b, var(--coral)); }
+.tileBrand { flex-direction: row; align-items: flex-end; }
+.tileBrand .tileCopy { flex: 1; align-self: flex-start; }
 
-.tileCalc { background: #0b1220; color: #fff; border-color: transparent; }
-.tileCalc .tileCopy p { color: #aab3c5; }
-.calcVisual { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.calcVisual > span:not(.calcArrow) { display: flex; flex-direction: column; color: #8b95a8; font-size: 12px; font-weight: 700; }
-.calcVisual b { color: #fff; font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
-.calcVisual > span:last-child b { background: linear-gradient(100deg, #8fa2ff, #ffb59b); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.calcArrow { color: #6f7ba3; font-size: 22px; }
+.tileSafe { background: #0b1220; color: #fff; border-color: transparent; }
+.tileSafe .tileCopy p { color: #aab3c5; }
+.safeVisual { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #aab3c5; font-size: 14px; font-weight: 700; }
+.safeVisual svg { width: 34px; height: 34px; color: #8fa2ff; }
+.safeArrow { color: #6f7ba3; font-size: 20px; }
 
-.tileCheckout { background: linear-gradient(160deg, #fff, #eefaf4); }
-.tileCheckout .tileIcon { background: #dcf5e9; color: #0f8a5f; }
-.tileRecipes { background: linear-gradient(160deg, #fff, #fff3ec); }
-.tileRecipes .tileIcon { background: #ffe6d9; color: #c4532c; }
+.tileAccess { background: linear-gradient(160deg, #fff, #eefaf4); }
+.tileAccess .tileIcon { background: #dcf5e9; color: #0f8a5f; }
+.tileFix { background: linear-gradient(160deg, #fff, #fff3ec); }
+.tileFix .tileIcon { background: #ffe6d9; color: #c4532c; }
 
 .tileWallet { flex-direction: row; align-items: center; background: linear-gradient(135deg, #f4f1ff, #e9eeff); }
 .tileWallet .tileCopy { flex: 1.2; }
@@ -340,7 +335,7 @@
   .chip2 { display: none !important; }
   .chip3 { left: 2%; bottom: 6%; }
   .heroStage figcaption { max-width: 62%; margin-top: 24px; text-align: left; }
-  .tileMulti, .tileDash, .tileWallet { flex-direction: column; align-items: stretch; }
+  .tileMulti, .tileBrand, .tileWallet { flex-direction: column; align-items: stretch; }
   .walletLayout { grid-template-columns: 1fr; }
   .walletStage { margin-top: 20px; }
   .flowLine { display: none; }

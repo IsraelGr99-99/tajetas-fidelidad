@@ -53,7 +53,7 @@ export function CampaignForm({ current }: { current: CampaignValues }) {
             Sellos por compra
           </label>
           <input id="c-per" name="stampsPerPurchase" type="number" min={1} max={5} defaultValue={current.stampsPerPurchase} required className={inputClass} />
-          <p className={hintClass}>Recomendado: 1. Una compra con varias bebidas sigue sumando este número como máximo.</p>
+          <p className={hintClass}>Recomendado: 1. Una compra con varios productos sigue sumando este número como máximo.</p>
         </div>
         <div>
           <label htmlFor="c-wait" className={labelClass}>
@@ -90,7 +90,7 @@ export function CampaignForm({ current }: { current: CampaignValues }) {
               onChange={() => setCapKind("min_eligible_item_in_completing_ticket")}
               className="mt-0.5 h-4 w-4 accent-tabaco"
             />
-            La bebida elegible más barata del ticket que completó la tarjeta (regla del piloto)
+            El producto elegible más barato del ticket que completó la tarjeta
           </label>
           <label className="flex items-start gap-2">
             <input type="radio" name="capKind" value="fixed" checked={capKind === "fixed"} onChange={() => setCapKind("fixed")} className="mt-0.5 h-4 w-4 accent-tabaco" />

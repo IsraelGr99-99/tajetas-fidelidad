@@ -22,7 +22,7 @@ const POLL_MS = 3000;
 
 /**
  * QR de la tarjeta: aparece solo al abrir la página, se renueva mientras la
- * pantalla está visible y detecta cuando el barista lo escanea y registra el
+ * pantalla está visible y detecta cuando el personal lo escanea y registra el
  * sello o el canje, para mostrar el resultado sin recargar.
  */
 export function CardQr({
