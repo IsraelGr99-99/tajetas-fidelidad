@@ -6,8 +6,9 @@ export type CardTheme = {
   logoUrl: string | null;
 };
 
+/** Tema neutro: los mismos valores por omisión que las columnas de `businesses`. */
 export const DEFAULT_CARD_THEME: CardTheme = {
-  businessName: "Loyalty de iautomexa",
+  businessName: "Tu negocio",
   background: "#172b4d",
   secondary: "#f6bb54",
   text: "#ffffff",
@@ -30,4 +31,9 @@ export function contrastRatio(first: string, second: string): number {
   if (!isHexColor(first) || !isHexColor(second)) return 0;
   const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
+}
+
+/** Blanco o negro, el que más contraste: siempre ≥ 4.5:1 (AA) sobre cualquier color. */
+export function readableTextOn(background: string): "#000000" | "#ffffff" {
+  return contrastRatio(background, "#000000") >= contrastRatio(background, "#ffffff") ? "#000000" : "#ffffff";
 }

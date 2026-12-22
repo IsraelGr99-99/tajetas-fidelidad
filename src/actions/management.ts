@@ -238,7 +238,7 @@ export async function publishCampaignAction(_prev: ActionState, formData: FormDa
   return run(
     ctx.supabase.rpc("publish_campaign_version", { p_campaign_id: f.campaignId, p_rules: rules.data, p_reason: f.reason }),
     "Nueva versión publicada. Las tarjetas conservan sus sellos; las recompensas ya emitidas mantienen su tope.",
-    ["/negocio/programa", "/tarjeta"],
+    ["/negocio/programa"],
   );
 }
 

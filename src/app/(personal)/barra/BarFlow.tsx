@@ -240,13 +240,13 @@ export function BarFlow({
         {earn && earn.rewardsIssued > 0 ? (
           <div className="rounded-3xl bg-mostaza p-5 text-tabaco">
             <p className="font-display text-2xl">¡Completó su tarjeta!</p>
-            <p className="mt-1">Ya tiene una bebida de recompensa para canjear cuando quiera.</p>
+            <p className="mt-1">Ya tiene una recompensa para canjear cuando quiera.</p>
           </div>
         ) : null}
         {redeem ? (
           <div className="rounded-3xl bg-papel p-5 text-tabaco">
             <p className="text-sm text-tabaco/75">Entrega</p>
-            <p className="font-display text-2xl">{redeem.rewardDescription ?? claim.rewardDescription ?? "Bebida de recompensa"}</p>
+            <p className="font-display text-2xl">{redeem.rewardDescription ?? claim.rewardDescription ?? "Recompensa"}</p>
             {redeem.rewardValueCapCents !== null ? <p className="mt-1">Valor máximo: {formatMxn(redeem.rewardValueCapCents)}</p> : null}
           </div>
         ) : null}
@@ -264,7 +264,7 @@ export function BarFlow({
         {customer}
         <div className="rounded-3xl bg-mostaza p-6 text-tabaco">
           <p className="bitacora">Canje confirmado por el cliente</p>
-          <p className="mt-2 font-display text-3xl">{claim.rewardDescription ?? "Bebida de recompensa"}</p>
+          <p className="mt-2 font-display text-3xl">{claim.rewardDescription ?? "Recompensa"}</p>
           <p className="mt-2 leading-6">Al confirmar se descuenta 1 recompensa de su tarjeta.</p>
         </div>
         {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
@@ -305,7 +305,7 @@ export function BarFlow({
           autoComplete="off"
           maxLength={40}
           placeholder="Ej. A-10234"
-          className="mt-2 block min-h-14 w-full rounded-2xl border border-tabaco/25 bg-papel px-4 font-mono text-xl uppercase text-tinta outline-none placeholder:normal-case placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza"
+          className="mt-2 block min-h-14 w-full rounded-2xl border border-tabaco/25 bg-papel px-4 font-mono text-xl uppercase text-tinta outline-none placeholder:normal-case placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla"
         />
       </div>
 
@@ -338,7 +338,7 @@ export function BarFlow({
                     type="checkbox"
                     checked={s.complimentary}
                     onChange={(e) => setLines((prev) => ({ ...prev, [s.product.id]: { ...prev[s.product.id], complimentary: e.target.checked } }))}
-                    className="h-4 w-4 accent-[#3d2c24]"
+                    className="h-4 w-4 accent-tabaco"
                   />
                   Cortesía
                 </label>
@@ -357,7 +357,7 @@ export function BarFlow({
             {selected.length === 0
               ? "Agrega lo que compró."
               : eligibleUnits === 0
-                ? "Este ticket no suma sello (sin bebidas elegibles pagadas)."
+                ? "Este ticket no suma sello (sin productos elegibles pagados)."
                 : `Total ${formatMxn(total)} · se sumará 1 sello (${claim.stampsBalance} → ${Math.min(claim.stampsBalance + 1, claim.stampsRequired)} de ${claim.stampsRequired})`}
             {!folio.trim() && selected.length > 0 ? " · falta el folio" : ""}
           </p>

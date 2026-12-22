@@ -1,5 +1,5 @@
 -- Solo para un proyecto Supabase NUEVO y aislado de demostración.
--- No ejecutar sobre el proyecto del piloto. No contiene PII ni credenciales.
+-- No ejecutar sobre un proyecto con negocios reales. No contiene PII ni credenciales.
 -- Las cifras son sintéticas: is_demo=true conserva esa procedencia en reportes.
 
 begin;

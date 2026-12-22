@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { IDS, TestDb } from "./harness";
+import { CATALOG_FIXTURE, IDS, TestDb } from "./harness";
 
 let db: TestDb;
 
@@ -20,18 +20,19 @@ describe("catálogo de la demo guiada", () => {
       (select count(*)::int from public.products where business_id = $1 and variant_label is not null) as variants,
       (select count(*)::int from public.stock_balances where business_id = $1 and quantity < minimum) as low_stock,
       (select count(*)::int from public.customers where business_id = $1) as customers`, [IDS.business]);
-    expect(summary).toMatchObject({ products: 15, items: 10, with_recipes: 15, with_cost: 15, variants: 7, low_stock: 1, customers: 0 });
+    expect(summary).toMatchObject({ products: 18, items: 10, with_recipes: 15, with_cost: 15, variants: 7, low_stock: 1, customers: 0 });
   });
 
   test("repetir el seed no duplica ni sobrescribe el catálogo", async () => {
     const [before] = await db.admin<{ id: string }>("select id from public.products where name = 'Latte · Grande (DEMO)'");
     await db.pg.exec(readFileSync(path.resolve(import.meta.dirname, "../../supabase/seed.sql"), "utf8"));
+    await db.pg.exec(readFileSync(CATALOG_FIXTURE, "utf8"));
     const [after] = await db.admin<{ id: string }>("select id from public.products where name = 'Latte · Grande (DEMO)'");
     const [counts] = await db.admin<{ products: number; recipes: number }>(`select
       (select count(*)::int from public.products where business_id = $1) as products,
       (select count(*)::int from public.product_recipes where business_id = $1) as recipes`, [IDS.business]);
     expect(after.id).toBe(before.id);
-    expect(counts).toMatchObject({ products: 15, recipes: 28 });
+    expect(counts).toMatchObject({ products: 18, recipes: 28 });
   });
 
   test("la migración agrega faltantes solo mientras el negocio sea demo", async () => {

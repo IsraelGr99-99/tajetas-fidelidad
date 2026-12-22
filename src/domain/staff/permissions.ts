@@ -12,7 +12,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   owner: "Propietario",
   admin: "Administración",
   manager: "Gerencia",
-  barista: "Barista",
+  barista: "Personal",
 };
 
 export type Capability =

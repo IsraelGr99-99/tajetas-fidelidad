@@ -1,6 +1,6 @@
 # Instrucciones para agentes y colaboradores
 
-Sistema de fidelidad digital de **iautomexa**. El primer piloto es **Café Nómada** (San Pedro Cholula, Puebla), aunque la arquitectura es multiempresa.
+Sistema de fidelidad digital de **iautomexa**. Es multiempresa: ningún negocio está fijo en el código; nombre, colores, logotipo, textos y programa salen de la base (`docs/personalizar-negocio.md`).
 
 ## Reglas del proyecto
 

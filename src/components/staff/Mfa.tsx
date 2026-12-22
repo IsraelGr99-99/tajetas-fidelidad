@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const fieldClass =
-  "mt-2 block min-h-12 w-full max-w-xs rounded-xl border border-tabaco/25 bg-papel px-4 text-center font-mono text-2xl tracking-[0.3em] text-tinta outline-none focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza";
+  "mt-2 block min-h-12 w-full max-w-xs rounded-xl border border-tabaco/25 bg-papel px-4 text-center font-mono text-2xl tracking-[0.3em] text-tinta outline-none focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla";
 
 const challengeFieldClass =
   "mt-2 block min-h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 text-center font-mono text-2xl tracking-[0.3em] text-slate-950 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15";

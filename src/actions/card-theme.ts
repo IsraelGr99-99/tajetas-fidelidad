@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { customerPaths } from "@/domain/customer/business-route";
 import { contrastRatio, isHexColor } from "@/domain/loyalty/branding";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -57,6 +58,6 @@ export async function saveCardTheme(_previous: CardThemeState, formData: FormDat
   }
   if (data.previous_logo && data.previous_logo !== logoPath) await supabase.storage.from(bucket).remove([data.previous_logo]);
   revalidatePath("/negocio/programa");
-  revalidatePath("/tarjeta");
+  revalidatePath(customerPaths(session.membership.business_slug).home, "layout");
   return { ok: true, message: "Diseño guardado. También se verá en las tarjetas existentes." };
 }

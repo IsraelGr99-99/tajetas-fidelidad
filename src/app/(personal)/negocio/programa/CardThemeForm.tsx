@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useActionState, useState } from "react";
 import { saveCardTheme, type CardThemeState } from "@/actions/card-theme";
+import { PassportCard } from "@/components/loyalty/PassportCard";
 import { contrastRatio, type CardTheme } from "@/domain/loyalty/branding";
 
 const initialState: CardThemeState = { ok: false, message: "" };
@@ -48,14 +48,7 @@ export function CardThemeForm({ initial }: { initial: CardTheme }) {
         </form>
       </div>
       <div className="flex items-center justify-center rounded-[2rem] bg-slate-100/70 p-5">
-        <div aria-label="Vista previa de la tarjeta" className="w-full max-w-sm overflow-hidden rounded-[1.75rem] p-6 shadow-[0_20px_50px_rgba(16,32,64,.2)]" style={{ backgroundColor: background, color: text }}>
-          <div className="flex items-center gap-3">
-            {initial.logoUrl ? <Image src={initial.logoUrl} width={52} height={52} alt="Logo actual del negocio" unoptimized className="h-13 w-13 rounded-xl bg-white object-contain p-1" /> : <span className="grid h-13 w-13 place-items-center rounded-xl text-xl font-black" style={{ backgroundColor: secondary, color: background }}>{initial.businessName.slice(0, 1)}</span>}
-            <div><p className="text-xs uppercase tracking-[0.18em] opacity-75">Tarjeta de fidelidad</p><p className="font-bold">{initial.businessName}</p></div>
-          </div>
-          <div className="mt-8 flex gap-2" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i} className="grid h-10 w-10 place-items-center rounded-full border text-sm font-bold" style={{ borderColor: secondary, backgroundColor: i < 3 ? secondary : "transparent", color: i < 3 ? background : text }}>{i < 3 ? "✓" : i + 1}</span>)}</div>
-          <p className="mt-7 text-sm opacity-80">Cada visita cuenta.</p>
-        </div>
+        <PassportCard sample className="w-full max-w-sm" theme={{ ...initial, background, secondary, text }} stampsBalance={3} stampsRequired={5} rewardsAvailable={0} rewardDescription="Tu recompensa" />
       </div>
     </div>
   </section>;

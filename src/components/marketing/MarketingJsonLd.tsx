@@ -7,8 +7,8 @@ export async function MarketingJsonLd({ locale }: { locale: Locale }) {
   const english = locale === "en";
   const url = `https://loyalty.iautomexa.com${english ? "/en" : "/"}`;
   const description = english
-    ? "Loyalty by iautomexa connects digital loyalty cards with checkout, inventory, customers, and business insights in one workspace."
-    : "Loyalty de iautomexa conecta tarjetas de fidelidad digital con caja, inventario, clientes y datos del negocio en un solo espacio.";
+    ? "Loyalty by iautomexa offers digital stamp cards with each business's own brand, rewards, team, and locations."
+    : "Loyalty de iautomexa ofrece tarjetas de sellos digitales con la marca, las recompensas, el equipo y las sucursales de cada negocio.";
   const data = {
     "@context": "https://schema.org",
     "@graph": [
@@ -21,7 +21,7 @@ export async function MarketingJsonLd({ locale }: { locale: Locale }) {
       },
       {
         "@type": "WebPage", "@id": `${url}#webpage`, url,
-        name: english ? "Loyalty by iautomexa · Digital loyalty and business operations" : "Loyalty de iautomexa · Fidelidad y operación para negocios",
+        name: english ? "Loyalty by iautomexa · Digital stamp cards for your business" : "Loyalty de iautomexa · Tarjetas de sellos digitales para tu negocio",
         description, inLanguage: english ? "en" : "es-MX", about: { "@id": "https://loyalty.iautomexa.com/#software" },
       },
     ],

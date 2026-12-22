@@ -1,11 +1,10 @@
 import { expect, test } from "vitest";
-import { PILOT_BUSINESS_SLUG } from "@/lib/business";
 import { customerPaths, isValidBusinessSlug } from "./business-route";
 
-test("conserva las rutas públicas del piloto y separa las de otro negocio", () => {
-  expect(customerPaths(PILOT_BUSINESS_SLUG).card).toBe("/tarjeta");
+test("todos los negocios usan las mismas rutas bajo /c/[slug]", () => {
   expect(customerPaths("heladeria-sol")).toEqual({
     home: "/c/heladeria-sol", card: "/c/heladeria-sol/tarjeta", access: "/c/heladeria-sol/tarjeta/acceso",
+    privacy: "/c/heladeria-sol/privacidad",
   });
 });
 

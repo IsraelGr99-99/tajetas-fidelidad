@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Notice } from "@/components/staff/OperationParts";
+import { customerPaths } from "@/domain/customer/business-route";
+import { readBusinessProfile } from "@/lib/customer/business";
+import { requireCapability } from "@/lib/staff/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { BrandForm } from "./BrandForm";
+
+export const metadata: Metadata = { title: "Marca y textos" };
+
+export default async function BrandPage() {
+  const { membership } = await requireCapability("manage_campaigns");
+  const supabase = await createSupabaseServerClient();
+  const profile = supabase ? await readBusinessProfile(supabase, { id: membership.business_id }).catch(() => null) : null;
+  const paths = customerPaths(membership.business_slug);
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-4xl text-tabaco">Marca y textos</h1>
+        <p className="mt-2 max-w-2xl leading-7 text-tabaco/75">
+          Lo que tus clientes leen en tu página pública y en tu aviso de privacidad. El logotipo, los colores y las reglas del programa se cambian en{" "}
+          <Link href="/negocio/programa" className="font-semibold text-blue-700 underline underline-offset-4">Programa</Link>.
+        </p>
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-700">
+          <Link href={paths.home} target="_blank">Ver mi página pública ↗</Link>
+          <Link href={paths.privacy} target="_blank">Ver mi aviso de privacidad ↗</Link>
+        </p>
+      </div>
+      {profile ? <BrandForm profile={profile} /> : <Notice tone="error" title="No se pudo leer la marca del negocio. Verifica la conexión y que la migración de marca esté aplicada." />}
+    </div>
+  );
+}

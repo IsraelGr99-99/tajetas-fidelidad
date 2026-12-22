@@ -44,7 +44,7 @@ async function earn(
 describe("registro de clientes", () => {
   test("se inscribe con correo verificado y no guarda teléfono", async () => {
     const userId = await db.createUser({ email: "Ana@Correo.test" });
-    const r = await db.rpc(userId, "enroll_customer", ["cafe-nomada", "Ana", "2026-10-23"]);
+    const r = await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", "Ana", "2026-10-23"]);
     expect(r).toMatchObject({ ok: true, already_enrolled: false, stamps_balance: 0, stamps_required: 9 });
     const [c] = await db.admin<{ contact_channel: string; contact_email: string; contact_phone: string | null }>(
       "select contact_channel, contact_email, contact_phone from public.customers where auth_user_id = $1",
@@ -55,7 +55,7 @@ describe("registro de clientes", () => {
 
   test("se inscribe con teléfono verificado (formato E.164)", async () => {
     const userId = await db.createUser({ phone: "522221234567" });
-    const r = await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, "2026-10-23"]);
+    const r = await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, "2026-10-23"]);
     expect(r.ok).toBe(true);
     const [c] = await db.admin<{ contact_phone: string }>("select contact_phone from public.customers where auth_user_id = $1", [userId]);
     expect(c.contact_phone).toBe("+522221234567");
@@ -63,23 +63,23 @@ describe("registro de clientes", () => {
 
   test("rechaza un canal no verificado", async () => {
     const userId = await db.createUser({ email: "sinverificar@correo.test", verified: false });
-    expect(await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, "2026-10-23"])).toMatchObject({ ok: false, code: "contact_not_verified" });
+    expect(await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, "2026-10-23"])).toMatchObject({ ok: false, code: "contact_not_verified" });
   });
 
   test("inscribirse dos veces devuelve la misma tarjeta", async () => {
     const userId = await db.createUser({ email: "doble@correo.test" });
-    const a = await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, "2026-10-23"]);
-    const b = await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, "2026-10-23"]);
+    const a = await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, "2026-10-23"]);
+    const b = await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, "2026-10-23"]);
     expect(b).toMatchObject({ ok: true, already_enrolled: true, card_id: a.card_id });
   });
 
   test("anon no puede inscribirse", async () => {
-    await expect(db.rpc(null, "enroll_customer", ["cafe-nomada", null, "2026-10-23"])).rejects.toThrow(/permission denied/);
+    await expect(db.rpc(null, "enroll_customer", ["negocio-ejemplo", null, "2026-10-23"])).rejects.toThrow(/permission denied/);
   });
 });
 
 describe("acreditación de sellos", () => {
-  test("una compra elegible suma exactamente un sello aunque tenga varias bebidas", async () => {
+  test("una compra elegible suma exactamente un sello aunque tenga varios productos", async () => {
     const c = await db.createCustomer();
     const r = await earn(c, [{ product_id: americano, quantity: 3 }, { product_id: latte, quantity: 1 }]);
     expect(r).toMatchObject({ ok: true, stamps_added: 1, stamps_balance: 1, rewards_issued: 0 });
@@ -207,8 +207,8 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
     const r = await db.rpc(owner.userId, "publish_campaign_version", [
       IDS.campaign,
       JSON.stringify({
-        name: "Bitácora del viajero",
-        rewardDescription: "Una bebida estándar de cortesía",
+        name: "Tarjeta de sellos",
+        rewardDescription: "Una recompensa de cortesía",
         stampsRequired: 9,
         stampsPerPurchase: 1,
         rewardCap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null },
@@ -232,7 +232,7 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
     return last;
   }
 
-  test("al noveno sello se emite una recompensa con tope de la bebida elegible más barata del ticket", async () => {
+  test("al noveno sello se emite una recompensa con tope del producto elegible más barato del ticket", async () => {
     const c = await db.createCustomer();
     const r = await fillCard(c, 9, [{ product_id: latte, quantity: 1 }, { product_id: espresso, quantity: 1 }, { product_id: concha, quantity: 1 }]);
     expect(r).toMatchObject({ rewards_issued: 1, stamps_balance: 0, rewards_balance: 1 });
@@ -342,7 +342,7 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
       "select reward_value_cap_cents from public.ledger_events where card_id = $1 and event_type = 'reward_issued'",
       [c.cardId],
     );
-    expect(rw.reward_value_cap_cents).toBe(4500); // bebida elegible activa más económica
+    expect(rw.reward_value_cap_cents).toBe(4500); // producto elegible activo más económico
   });
 
   test("las reglas inválidas de campaña se rechazan y las versiones quedan en historial", async () => {
@@ -370,9 +370,9 @@ describe("límites por empleado", () => {
 describe("aviso de privacidad", () => {
   test("el alta exige versión del aviso y la registra", async () => {
     const userId = await db.createUser({ email: "privacidad@correo.test" });
-    expect(await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, null])).toMatchObject({ ok: false, code: "invalid_request" });
-    expect(await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, "v1"])).toMatchObject({ ok: false, code: "invalid_request" });
-    expect((await db.rpc(userId, "enroll_customer", ["cafe-nomada", null, "2026-10-23"])).ok).toBe(true);
+    expect(await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, null])).toMatchObject({ ok: false, code: "invalid_request" });
+    expect(await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, "v1"])).toMatchObject({ ok: false, code: "invalid_request" });
+    expect((await db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null, "2026-10-23"])).ok).toBe(true);
     const [c] = await db.admin<{ privacy_version: string; accepted: boolean }>(
       "select privacy_version, privacy_accepted_at is not null as accepted from public.customers where auth_user_id = $1",
       [userId],
@@ -382,6 +382,6 @@ describe("aviso de privacidad", () => {
 
   test("la firma anterior sin aviso ya no existe", async () => {
     const userId = await db.createUser({ email: "firma-vieja@correo.test" });
-    await expect(db.rpc(userId, "enroll_customer", ["cafe-nomada", null])).rejects.toThrow(/does not exist/);
+    await expect(db.rpc(userId, "enroll_customer", ["negocio-ejemplo", null])).rejects.toThrow(/does not exist/);
   });
 });

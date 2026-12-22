@@ -26,6 +26,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       { label: "Relaciones y configuración", items: [
         { href: "/negocio/clientes", label: "Clientes", icon: "customers" as const },
         { href: "/negocio/programa", label: "Programa", icon: "campaign" as const },
+        { href: "/negocio/marca", label: "Marca y textos", icon: "brand" as const },
         { href: "/negocio/equipo", label: "Equipo y sucursales", icon: "team" as const },
       ] },
     ] : []),

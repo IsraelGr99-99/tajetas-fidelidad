@@ -68,7 +68,7 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 
 ### Módulos retirados (ADR-035)
 
-Las RPC de caja, inventario, recetas, ventas importadas, gastos y tablero operativo siguen en la base, pero ni `anon` ni `authenticated` pueden ejecutarlas (`20261222100000_retirar_modulos_cafeteria.sql`). Sus tablas y datos no se tocaron. La app no las llama.
+Las RPC de caja, inventario, recetas, ventas importadas, gastos y tablero operativo siguen en la base, pero ni `anon` ni `authenticated` pueden ejecutarlas (`20261222120000_retirar_modulos_cafeteria.sql`). Sus tablas y datos no se tocaron. La app no las llama.
 
 ### Códigos de rechazo
 

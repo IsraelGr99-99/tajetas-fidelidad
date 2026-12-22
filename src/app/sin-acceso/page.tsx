@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogoMark } from "@/components/brand/Logo";
 import { SignOutButton } from "@/components/staff/SignOutButton";
 import { LOGIN_PATH } from "@/domain/staff/routes";
 import { getStaffSession } from "@/lib/staff/session";
@@ -14,12 +13,12 @@ export default async function NoAccessPage() {
 
   return (
     <main id="contenido" className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 text-center text-tabaco">
-      <LogoMark className="h-16 w-16" />
+      <span aria-hidden="true" className="grid h-16 w-16 place-items-center rounded-2xl bg-tabaco text-3xl font-black text-crema">L</span>
       <p className="bitacora mt-8 text-arcilla-texto">Acceso restringido</p>
       <h1 className="mt-3 text-4xl">Esta sección no está disponible para tu cuenta.</h1>
       <p className="mt-4 leading-7 text-tabaco/75">
         {session.status === "no_access"
-          ? "Tu cuenta no está registrada como personal activo de ninguna cafetería. Si crees que es un error, pide a administración que revise tu alta."
+          ? "Tu cuenta no está registrada como personal activo de ningún negocio. Si crees que es un error, pide a administración que revise tu alta."
           : "Tu rol no incluye este permiso. Si lo necesitas, pídelo a administración."}
       </p>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">

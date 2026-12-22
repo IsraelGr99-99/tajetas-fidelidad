@@ -114,7 +114,7 @@ export function QrScanner({ onScan, label = "Escanea el código QR del cliente" 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-semibold text-tabaco">Lector de cámara</p>
-        <button type="button" onClick={toggleCamera} aria-pressed={enabled && (camera === "starting" || camera === "scanning")} className="min-h-11 cursor-pointer rounded-xl border border-tabaco/20 bg-papel px-4 text-sm font-semibold text-tabaco transition hover:border-tabaco hover:bg-crema focus-visible:outline-3 focus-visible:outline-mostaza">
+        <button type="button" onClick={toggleCamera} aria-pressed={enabled && (camera === "starting" || camera === "scanning")} className="min-h-11 cursor-pointer rounded-xl border border-tabaco/20 bg-papel px-4 text-sm font-semibold text-tabaco transition hover:border-tabaco hover:bg-crema focus-visible:outline-3 focus-visible:outline-arcilla">
           {enabled && (camera === "starting" || camera === "scanning") ? "Apagar cámara" : enabled ? "Reintentar cámara" : "Encender cámara"}
         </button>
       </div>
@@ -147,7 +147,7 @@ export function QrScanner({ onScan, label = "Escanea el código QR del cliente" 
           autoComplete="off"
           spellCheck={false}
           placeholder="Lector USB o pegar código"
-          className="min-h-12 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-base text-tinta outline-none placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza"
+          className="min-h-12 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-base text-tinta outline-none placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla"
         />
         <button type="submit" className="btn btn-oscuro shrink-0 px-5">
           Usar

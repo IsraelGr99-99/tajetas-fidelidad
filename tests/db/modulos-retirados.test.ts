@@ -23,7 +23,7 @@ const RETIRED: Record<string, string> = {
   set_product_cost: "uuid, uuid, integer",
   operations_dashboard: "uuid, uuid",
 };
-const MIGRATION = "20261222100000_retirar_modulos_cafeteria.sql";
+const MIGRATION = "20261222120000_retirar_modulos_cafeteria.sql";
 
 let db: TestDb;
 let owner: { userId: string };

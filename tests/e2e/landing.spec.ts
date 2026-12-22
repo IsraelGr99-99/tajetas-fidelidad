@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { supabaseConfigured } from "./env";
+import { BUSINESS_PATH, supabaseConfigured } from "./env";
 
-test("la portada presenta el sistema completo y ofrece una demo guiada", async ({ page, isMobile }) => {
+test("la portada vende solo lealtad y ofrece una demo guiada", async ({ page, isMobile }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/Loyalty de iautomexa/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Mucho más que lealtad.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Haz que tus clientes quieran volver.");
   await expect(page.getByRole("link", { name: "Una tecnología de iautomexa", exact: true })).toHaveAttribute("href", "https://iautomexa.com/");
   await expect(page.getByRole("link", { name: "Solicitar demo guiada" }).first()).toHaveAttribute("href", "https://iautomexa.com/contacto/");
-  await expect(page.getByRole("link", { name: "Explorar el sistema" }).first()).toHaveAttribute("href", "#sistema");
-  await expect(page.getByRole("figure", { name: /Vista ilustrativa del panel/ })).toContainText("Vista ilustrativa");
+  await expect(page.getByRole("link", { name: "Ver cómo funciona" }).first()).toHaveAttribute("href", "#sistema");
+  await expect(page.getByRole("figure", { name: /Vista ilustrativa de la consola/ })).toContainText("Vista ilustrativa");
   await expect(page.locator("#sistema ol > li")).toHaveCount(6);
   await expect(page.locator("#funciones article")).toHaveCount(8);
+  // No se promete lo que ya no se vende (caja, inventario, finanzas) ni lo que no existe.
+  await expect(page.locator("main")).not.toContainText(/\b(caja|inventario|recetas|finanzas|cafeter[ií]as?)\b/i);
   // Wallet: estado honesto de cada integración.
   await expect(page.locator("#wallet")).toContainText("Apple Wallet");
   await expect(page.locator("#wallet")).toContainText("Próximamente");
@@ -60,32 +62,34 @@ test("SEO público: canonicals, idiomas, datos estructurados y rutas privadas no
 
 test("la versión en inglés cambia contenido e idioma del documento", async ({ page }) => {
   await page.goto("/en", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Much more than loyalty.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Give your customers a reason to return.");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("link", { name: /Technology by iautomexa/ }).first()).toHaveAttribute("href", "https://iautomexa.com/");
   await page.getByRole("link", { name: "Ver en español" }).click();
   await expect(page).toHaveURL("/");
 });
 
-test("la página de Café Nómada presenta el programa con CTA hacia iautomexa", async ({ page }) => {
-  await page.goto("/c/cafe-nomada");
-  await expect(page).toHaveTitle(/Café Nómada/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Historias que se cuentan taza a taza");
-  // En escritorio también está en el encabezado; en celular, en el pie (siempre visible).
-  await expect(page.getByRole("link", { name: "Hecho con iautomexa" })).toHaveAttribute("href", "https://iautomexa.com");
-  // La tarjeta de la portada está marcada como ejemplo (no simula datos reales).
+test("la página de un negocio presenta su programa y marca la tarjeta como ejemplo", async ({ page }) => {
+  await page.goto(BUSINESS_PATH);
+  await expect(page).toHaveTitle(/Programa de fidelidad de /);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toBeVisible();
-  // El registro lleva al acceso con código.
-  await expect(page.getByRole("link", { name: "Crear mi tarjeta" })).toHaveAttribute("href", "/tarjeta/acceso");
+  await expect(page.getByRole("link", { name: "Mi tarjeta" })).toHaveAttribute("href", `${BUSINESS_PATH}/tarjeta/acceso`);
+  await expect(page.getByRole("link", { name: "Aviso de privacidad" })).toHaveAttribute("href", `${BUSINESS_PATH}/privacidad`);
+  // Sin base conectada no se ofrece un registro que no puede funcionar.
+  if (!supabaseConfigured) await expect(page.getByRole("status").filter({ hasText: "Integración no configurada." })).toBeVisible();
 });
 
-test("el piloto explica el recorrido y las condiciones sin desbordarse", async ({ page }) => {
-  await page.goto("/c/cafe-nomada");
-  await expect(page.locator("#como-funciona ol > li")).toHaveCount(3);
-  await expect(page.getByRole("heading", { name: "El buen café no necesita letra pequeña." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Conoce cómo cuidamos tus datos" })).toHaveAttribute("href", "/privacidad");
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+test("las páginas públicas del negocio caben a 360 y 1440 px", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Se prueban ambos anchos en un único contexto de escritorio");
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [BUSINESS_PATH, `${BUSINESS_PATH}/tarjeta/acceso`, `${BUSINESS_PATH}/privacidad`, "/tarjeta", "/privacidad", "/entrar", "/en"]) {
+      await page.goto(path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${path} a ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("navegación por teclado: enlace para saltar al contenido", async ({ page, isMobile }) => {
@@ -135,7 +139,7 @@ test("el contenido principal permanece disponible sin JavaScript", async ({ brow
   const page = await context.newPage();
   try {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Mucho más que lealtad.");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Haz que tus clientes quieran volver.");
     await expect(page.getByRole("list", { name: "Ejemplos de tarjetas por giro" }).locator("li")).toHaveCount(5);
     await expect(page.getByRole("link", { name: "Solicitar demo guiada" }).first()).toBeVisible();
     await expect(page.locator("#sistema ol > li")).toHaveCount(6);
@@ -181,7 +185,7 @@ test("las páginas principales cargan sin violaciones de CSP", async ({ page }) 
   page.on("console", (m) => {
     if (/Content Security Policy|Refused to (load|execute|apply)/i.test(m.text())) violations.push(m.text());
   });
-  for (const path of ["/", "/c/cafe-nomada", "/tarjeta/acceso", "/entrar", "/privacidad"]) {
+  for (const path of ["/", BUSINESS_PATH, `${BUSINESS_PATH}/tarjeta/acceso`, `${BUSINESS_PATH}/privacidad`, "/tarjeta", "/entrar", "/privacidad"]) {
     await page.goto(path);
     await expect(page.locator("#contenido")).toBeVisible();
   }

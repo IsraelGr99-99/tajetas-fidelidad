@@ -35,16 +35,16 @@ El SMTP integrado de Supabase no sirve para clientes reales: solo envía a miemb
    - **Integración oficial**: Resend → *Integrations → Supabase* → elige el proyecto. Configura el SMTP sola.
    - **Manual**: Resend → *API Keys* → crea una llave con permiso **Sending access** limitado al dominio. Luego, en Supabase → **Authentication → Emails → SMTP Settings**, llena estos datos:
      - Host `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = la API key.
-     - Remitente `no-responder@notificaciones.iautomexa.com`, nombre `Café Nómada`.
-5. **Authentication → Emails → Templates**: en *Confirm signup* y en *Magic Link*, asunto “Tu código de Café Nómada” y como cuerpo el contenido de `supabase/templates/codigo.html`. Usa `{{ .Token }}`, sin enlace.
-6. **Authentication → Rate Limits**: sube el límite de correos por hora; con SMTP propio, el valor por defecto es bajo. Para el piloto bastan 30–60 por hora.
+     - Remitente `no-responder@notificaciones.iautomexa.com`, nombre `Loyalty`.
+5. **Authentication → Emails → Templates**: en *Confirm signup* y en *Magic Link*, asunto “Tu código de Loyalty” y como cuerpo el contenido de `supabase/templates/codigo.html`. La plantilla es una sola para todo el proyecto: no puede llevar la marca de cada negocio. Usa `{{ .Token }}`, sin enlace.
+6. **Authentication → Rate Limits**: sube el límite de correos por hora; con SMTP propio, el valor por defecto es bajo. Para empezar bastan 30–60 por hora.
 7. Prueba: el primer envío real lo hacemos juntos, con tu correo, al terminar la etapa 4.
 
 La API key de Resend es un secreto. Solo vive en Supabase y en el gestor de secretos; nunca en `.env.example`, en Git ni en chats.
 - **Teléfono**: no hay SMS gratuito real. Para demostraciones internas usa números de prueba de Supabase Auth (**Phone → Test OTP**) o el crédito de prueba de Twilio (solo números verificados). Para clientes reales se necesita un proveedor con costo por mensaje (Twilio Verify, MessageBird, Vonage).
 
 ### Secretos de la app
-- `PURCHASE_REFERENCE_PEPPER`: genera uno por entorno (`node -e "console.log(require(crypto).randomBytes(48).toString(base64url))"`) y guárdalo en el gestor de secretos del hosting. No lo cambies después de abrir el piloto (ver ADR-013).
+- `PURCHASE_REFERENCE_PEPPER`: genera uno por entorno (`node -e "console.log(require(crypto).randomBytes(48).toString(base64url))"`) y guárdalo en el gestor de secretos del hosting. No lo cambies después de abrir el registro (ver ADR-013).
 
 ## 2. Apple Wallet (etapa 7)
 Requiere Apple Developer Program. Crear un **Pass Type ID** (`pass.com.iautomexa.fidelidad`), generar su certificado, descargar el certificado WWDR G4 y una llave APNs (.p8). Guardar en el gestor de secretos del hosting como base64 (`APPLE_*` en `.env.example`). La llave privada nunca va a Git.
@@ -56,12 +56,12 @@ En Google Pay & Wallet Console crear el issuer, habilitar Google Wallet API en G
 
 **Para emisión pública:** en la misma consola, solicita acceso de publicación (*Request publishing access*), completa el perfil del negocio y cambia `GOOGLE_WALLET_MODE=public`. La clase ya se crea en `UNDER_REVIEW` y Google la aprueba.
 
-**Logotipo:** `GOOGLE_WALLET_LOGO_URL` debe ser una URL HTTPS pública. Hoy apunta al bucket público `marca` de Supabase Storage. Si cambia el logotipo oficial, sube el PNG nuevo (mínimo 660×660, cuadrado) con el mismo nombre.
+**Logotipo:** el pase usa el que cada negocio sube en `/negocio/programa`. Si no tiene, usa `GOOGLE_WALLET_LOGO_URL`, que debe ser una URL HTTPS pública. Hoy apunta al bucket público `marca` de Supabase Storage. Debe ser un logotipo de la plataforma: sube el PNG (mínimo 660×660, cuadrado) con el mismo nombre.
 
-**Enlace del pase:** el pase lleva a `NEXT_PUBLIC_APP_URL/tarjeta`. En local es `localhost`, así que el enlace solo funciona desde esta computadora; en el despliegue será `https://fidelidad-demo.iautomexa.com/tarjeta`.
+**Enlace del pase:** el pase lleva a `NEXT_PUBLIC_APP_URL/c/<slug>/tarjeta`. En local es `localhost`, así que el enlace solo funciona desde esta computadora; en el despliegue será `https://fidelidad-demo.iautomexa.com/c/<slug>/tarjeta`.
 
 ## 4. Dominio y despliegue (no publicar sin autorización)
 - Hosting de la demo: Hostinger Node.js Web App con Node 22 y build Webpack; ver `docs/despliegue.md`.
 - DNS: registro `CNAME fidelidad-demo` → destino que indique el hosting.
 - Variables de producción en el gestor de secretos; `NEXT_PUBLIC_APP_URL=https://fidelidad-demo.iautomexa.com`.
-- Antes de publicar: completar la lista de `docs/hoja-de-ruta.md` (sección “Antes del piloto”).
+- Antes de publicar: completar la lista de `docs/hoja-de-ruta.md` (sección “Antes de abrir al público”).

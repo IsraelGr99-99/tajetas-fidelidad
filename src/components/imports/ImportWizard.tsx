@@ -173,7 +173,7 @@ export function ImportWizard<T>({
 
             {result.errors.length > 0 && result.rows.length > 0 ? (
               <label className="flex items-center gap-2 text-sm text-tabaco">
-                <input type="checkbox" checked={skipErrors} onChange={(e) => setSkipErrors(e.target.checked)} className="h-5 w-5 accent-[#3d2c24]" />
+                <input type="checkbox" checked={skipErrors} onChange={(e) => setSkipErrors(e.target.checked)} className="h-5 w-5 accent-tabaco" />
                 Importar solo los renglones válidos
               </label>
             ) : null}
