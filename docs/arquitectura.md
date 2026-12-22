@@ -64,11 +64,11 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 | `staff_claim_card(branch, qr_hash, hold_hash)` / `staff_release_hold(hold_hash)` | personal de la sucursal | — | datos mínimos y apartado de 5 min |
 | `my_card_status(card, token_hash?)` | dueño de la tarjeta | — | versión, saldos, estado del QR, último movimiento |
 | `staff_catalog(business)` | personal | — | catálogo por popularidad (sin costos) |
-| `admin_catalog` / `bulk_upsert_products` / `set_product_cost` | admin, owner | hasta 1000 renglones | catálogo con costo |
-| `import_sales` / `delete_sales_import` | admin, owner | hasta 10 000 renglones | importación por sucursal |
-| `add_expenses` / `delete_expense` | admin, owner | hasta 2000 renglones | — |
-| `generate_demo_finance` / `clear_demo_finance` | admin, owner | — | datos DEMO rotulados |
-| `finance_dashboard(business, from, to, include_demo)` / `finance_records` | admin, owner | rango ≤ 366 días | totales, por día, productos, sucursales, categorías, gastos |
+| `admin_catalog` / `upsert_product_variant` / `bulk_upsert_product_variants` | admin, owner | hasta 1000 renglones | catálogo de administración; el costo guardado ya no se edita ni se muestra |
+
+### Módulos retirados (ADR-035)
+
+Las RPC de caja, inventario, recetas, ventas importadas, gastos y tablero operativo siguen en la base, pero ni `anon` ni `authenticated` pueden ejecutarlas (`20261222100000_retirar_modulos_cafeteria.sql`). Sus tablas y datos no se tocaron. La app no las llama.
 
 ### Códigos de rechazo
 
