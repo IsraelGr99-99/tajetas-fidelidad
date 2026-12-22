@@ -44,7 +44,7 @@ describe("acceso anónimo", () => {
 
 describe("escrituras directas bloqueadas", () => {
   test("solo owner/admin con segundo factor cambia el diseño de tarjeta por RPC", async () => {
-    const owner = await db.createStaff("owner");
+    const owner = await db.createStaff("owner", { mfa: false });
     await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [owner.userId]);
     const barista = await db.createStaff("barista");
     const outsider = await db.createStaff("owner", { businessId: otherBusiness, branchAccess: false });

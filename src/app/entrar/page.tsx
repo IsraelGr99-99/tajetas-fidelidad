@@ -65,7 +65,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
         </figure>
         <ul className={styles.assurances} aria-label="Seguridad del acceso">
           <li>Acceso individual por persona</li>
-          <li>Verificación en dos pasos</li>
+          <li>Verificación en dos pasos obligatoria para administrar</li>
           <li>Historial auditable</li>
         </ul>
       </section>

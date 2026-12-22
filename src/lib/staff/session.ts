@@ -1,9 +1,9 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { type Capability, type Membership, can, resolveActiveBranch, resolveActiveMembership, staffContextSchema } from "@/domain/staff/permissions";
-import { BRANCH_PICKER_PATH, LOGIN_PATH, NO_ACCESS_PATH, safeNextPath } from "@/domain/staff/routes";
+import { BRANCH_PICKER_PATH, LOGIN_PATH, NO_ACCESS_PATH, SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Cookie con la sucursal elegida. No es una credencial: el servidor la valida contra los permisos. */
@@ -69,11 +69,25 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
 
 type StaffOnly = Extract<StaffSession, { status: "staff" }>;
 
-/** Exige personal autenticado; redirige a login o a “sin acceso”. */
-export async function requireStaff(): Promise<StaffOnly> {
+/** Ruta de la verificación en dos pasos que regresa a la página actual al terminar. */
+export async function secondFactorUrl(): Promise<string> {
+  const current = (await headers()).get("x-ruta-actual");
+  const next = safeNextPath(current);
+  const back = next.startsWith(SECOND_FACTOR_PATH) ? "/negocio" : next;
+  return `${SECOND_FACTOR_PATH}?siguiente=${encodeURIComponent(back)}`;
+}
+
+/**
+ * Exige personal autenticado; redirige a login o a “sin acceso”.
+ * Owner/admin sin segundo paso (ADR-032) van a inscribir o confirmar su código,
+ * salvo en las páginas que lo permiten (`allowPendingSecondFactor`: Cuenta y la
+ * propia verificación, para poder cambiar de negocio o cerrar sesión).
+ */
+export async function requireStaff(options: { allowPendingSecondFactor?: boolean } = {}): Promise<StaffOnly> {
   const session = await getStaffSession();
   if (session.status === "not_configured" || session.status === "anonymous") redirect(LOGIN_PATH);
   if (session.status === "no_access") redirect(NO_ACCESS_PATH);
+  if (session.membership.mfa_pending && !options.allowPendingSecondFactor) redirect(await secondFactorUrl());
   return session;
 }
 

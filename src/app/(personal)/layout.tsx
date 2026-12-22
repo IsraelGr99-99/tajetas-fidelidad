@@ -7,7 +7,9 @@ import { requireStaff } from "@/lib/staff/session";
 
 /** Navegación orientada a tareas: operación diaria primero, administración después. */
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
-  const { membership, memberships, activeBranch } = await requireStaff();
+  // La propia verificación en dos pasos y Cuenta viven dentro de este marco; cada
+  // página vuelve a exigir el segundo paso con `requireStaff()` (ADR-032).
+  const { membership, memberships, activeBranch } = await requireStaff({ allowPendingSecondFactor: true });
   const role = membership.role;
   const home: NavItem = { href: "/inicio", label: "Inicio", icon: "home" };
   const cash: NavItem = { href: "/caja", label: "Caja", icon: "cart" };
@@ -74,7 +76,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       </header>
 
       {membership.mfa_pending && <p className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-sm text-amber-950">
-        Para administrar el negocio, <Link href="/cuenta/verificacion" className="font-bold underline underline-offset-2">confirma tu identidad</Link>. Caja y fidelidad siguen disponibles.
+        {membership.mfa_enrolled ? "Escribe el código de tu app de autenticación" : "Activa la verificación en dos pasos"} para usar la consola. Es obligatoria para propietarios y administración.
       </p>}
       {membership.is_demo && <div className="flex justify-center px-4 pt-4">
         <p className="inline-flex items-center gap-2 rounded-full border border-[#2949da]/15 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_6px_16px_-12px_rgb(41_73_218/.6)]">

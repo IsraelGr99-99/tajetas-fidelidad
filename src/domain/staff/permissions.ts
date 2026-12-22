@@ -61,8 +61,14 @@ export const membershipSchema = z.object({
   business_slug: z.string(),
   business_name: z.string(),
   is_demo: z.boolean(),
-  /** Owner/admin con verificación en dos pasos activada pero sin completarla en esta sesión. */
+  /**
+   * Owner/admin sin sesión de segundo paso (aal2). La verificación en dos pasos es
+   * obligatoria para estos roles (ADR-032): mientras sea verdadero, la base rechaza
+   * toda operación de administración, barra y caja de esta persona.
+   */
   mfa_pending: z.boolean().default(false),
+  /** Owner/admin que ya inscribió su app de autenticación (solo falta confirmar el código). */
+  mfa_enrolled: z.boolean().default(false),
   branches: z.array(branchSchema),
 });
 

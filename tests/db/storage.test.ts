@@ -12,7 +12,7 @@ afterAll(async () => { await db?.close(); });
 
 describe("fotos de productos en Storage", () => {
   test("owner autenticado puede subir; barista y owner con MFA pendiente no", async () => {
-    const owner = await db.createStaff("owner");
+    const owner = await db.createStaff("owner", { mfa: false });
     const barista = await db.createStaff("barista");
     await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [owner.userId]);
     const path = `${IDS.business}/${productId}/${randomUUID()}.webp`;

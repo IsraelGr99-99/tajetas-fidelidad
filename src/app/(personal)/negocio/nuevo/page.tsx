@@ -15,7 +15,6 @@ export default async function NewBusinessPage() {
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Agregar negocio de prueba</h1>
       <p className="mt-3 leading-7 text-slate-600">Crea otro espacio separado para comprobar el flujo multiempresa. Solo se permiten tres espacios DEMO por propietario; el alta comercial y la facturación aún no están disponibles.</p>
     </div>
-    {membership.mfa_pending ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Para continuar, <Link href="/cuenta/verificacion" className="font-bold underline">confirma la verificación en dos pasos</Link>.</p> : null}
     <CreateBusinessForm />
   </div>;
 }

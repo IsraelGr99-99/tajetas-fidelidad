@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { NOT_CONFIGURED_REASON, supabaseConfigured } from "./env";
 
 /**
  * Flujos de acceso del personal sin credenciales reales. El inicio de sesión exitoso
@@ -17,7 +18,15 @@ test("un destino externo en ?siguiente se ignora", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Entra a Loyalty" })).toBeVisible();
 });
 
+test("sin Supabase, el acceso del personal muestra el estado no configurado y ningún formulario", async ({ page }) => {
+  test.skip(supabaseConfigured, "Solo aplica sin configuración pública de Supabase");
+  await page.goto("/entrar");
+  await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toContainText("no tiene conexión con Supabase");
+  await expect(page.getByRole("button", { name: "Iniciar sesión" })).toHaveCount(0);
+});
+
 test("validación local: campos vacíos", async ({ page }) => {
+  test.skip(!supabaseConfigured, NOT_CONFIGURED_REASON);
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   // Next agrega su propio anunciador de rutas con role="alert"; se busca dentro del formulario.
@@ -27,8 +36,12 @@ test("validación local: campos vacíos", async ({ page }) => {
 test("el acceso identifica Loyalty, distingue personal de clientes y cabe en móvil", async ({ page }) => {
   await page.goto("/entrar");
   await expect(page.getByRole("heading", { name: "Entra a Loyalty" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Contraseña" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Código por correo" })).toBeVisible();
+  if (supabaseConfigured) {
+    await expect(page.getByRole("button", { name: "Contraseña" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Código por correo" })).toBeVisible();
+  } else {
+    await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toBeVisible();
+  }
   await expect(page.getByRole("link", { name: /tarjeta de cliente/i })).toBeVisible();
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(fits).toBe(true);

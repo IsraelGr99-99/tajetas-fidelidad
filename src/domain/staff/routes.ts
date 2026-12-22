@@ -3,6 +3,8 @@ export const CONSOLE_HOME = "/inicio";
 export const LOGIN_PATH = "/entrar";
 export const BRANCH_PICKER_PATH = "/cuenta";
 export const NO_ACCESS_PATH = "/sin-acceso";
+/** Inscripción o confirmación de la verificación en dos pasos (obligatoria para owner/admin, ADR-032). */
+export const SECOND_FACTOR_PATH = "/cuenta/verificacion";
 
 /** Secciones que requieren sesión de personal (las protege `proxy.ts`). */
 export const CONSOLE_PREFIXES = ["/inicio", "/barra", "/caja", "/movimientos", "/negocio", "/cuenta", "/seleccionar-negocio"] as const;

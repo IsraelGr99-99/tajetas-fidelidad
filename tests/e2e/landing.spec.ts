@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { supabaseConfigured } from "./env";
 
 test("la portada presenta el sistema completo y ofrece una demo guiada", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -147,8 +148,9 @@ test("el acceso público conserva sus opciones sin cambiar la autenticación", a
   await page.goto("/entrar");
   await expect(page.getByRole("heading", { level: 1, name: "Entra a Loyalty" })).toBeVisible();
   await expect(page.getByRole("link", { name: "iautomexa Loyalty, ir al inicio" }).first()).toHaveAttribute("href", "/");
-  if (await page.getByText("Acceso no disponible.").count()) {
-    await expect(page.getByRole("alert")).toContainText("no tiene conexión con Supabase");
+  if (!supabaseConfigured) {
+    // `getByRole("alert")` también encuentra el anunciador de rutas de Next: se filtra por texto.
+    await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toContainText("no tiene conexión con Supabase");
   } else {
     await expect(page.getByRole("button", { name: "Contraseña", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Código por correo", exact: true })).toBeVisible();
@@ -185,7 +187,12 @@ test("las páginas principales cargan sin violaciones de CSP", async ({ page }) 
   }
   // La app hidrata: un botón interactivo responde (si los scripts se bloquearan, no lo haría).
   await page.goto("/entrar");
-  await page.getByRole("button", { name: "Código por correo" }).click();
-  await expect(page.getByLabel("Correo con el que te invitaron")).toBeVisible();
+  if (supabaseConfigured) {
+    await page.getByRole("button", { name: "Código por correo" }).click();
+    await expect(page.getByLabel("Correo con el que te invitaron")).toBeVisible();
+  } else {
+    // Sin formulario: el anunciador de rutas lo inserta el runtime de Next en el cliente.
+    await expect(page.locator("#__next-route-announcer__")).toHaveCount(1);
+  }
   expect(violations).toEqual([]);
 });

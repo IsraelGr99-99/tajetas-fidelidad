@@ -50,11 +50,11 @@ describe("M2: la baja del cliente actualiza la versión de la tarjeta (para el p
 });
 
 describe("M4: MFA para owner/admin", () => {
-  test("con un factor verificado, administrar exige sesión aal2; sin factor no cambia", async () => {
-    const owner = await db.createStaff("owner", { branchAccess: false });
-    expect((await db.rpc(owner.userId, "business_summary", [IDS.business])).ok).toBe(true);
+  test("administrar exige sesión aal2 con factor verificado, también sin factor previo (H-02, ADR-032)", async () => {
+    const owner = await db.createStaff("owner", { branchAccess: false, mfa: false });
+    expect(await db.rpc(owner.userId, "business_summary", [IDS.business], "aal1")).toMatchObject({ code: "forbidden" });
 
-    await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [owner.userId]);
+    await db.enrollMfa(owner.userId);
     expect(await db.rpc(owner.userId, "business_summary", [IDS.business], "aal1")).toMatchObject({ code: "forbidden" });
     expect((await db.rpc(owner.userId, "business_summary", [IDS.business], "aal2")).ok).toBe(true);
 
@@ -187,12 +187,13 @@ describe("Retención de datos temporales", () => {
 });
 
 describe("Re-revisión", () => {
-  test("N2: un owner con MFA y sesión aal1 puede operar la barra, pero no administrar", async () => {
+  test("N2 (revisado en ADR-032): un owner con sesión aal1 ya no opera la barra ni administra", async () => {
     const owner = await db.createStaff("owner", { branchAccess: false });
-    await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [owner.userId]);
     const c = await db.createCustomer();
     const token = await db.scanToken(c.userId, c.cardId);
-    expect((await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).ok).toBe(true);
+    expect(await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).toMatchObject({ ok: false });
     expect(await db.rpc(owner.userId, "adjust_stamps", [c.cardId, 1, "Ajuste sin segundo paso", idemKey()], "aal1")).toMatchObject({ code: "not_found" });
+    const token2 = await db.scanToken(c.userId, c.cardId);
+    expect((await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token2, ticketHash()], "aal2")).ok).toBe(true);
   });
 });
