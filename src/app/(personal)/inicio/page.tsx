@@ -1,102 +1,82 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NavGlyph, type NavIcon } from "@/components/staff/ConsoleNav";
+import { can } from "@/domain/staff/permissions";
+import { getBusinessSummary } from "@/lib/staff/summary";
 import { requireStaff } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { DemoControls } from "@/app/(personal)/negocio/finanzas/FinanceControls";
 
 export const metadata: Metadata = { title: "Inicio del espacio de trabajo" };
 
-type Product = { id: string; active: boolean };
-type Inventory = {
-  ok: true;
-  items: { id: string }[];
-  products: { id: string }[];
-  recipes: { product_id: string; item_id: string }[];
-  balances: { branch_id: string; item_id: string; quantity: number }[];
-};
+type Product = { id: string; active: boolean; eligible: boolean };
 
 export default async function WorkspaceHome({ searchParams }: { searchParams: Promise<{ nuevo?: string }> }) {
   const { nuevo } = await searchParams;
   const { membership, activeBranch } = await requireStaff();
-  const admin = membership.role === "owner" || membership.role === "admin";
+  const admin = can(membership.role, "manage_staff");
+  const seesLedger = can(membership.role, "view_branch_ledger");
   const supabase = admin ? await createSupabaseServerClient() : null;
-  const [catalogResult, inventoryResult, demoResult] = supabase ? await Promise.all([
+  const [catalogResult, campaignResult, summary] = supabase ? await Promise.all([
     supabase.rpc("admin_catalog", { p_business_id: membership.business_id }),
-    supabase.rpc("inventory_overview", { p_business_id: membership.business_id }),
-    membership.is_demo ? supabase.rpc("finance_records", { p_business_id: membership.business_id }) : Promise.resolve(null),
+    supabase.from("campaigns").select("name").eq("business_id", membership.business_id).eq("is_active", true).maybeSingle(),
+    getBusinessSummary(membership.business_id),
   ]) : [null, null, null];
   const catalog = catalogResult?.data?.ok && Array.isArray(catalogResult.data.products)
-    ? (catalogResult.data.products as Product[]).filter((p) => p.active) : null;
-  const inventory = inventoryResult?.data?.ok ? (inventoryResult.data as Inventory) : null;
-  const demoFinance = demoResult?.data?.ok ? demoResult.data as { imports?: { is_demo: boolean }[]; expenses?: { is_demo: boolean }[] } : null;
-  const hasDemoFinance = Boolean(demoFinance?.imports?.some((row) => row.is_demo) || demoFinance?.expenses?.some((row) => row.is_demo));
-  const activeProductIds = new Set(catalog?.map((product) => product.id) ?? []);
-  const hasRecipes = Boolean(inventory && activeProductIds.size > 0 &&
-    [...activeProductIds].every((id) => inventory.recipes.some((recipe) => recipe.product_id === id)));
-  const activeRecipes = inventory?.recipes.filter((recipe) => activeProductIds.has(recipe.product_id)) ?? [];
-  const hasStock = Boolean(inventory && activeBranch && activeRecipes.length > 0 &&
-    activeRecipes.every((recipe) => inventory.balances.some((balance) => balance.branch_id === activeBranch.id && balance.item_id === recipe.item_id && Number(balance.quantity) > 0)));
+    ? (catalogResult.data.products as Product[]).filter((product) => product.active) : null;
+  const eligible = catalog?.filter((product) => product.eligible).length ?? 0;
+  const campaign = campaignResult && !campaignResult.error ? campaignResult.data : null;
   const next = !activeBranch
     ? { href: "/cuenta", label: "Elegir sucursal", detail: "Selecciona dónde vas a trabajar antes de registrar movimientos." }
     : admin && catalog === null
       ? { href: "/negocio/catalogo", label: "Revisar catálogo", detail: "No se pudieron consultar los productos. Revisa la conexión antes de operar." }
-      : admin && catalog?.length === 0
-      ? { href: "/negocio/catalogo", label: "Preparar catálogo", detail: "Primero registra los productos y sus precios." }
-      : admin && !inventory
-        ? { href: "/negocio/inventario", label: "Revisar inventario", detail: "No se pudo consultar el inventario. Revisa la conexión antes de operar." }
-        : admin && inventory?.items.length === 0
-          ? { href: "/negocio/inventario?vista=gestionar", label: "Crear primer insumo", detail: "Registra los ingredientes o artículos que usarás en tus productos." }
-        : admin && !hasRecipes
-          ? { href: "/negocio/inventario?vista=recetas", label: "Completar recetas", detail: "Cada producto activo necesita los insumos que se descontarán al vender." }
-          : admin && !hasStock
-            ? { href: "/negocio/inventario?vista=ajustar", label: "Cargar existencias", detail: "Registra el conteo de esta sucursal para poder vender." }
-            : { href: "/caja", label: "Abrir caja", detail: "Registra una venta cobrada y continúa con fidelidad si el cliente participa." };
+      : admin && eligible === 0
+        ? { href: "/negocio/catalogo", label: "Preparar catálogo", detail: "Registra al menos un producto activo que sume sello." }
+        : admin && campaignResult && !campaignResult.error && !campaign
+          ? { href: "/negocio/programa", label: "Revisar programa", detail: "No hay una campaña activa para sumar sellos." }
+          : { href: "/barra", label: "Escanear tarjeta", detail: "Registra la visita de un cliente o entrega su recompensa." };
 
   return <div className="space-y-7">
     {nuevo === "1" ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-950">{membership.business_name} ya tiene un espacio de prueba. Configura su campaña y catálogo antes de invitar a clientes.</p> : null}
     <section className="workspace-card overflow-hidden border-[#dce6f4] bg-[linear-gradient(115deg,#fff_60%,#edf4ff)] p-6 sm:p-8">
       <p className="workspace-kicker">Inicio · {membership.business_name}</p>
-      <h1 className="mt-2 max-w-2xl text-3xl text-[#14233b] sm:text-4xl">Todo tu trabajo, en un solo lugar.</h1>
+      <h1 className="mt-2 max-w-2xl text-3xl text-[#14233b] sm:text-4xl">Tu programa de fidelidad, en un solo lugar.</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">{activeBranch ? `Sucursal activa: ${activeBranch.name}.` : "Aún no has elegido una sucursal."} Empieza por la siguiente acción y usa el menú para consultar o configurar el negocio.</p>
       <div className="mt-6 flex flex-wrap items-center gap-3"><Link href={next.href} className="workspace-action">{next.label}<span aria-hidden="true">→</span></Link>
         <p className="max-w-md text-sm text-slate-600">{next.detail}</p></div>
     </section>
 
-    {membership.is_demo && admin && <section aria-labelledby="demo-titulo" className="workspace-card border-amber-200 bg-[linear-gradient(120deg,#fffaf0,#fff)] p-6 sm:p-8">
-      <p className="workspace-kicker text-amber-800">Recorrido de demostración · datos ficticios</p>
-      <h2 id="demo-titulo" className="mt-2 text-2xl text-slate-950">Muestra Loyalty en cinco minutos</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">Explora el catálogo, el inventario y una venta en caja. Después consulta los reportes. Los importes generados aquí son ejemplos y nunca se presentan como ventas reales ni crean clientes ficticios.</p>
-      <ol className="mt-5 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <li><Link href="/negocio/catalogo" className="block rounded-xl border border-amber-100 bg-white p-3 font-semibold text-slate-800 hover:border-amber-400">1. Ver productos y variantes →</Link></li>
-        <li><Link href="/negocio/inventario" className="block rounded-xl border border-amber-100 bg-white p-3 font-semibold text-slate-800 hover:border-amber-400">2. Ver stock y recetas →</Link></li>
-        <li><Link href="/caja" className="block rounded-xl border border-amber-100 bg-white p-3 font-semibold text-slate-800 hover:border-amber-400">3. Probar la caja →</Link></li>
-        <li><Link href="/negocio?rango=30" className="block rounded-xl border border-amber-100 bg-white p-3 font-semibold text-slate-800 hover:border-amber-400">4. Revisar indicadores →</Link></li>
-      </ol>
-      <div className="mt-5 border-t border-amber-200 pt-4">
-        {demoFinance ? <><p className="mb-3 text-sm text-slate-700">{hasDemoFinance ? "Los reportes de ejemplo ya están cargados y rotulados DEMO." : "Si quieres ver gráficos con historia, carga 60 días ficticios de ventas y gastos."}</p><DemoControls hasDemo={hasDemoFinance} />{hasDemoFinance && <Link href="/negocio?rango=30" className="mt-3 inline-block text-sm font-bold text-blue-700 underline underline-offset-4">Ver análisis de ejemplo →</Link>}</> : <p className="text-sm text-amber-900">No se pudo consultar el estado de los reportes de ejemplo. Revisa la conexión antes de generarlos.</p>}
-      </div>
+    {admin && <section aria-labelledby="actividad-titulo" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="workspace-kicker">Actividad del programa</p><h2 id="actividad-titulo" className="mt-1 text-2xl text-[#14233b]">Cómo va la fidelidad</h2></div>
+        <Link href="/negocio" className="text-sm font-bold text-blue-700 hover:underline">Ver resumen <span aria-hidden="true">→</span></Link></div>
+      {summary ? <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Figure label="Visitas hoy" value={summary.earns_today} />
+        <Figure label="Visitas en 7 días" value={summary.earns_7d} />
+        <Figure label="Canjes en 7 días" value={summary.redeems_7d} />
+        <Figure label="Clientes activos" value={summary.customers_total} />
+      </dl> : <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">No se pudo consultar la actividad del programa. Intenta actualizar la página.</p>}
     </section>}
 
-    <section aria-labelledby="flujo-titulo" className="space-y-4"><div><p className="workspace-kicker">Operación diaria</p><h2 id="flujo-titulo" className="mt-1 text-2xl text-[#14233b]">El recorrido de una venta</h2>
-      <p className="mt-1 text-sm text-slate-600">Dos registros distintos, presentados en el orden en que se atiende al cliente.</p></div>
+    <section aria-labelledby="flujo-titulo" className="space-y-4"><div><p className="workspace-kicker">Operación diaria</p><h2 id="flujo-titulo" className="mt-1 text-2xl text-[#14233b]">El recorrido de una visita</h2>
+      <p className="mt-1 text-sm text-slate-600">Tres pasos, en el orden en que se atiende al cliente.</p></div>
       <ol className="grid gap-3 md:grid-cols-3">
-        <FlowCard number="01" icon="cart" title="Cobrar en caja" description="Selecciona productos, confirma el pago y registra la venta. El inventario se descuenta automáticamente." href="/caja" link="Ir a caja" />
-        <FlowCard number="02" icon="loyalty" title="Aplicar fidelidad" description="Si el cliente participa, escanea su QR y captura el folio del mismo ticket para sumar sellos o entregar un canje." href="/barra" link="Ir a fidelidad" />
-        <FlowCard number="03" icon="chart" title="Revisar resultados" description={admin ? "Consulta ventas de caja por empleado y los reportes del negocio. Cada fuente de datos está identificada." : "La administración revisa ventas y movimientos; tú puedes seguir atendiendo al siguiente cliente."} href={admin ? "/negocio/ventas" : "/caja"} link={admin ? "Ver ventas" : "Siguiente venta"} />
+        <FlowCard number="01" icon="loyalty" title="Escanear la tarjeta" description="Pide al cliente su código QR. El sistema reconoce si viene a sumar un sello o a canjear una recompensa." href="/barra" link="Ir a fidelidad" />
+        <FlowCard number="02" icon="products" title="Confirmar el ticket" description="Captura el folio y los productos que compró. Solo los productos participantes pagados suman sello." href="/barra" link="Registrar visita" />
+        <FlowCard number="03" icon="activity" title="Revisar movimientos" description={seesLedger ? "Consulta cada sello, canje y corrección con la persona que lo registró." : "Gerencia y administración revisan los movimientos; tú puedes seguir con el siguiente cliente."} href={seesLedger ? "/movimientos" : "/barra"} link={seesLedger ? "Ver movimientos" : "Siguiente cliente"} />
       </ol>
-      <p className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-950"><strong>Importante:</strong> caja y fidelidad aún son pasos separados. Registrar la venta no acredita sellos por sí solo; usa el mismo folio en fidelidad para evitar confusiones.</p>
     </section>
 
-    {admin && <section aria-labelledby="preparacion-titulo" className="space-y-4"><div><p className="workspace-kicker">Administración</p><h2 id="preparacion-titulo" className="mt-1 text-2xl text-[#14233b]">Preparación del negocio</h2>
-      <p className="mt-1 text-sm text-slate-600">Lo indispensable para vender con inventario. Los estados salen de los datos del servidor.</p></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SetupCard title="Catálogo y precios" href="/negocio/catalogo" detail={catalog === null ? "No disponible en este entorno" : `${catalog.length} producto${catalog.length === 1 ? "" : "s"} activo${catalog.length === 1 ? "" : "s"}`} ready={Boolean(catalog?.length)} icon="products" />
-        <SetupCard title="Insumos" href="/negocio/inventario?vista=gestionar" detail={inventory ? `${inventory.items.length} insumos registrados` : "Módulo no disponible"} ready={Boolean(inventory?.items.length)} icon="inventory" />
-        <SetupCard title="Recetas" href="/negocio/inventario?vista=recetas" detail={inventory ? `${inventory.recipes.filter((recipe) => activeProductIds.has(recipe.product_id)).reduce((ids, recipe) => ids.add(recipe.product_id), new Set<string>()).size} de ${activeProductIds.size} productos activos con receta` : "Módulo no disponible"} ready={hasRecipes} icon="inventory" />
-        <SetupCard title="Existencias" href="/negocio/inventario?vista=ajustar" detail={activeBranch ? hasStock ? `Stock cargado en ${activeBranch.name}` : `Revisa el stock de ${activeBranch.name}` : "Elige una sucursal"} ready={hasStock} icon="inventory" />
+    {admin && <section aria-labelledby="preparacion-titulo" className="space-y-4"><div><p className="workspace-kicker">Administración</p><h2 id="preparacion-titulo" className="mt-1 text-2xl text-[#14233b]">Preparación del programa</h2>
+      <p className="mt-1 text-sm text-slate-600">Lo indispensable para sumar sellos. Los estados salen de los datos del servidor.</p></div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SetupCard title="Catálogo" href="/negocio/catalogo" detail={catalog === null ? "No disponible en este entorno" : `${eligible} de ${catalog.length} productos activos suman sello`} ready={eligible > 0} icon="products" />
+        <SetupCard title="Programa" href="/negocio/programa" detail={campaign ? campaign.name : campaignResult?.error ? "No se pudo consultar" : "Sin campaña activa"} ready={Boolean(campaign)} icon="campaign" />
+        <SetupCard title="Equipo" href="/negocio/equipo" detail={summary ? `${summary.staff_active} persona${summary.staff_active === 1 ? "" : "s"} con acceso` : "No se pudo consultar"} ready={Boolean(summary?.staff_active)} icon="team" />
       </div></section>}
   </div>;
+}
+
+function Figure({ label, value }: { label: string; value: number }) {
+  return <div className="workspace-card p-4"><dt className="text-sm font-semibold text-slate-600">{label}</dt><dd className="mt-1 text-3xl font-extrabold tracking-[-0.04em] tabular-nums text-slate-950">{value.toLocaleString("es-MX")}</dd></div>;
 }
 
 function FlowCard({ number, icon, title, description, href, link }: { number: string; icon: NavIcon; title: string; description: string; href: string; link: string }) {

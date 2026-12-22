@@ -12,7 +12,6 @@ export type ProductValues = {
   variantLabel: string | null;
   category: string;
   priceCents: number;
-  costCents: number | null;
   eligible: boolean;
   active: boolean;
   imageUrl: string | null;
@@ -20,7 +19,7 @@ export type ProductValues = {
 
 export function ProductForm({ product, categories }: { product: ProductValues | null; categories: string[] }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(upsertProductAction, { ok: false, message: null });
-  const p = product ?? { id: null, baseName: "", variantLabel: null, category: categories[0] ?? "", priceCents: 0, costCents: null, eligible: true, active: true, imageUrl: null };
+  const p = product ?? { id: null, baseName: "", variantLabel: null, category: categories[0] ?? "", priceCents: 0, eligible: true, active: true, imageUrl: null };
   const [savedId, setSavedId] = useState<string | null>(p.id);
   const [savedImageUrl, setSavedImageUrl] = useState<string | null>(p.imageUrl);
   if (state.productId && savedId !== state.productId) setSavedId(state.productId);
@@ -45,7 +44,7 @@ export function ProductForm({ product, categories }: { product: ProductValues | 
             Tamaño o medida <span className="font-normal text-tabaco/70">(opcional)</span>
           </label>
           <input id={`${uid}-variant`} name="variantLabel" defaultValue={p.variantLabel ?? ""} maxLength={30} placeholder="Chico, grande, 250 g…" className={inputClass} />
-          <p className="mt-1 text-xs text-tabaco/70">Cada tamaño se vende y configura con precio y receta propios.</p>
+          <p className="mt-1 text-xs text-tabaco/70">Cada tamaño tiene su propio precio.</p>
           {err.variantLabel ? <p className={errorTextClass}>{err.variantLabel}</p> : null}
         </div>
         <div>
@@ -72,20 +71,6 @@ export function ProductForm({ product, categories }: { product: ProductValues | 
           />
           {err.price ? <p className={errorTextClass}>{err.price}</p> : null}
         </div>
-        <div>
-          <label htmlFor={`${uid}-cost`} className={labelClass}>
-            Costo por unidad <span className="font-normal text-tabaco/75">(opcional)</span>
-          </label>
-          <input
-            id={`${uid}-cost`}
-            name="cost"
-            defaultValue={p.costCents !== null ? (p.costCents / 100).toFixed(2) : ""}
-            inputMode="decimal"
-            placeholder="14.50"
-            className={inputClass}
-          />
-          {err.cost ? <p className={errorTextClass}>{err.cost}</p> : null}
-        </div>
       </div>
       <div>
         <label htmlFor={`${uid}-image`} className={labelClass}>Foto del producto <span className="font-normal text-slate-500">(opcional)</span></label>
@@ -98,14 +83,13 @@ export function ProductForm({ product, categories }: { product: ProductValues | 
           <input type="checkbox" name="eligible" defaultChecked={p.eligible} className="h-5 w-5 accent-blue-700" /> Cuenta para el programa de fidelidad
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="active" defaultChecked={p.active} className="h-5 w-5 accent-blue-700" /> Disponible para vender
+          <input type="checkbox" name="active" defaultChecked={p.active} className="h-5 w-5 accent-blue-700" /> Disponible
         </label>
       </div>
       <FormMessage state={state} />
       <button type="submit" disabled={pending} className="workspace-action disabled:opacity-70">
         {pending ? "Guardando…" : savedId ? "Guardar cambios" : "Agregar producto"}
       </button>
-      {state.ok && !p.id && state.productId && <p className="text-sm text-slate-700">Siguiente: <a href={`/negocio/inventario?vista=recetas&producto=${encodeURIComponent(state.productId)}#recipe-editor`} className="font-bold text-blue-700 underline underline-offset-2">configura la receta de este producto</a> para que caja descuente sus insumos al vender.</p>}
     </form>
     {savedId && <ProductImageManager key={savedId} productId={savedId} initialUrl={savedImageUrl} />}
     </div>

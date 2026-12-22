@@ -1,14 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   PRODUCT_TEMPLATE,
-  SALES_TEMPLATE,
   normalizeHeader,
   parseCsv,
-  parseDate,
-  parseExpenses,
   parseMoneyToCents,
   parseProducts,
-  parseSales,
   parseYesNo,
   toCsv,
 } from "./spreadsheet";
@@ -26,16 +22,6 @@ describe("valores", () => {
     ["", null],
   ])("dinero %j → %j", (input, out) => expect(parseMoneyToCents(input)).toBe(out));
 
-  test.each([
-    ["21/10/2026", "2026-10-21"],
-    ["1/2/26", "2026-02-01"],
-    ["2026-10-21", "2026-10-21"],
-    [46316, "2026-10-21"],
-    [new Date(Date.UTC(2026, 9, 21)), "2026-10-21"],
-    ["31/02/2026", null],
-    ["hoy", null],
-  ])("fecha %j → %j", (input, out) => expect(parseDate(input as never)).toBe(out));
-
   test("sí/no y encabezados", () => {
     expect(parseYesNo("Sí", false)).toBe(true);
     expect(parseYesNo("no", true)).toBe(false);
@@ -50,8 +36,8 @@ describe("catálogo", () => {
     const r = parseProducts(PRODUCT_TEMPLATE);
     expect(r.errors).toEqual([]);
     expect(r.rows).toHaveLength(4);
-    expect(r.rows[0]).toMatchObject({ name: "Americano", priceCents: 5000, costCents: 1200, eligible: true, active: true });
-    expect(r.rows[3]).toMatchObject({ name: "Taller de cata", costCents: null, eligible: false });
+    expect(r.rows[0]).toMatchObject({ name: "Americano", priceCents: 5000, eligible: true, active: true });
+    expect(r.rows[3]).toMatchObject({ name: "Taller de cata", eligible: false });
   });
 
   test("encabezados alternativos y errores por renglón", () => {
@@ -66,6 +52,15 @@ describe("catálogo", () => {
     expect(r.rows[0].category).toBe("General");
     expect(r.errors.map((e) => e.row)).toEqual([3, 4, 5]);
     expect(r.errors[1].message).toContain("repetido");
+  });
+
+  test("un archivo anterior con columna Costo se acepta y esa columna se ignora", () => {
+    const r = parseProducts([
+      ["Nombre", "Precio", "Costo"],
+      ["Latte", "70", "no es un monto"],
+    ]);
+    expect(r.errors).toEqual([]);
+    expect(r.rows).toEqual([{ row: 2, name: "Latte", variantLabel: null, category: "General", priceCents: 7000, eligible: false, active: true }]);
   });
 
   test("faltan columnas obligatorias", () => {
@@ -83,32 +78,6 @@ describe("catálogo", () => {
     expect(result.rows[0].variantLabel).toBe("Chico");
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0].message).toContain("repetido");
-  });
-});
-
-describe("ventas y gastos", () => {
-  test("plantilla de ventas", () => {
-    const r = parseSales(SALES_TEMPLATE);
-    expect(r.errors).toEqual([]);
-    expect(r.rows[0]).toMatchObject({ soldOn: "2026-10-21", productName: "Americano", quantity: 12, totalCents: 60000 });
-  });
-
-  test("calcula total con precio unitario si no hay columna total", () => {
-    const r = parseSales([
-      ["Fecha", "Producto", "Cantidad", "Precio"],
-      ["21/10/2026", "Latte", "2", "70"],
-    ]);
-    expect(r.rows[0].totalCents).toBe(14000);
-  });
-
-  test("gastos con sucursal opcional", () => {
-    const r = parseExpenses([
-      ["Fecha", "Categoría", "Concepto", "Monto", "Sucursal"],
-      ["01/10/2026", "Renta", "Local", "18,000.00", "San Pedro Cholula"],
-      ["02/10/2026", "Insumos", "", "0", ""],
-    ]);
-    expect(r.rows).toEqual([{ row: 2, spentOn: "2026-10-01", category: "Renta", description: "Local", amountCents: 1800000, branchName: "San Pedro Cholula" }]);
-    expect(r.errors).toEqual([{ row: 3, message: "monto inválido" }]);
   });
 });
 

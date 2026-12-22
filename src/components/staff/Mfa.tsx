@@ -127,7 +127,7 @@ export function MfaSetup({ onEnabled }: { onEnabled?: () => void } = {}) {
       {setup.state === "off" ? (
         <>
           <p className="mt-2 leading-7 text-tabaco/80">
-            Es obligatoria para propietarios y administración: protege clientes, finanzas y personal. Aunque alguien obtenga tu contraseña, no podrá entrar sin tu teléfono.
+            Es obligatoria para propietarios y administración: protege clientes, programa y personal. Aunque alguien obtenga tu contraseña, no podrá entrar sin tu teléfono.
           </p>
           <button type="button" onClick={start} disabled={busy} className="btn btn-oscuro mt-4 disabled:opacity-70">
             {busy ? "Preparando…" : "Activar verificación en dos pasos"}

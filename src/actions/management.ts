@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { type StoredCost, storedCostById } from "@/domain/imports/catalog-costs";
 import { campaignRulesSchema } from "@/domain/loyalty/campaign";
 import { uploadProductImage } from "@/actions/product-image";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
@@ -95,11 +96,6 @@ const productSchema = z.object({
     .trim()
     .regex(/^\d{1,5}(\.\d{1,2})?$/, "Precio en pesos, por ejemplo 65 o 65.50.")
     .transform((v) => Math.round(Number(v) * 100)),
-  cost: z
-    .string()
-    .trim()
-    .regex(/^(\d{1,5}(\.\d{1,2})?)?$/, "Costo en pesos, por ejemplo 14.50 (o vacío).")
-    .transform((v) => (v === "" ? null : Math.round(Number(v) * 100))),
   eligible: checkbox,
   active: checkbox,
 });
@@ -115,6 +111,14 @@ export async function upsertProductAction(_prev: ActionState, formData: FormData
   const ctx = await context("manage_campaigns");
   if ("error" in ctx) return { ok: false, message: ctx.error ?? null };
   const d = parsed.data;
+  // Sin el costo vigente no se guarda la edición: la RPC lo reemplazaría por null.
+  let costCents: number | null = null;
+  if (d.productId) {
+    const current = await ctx.supabase.rpc("admin_catalog", { p_business_id: ctx.businessId });
+    if (current.error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
+    if (!current.data?.ok) return { ok: false, message: rpcErrorMessage(current.data?.code) };
+    costCents = storedCostById(current.data.products as StoredCost[], d.productId);
+  }
   const { data, error } = await ctx.supabase.rpc("upsert_product_variant", {
       p_business_id: ctx.businessId,
       p_product_id: d.productId,
@@ -122,13 +126,13 @@ export async function upsertProductAction(_prev: ActionState, formData: FormData
       p_variant_label: d.variantLabel,
       p_category: d.category,
       p_price_cents: d.price,
-      p_cost_cents: d.cost,
+      p_cost_cents: costCents,
       p_eligible: d.eligible,
       p_active: d.active,
     });
   if (error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
   if (!data?.ok) return { ok: false, message: rpcErrorMessage(data?.code) };
-  for (const path of ["/negocio/catalogo", "/negocio/inventario", "/caja", "/barra"]) revalidatePath(path);
+  for (const path of ["/inicio", "/negocio/catalogo", "/barra"]) revalidatePath(path);
   if (image instanceof File && image.size > 0) {
     const photo = new FormData();
     photo.set("productId", data.product_id);
@@ -139,9 +143,9 @@ export async function upsertProductAction(_prev: ActionState, formData: FormData
       message: `Producto guardado, pero la foto no se subió. ${result.message} Puedes reintentar abajo sin crear otro producto.`,
     };
     return { ok: true, productId: data.product_id, imageUrl: result.imageUrl,
-      message: d.productId ? "Producto y foto actualizados." : "Producto y foto agregados. Ahora configura la receta." };
+      message: d.productId ? "Producto y foto actualizados." : "Producto y foto agregados." };
   }
-  return { ok: true, message: d.productId ? "Producto actualizado." : "Producto agregado. Ahora puedes añadir su foto y receta.", productId: data.product_id };
+  return { ok: true, message: d.productId ? "Producto actualizado." : "Producto agregado. Ahora puedes añadir su foto.", productId: data.product_id };
 }
 
 const categorySchema = z.object({ name: z.string().trim().min(2).max(40) });

@@ -11,7 +11,7 @@ export function ProductImageManager({ productId, initialUrl }: { productId: stri
   return <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
     <div className="flex flex-wrap items-center gap-4">
       <ProductThumbnail src={imageUrl} size={88} />
-      <div className="min-w-0 flex-1"><p className="font-semibold text-slate-900">Foto del producto</p><p className="mt-1 text-sm text-slate-600">Aparecerá en miniatura en caja. Usa JPG, PNG o WebP, máximo 2 MB.</p></div>
+      <div className="min-w-0 flex-1"><p className="font-semibold text-slate-900">Foto del producto</p><p className="mt-1 text-sm text-slate-600">Aparecerá en miniatura en el catálogo. Usa JPG, PNG o WebP, máximo 2 MB.</p></div>
     </div>
     <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
       <input type="hidden" name="productId" value={productId} />

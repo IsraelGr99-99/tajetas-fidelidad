@@ -12,19 +12,16 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const { membership, memberships, activeBranch } = await requireStaff({ allowPendingSecondFactor: true });
   const role = membership.role;
   const home: NavItem = { href: "/inicio", label: "Inicio", icon: "home" };
-  const cash: NavItem = { href: "/caja", label: "Caja", icon: "cart" };
   const loyalty: NavItem = { href: "/barra", label: "Fidelidad", icon: "loyalty" };
+  const account: NavItem = { href: "/cuenta", label: "Mi cuenta", icon: "account" };
+  const ledger: NavItem | null = can(role, "view_branch_ledger") ? { href: "/movimientos", label: "Movimientos", icon: "activity" } : null;
   const groups: NavGroup[] = [
     { label: "Espacio de trabajo", items: [home] },
-    { label: "Operación diaria", items: [cash, loyalty,
-      ...(can(role, "view_branch_ledger") ? [{ href: "/movimientos", label: "Movimientos", icon: "activity" as const }] : [])] },
+    { label: "Operación diaria", items: [loyalty, ...(ledger ? [ledger] : [])] },
     ...(can(role, "manage_staff") ? [
       { label: "Control del negocio", items: [
         { href: "/negocio", label: "Resumen", icon: "chart" as const },
-        { href: "/negocio/ventas", label: "Ventas de caja", icon: "cart" as const },
-        { href: "/negocio/inventario", label: "Inventario e insumos", icon: "inventory" as const },
         { href: "/negocio/catalogo", label: "Catálogo y precios", icon: "products" as const },
-        { href: "/negocio/finanzas", label: "Reportes y gastos", icon: "expenses" as const },
       ] },
       { label: "Relaciones y configuración", items: [
         { href: "/negocio/clientes", label: "Clientes", icon: "customers" as const },
@@ -32,7 +29,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
         { href: "/negocio/equipo", label: "Equipo y sucursales", icon: "team" as const },
       ] },
     ] : []),
-    { label: "Personal", items: [{ href: "/cuenta", label: "Mi cuenta", icon: "account" }] },
+    { label: "Personal", items: [account] },
   ];
 
   const initial = membership.display_name.slice(0, 1).toUpperCase();
@@ -87,6 +84,6 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 
       <main id="contenido" className="mx-auto max-w-[80rem] px-4 pb-28 pt-6 sm:px-8 lg:pb-14 lg:pt-8">{children}</main>
     </div>
-    <BottomNav groups={groups} quick={[home, cash, loyalty]} />
+    <BottomNav groups={groups} quick={[home, loyalty, ledger ?? account]} />
   </div>;
 }

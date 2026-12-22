@@ -83,6 +83,7 @@ describe("redirección segura después del login", () => {
     "//malicioso.example",
     String.raw`/barra\..\x`,
     "/barraca",
+    "/caja",
     "/",
     "/entrar",
     "/tarjeta",

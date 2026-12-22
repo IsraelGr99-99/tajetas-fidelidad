@@ -12,5 +12,5 @@ export default async function BarPage() {
   const { membership, activeBranch } = await requireStaffWithBranch("/barra");
   if (!can(membership.role, "earn_with_qr") && !can(membership.role, "redeem")) redirect(NO_ACCESS_PATH);
   const catalog = await getActiveCatalog(membership.business_id);
-  return <BarFlow catalog={catalog} branchId={activeBranch.id} branchName={activeBranch.name} />;
+  return <BarFlow catalog={catalog} branchName={activeBranch.name} />;
 }

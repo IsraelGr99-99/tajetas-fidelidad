@@ -60,8 +60,7 @@ export async function uploadProductImage(formData: FormData): Promise<ImageState
   }
   if (data.previous_path && data.previous_path !== path) await ctx.supabase.storage.from(bucket).remove([data.previous_path]);
   revalidatePath("/negocio/catalogo");
-  revalidatePath("/caja");
-  return { ok: true, message: "Foto guardada. Ya aparece en caja.", imageUrl: ctx.supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl };
+  return { ok: true, message: "Foto guardada. Ya aparece en el catálogo.", imageUrl: ctx.supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl };
 }
 
 async function removeProductImage(formData: FormData): Promise<ImageState> {
@@ -74,7 +73,6 @@ async function removeProductImage(formData: FormData): Promise<ImageState> {
   if (error || !data?.ok) return { ok: false, message: "No se pudo quitar la foto." };
   if (data.previous_path) await ctx.supabase.storage.from(bucket).remove([data.previous_path]);
   revalidatePath("/negocio/catalogo");
-  revalidatePath("/caja");
   return { ok: true, message: "Foto retirada.", imageUrl: null };
 }
 
