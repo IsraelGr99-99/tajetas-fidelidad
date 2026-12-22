@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BranchSwitcher } from "@/components/staff/BranchSwitcher";
 import { BottomNav, type NavGroup, type NavItem, SideNav } from "@/components/staff/ConsoleNav";
 import { SignOutButton } from "@/components/staff/SignOutButton";
-import { ROLE_LABELS, can } from "@/domain/staff/permissions";
+import { ROLE_LABELS, can, hasModules } from "@/domain/staff/permissions";
 import { requireStaff } from "@/lib/staff/session";
 
 /** Navegación orientada a tareas: operación diaria primero, administración después. */
@@ -14,17 +14,22 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const home: NavItem = { href: "/inicio", label: "Inicio", icon: "home" };
   const cash: NavItem = { href: "/caja", label: "Caja", icon: "cart" };
   const loyalty: NavItem = { href: "/barra", label: "Fidelidad", icon: "loyalty" };
+  const movements: NavItem = { href: "/movimientos", label: "Movimientos", icon: "activity" };
+  // Módulos congelados en la v1 (ADR-034): solo aparecen si el negocio los tiene habilitados.
+  const pos = hasModules(membership, "pos");
+  const inventory = hasModules(membership, "inventory");
+  const finance = hasModules(membership, "finance");
   const groups: NavGroup[] = [
     { label: "Espacio de trabajo", items: [home] },
-    { label: "Operación diaria", items: [cash, loyalty,
-      ...(can(role, "view_branch_ledger") ? [{ href: "/movimientos", label: "Movimientos", icon: "activity" as const }] : [])] },
+    { label: "Operación diaria", items: [...(pos ? [cash] : []), loyalty,
+      ...(can(role, "view_branch_ledger") ? [movements] : [])] },
     ...(can(role, "manage_staff") ? [
       { label: "Control del negocio", items: [
         { href: "/negocio", label: "Resumen", icon: "chart" as const },
-        { href: "/negocio/ventas", label: "Ventas de caja", icon: "cart" as const },
-        { href: "/negocio/inventario", label: "Inventario e insumos", icon: "inventory" as const },
-        { href: "/negocio/catalogo", label: "Catálogo y precios", icon: "products" as const },
-        { href: "/negocio/finanzas", label: "Reportes y gastos", icon: "expenses" as const },
+        ...(pos ? [{ href: "/negocio/ventas", label: "Ventas de caja", icon: "cart" as const }] : []),
+        ...(inventory ? [{ href: "/negocio/inventario", label: "Inventario e insumos", icon: "inventory" as const }] : []),
+        { href: "/negocio/catalogo", label: finance ? "Catálogo y precios" : "Catálogo", icon: "products" as const },
+        ...(finance ? [{ href: "/negocio/finanzas", label: "Reportes y gastos", icon: "expenses" as const }] : []),
       ] },
       { label: "Relaciones y configuración", items: [
         { href: "/negocio/clientes", label: "Clientes", icon: "customers" as const },
@@ -87,6 +92,6 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 
       <main id="contenido" className="mx-auto max-w-[80rem] px-4 pb-28 pt-6 sm:px-8 lg:pb-14 lg:pt-8">{children}</main>
     </div>
-    <BottomNav groups={groups} quick={[home, cash, loyalty]} />
+    <BottomNav groups={groups} quick={pos ? [home, cash, loyalty] : [home, loyalty, ...(can(role, "view_branch_ledger") ? [movements] : [])]} />
   </div>;
 }

@@ -2,8 +2,10 @@
 -- No contiene clientes ni personal reales. Los precios del catálogo son DE EJEMPLO
 -- y deben sustituirse por los reales de Café Nómada antes del piloto.
 
-insert into public.businesses (id, slug, name, timezone, currency, is_demo)
-values ('00000000-0000-4000-8000-000000000001', 'cafe-nomada', 'Café Nómada', 'America/Mexico_City', 'MXN', true)
+-- Café Nómada conserva caja, inventario y finanzas (ADR-034); los negocios nuevos nacen sin módulos.
+insert into public.businesses (id, slug, name, timezone, currency, is_demo, enabled_modules)
+values ('00000000-0000-4000-8000-000000000001', 'cafe-nomada', 'Café Nómada', 'America/Mexico_City', 'MXN', true,
+        array['pos', 'inventory', 'finance'])
 on conflict (id) do nothing;
 
 insert into public.branches (id, business_id, slug, name, address)

@@ -37,6 +37,7 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   invitation_closed: "Esa invitación ya fue aceptada o revocada.",
   cannot_modify_self: "No puedes cambiar tu propio rol o estado. Pídeselo a otra persona con permisos.",
   last_owner: "Debe quedar al menos un propietario activo.",
+  module_disabled: "Este módulo no está habilitado para tu negocio.",
 };
 
 export function rpcErrorMessage(code: unknown): string {

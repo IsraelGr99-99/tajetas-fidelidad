@@ -69,6 +69,8 @@ export const membershipSchema = z.object({
   mfa_pending: z.boolean().default(false),
   /** Owner/admin que ya inscribió su app de autenticación (solo falta confirmar el código). */
   mfa_enrolled: z.boolean().default(false),
+  /** Módulos opcionales habilitados para el negocio (ADR-034). Ausente o vacío = solo fidelidad. */
+  enabled_modules: z.array(z.string()).optional(),
   branches: z.array(branchSchema),
 });
 
@@ -79,6 +81,25 @@ export const staffContextSchema = z.discriminatedUnion("ok", [
 
 export type Branch = z.infer<typeof branchSchema>;
 export type Membership = z.infer<typeof membershipSchema>;
+
+// ---------------------------------------------------------------------
+// Módulos por negocio (ADR-034). La base rechaza con `module_disabled`;
+// aquí solo se decide qué mostrar.
+// ---------------------------------------------------------------------
+export const BUSINESS_MODULES = ["pos", "inventory", "finance"] as const;
+export type BusinessModule = (typeof BUSINESS_MODULES)[number];
+
+export const MODULE_LABELS: Record<BusinessModule, string> = {
+  pos: "Caja",
+  inventory: "Inventario y recetas",
+  finance: "Finanzas y gastos",
+};
+
+/** ¿El negocio de esta membresía tiene habilitados todos los módulos pedidos? */
+export function hasModules(membership: Pick<Membership, "enabled_modules">, ...modules: BusinessModule[]): boolean {
+  const enabled = membership.enabled_modules ?? [];
+  return modules.every((module) => enabled.includes(module));
+}
 
 /** La cookie solo expresa una preferencia; nunca concede acceso a otro negocio. */
 export function resolveActiveMembership(memberships: Membership[], requestedBusinessId: string | undefined): Membership | null {
