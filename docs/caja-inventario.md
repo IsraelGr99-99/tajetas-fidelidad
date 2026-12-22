@@ -1,4 +1,4 @@
-# Caja e inventario del piloto
+# Caja e inventario
 
 La migración `supabase/migrations/20261028130000_inventory_checkout.sql` se aplicó al Supabase de pruebas el 26 de octubre de 2026. Se confirmó en el historial remoto y las RPC de caja e inventario responden; falta verificar el flujo con una sesión real de owner/admin y personal de caja. El seed local incluye insumos, recetas y cantidades **DEMO**, no existencias reales.
 

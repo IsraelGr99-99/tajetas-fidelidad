@@ -1,10 +1,10 @@
 # Datos personales: minimización, retención y eliminación
 
-> Borrador técnico. Debe revisarlo quien sea responsable legal de Café Nómada / iautomexa conforme a la LFPDPPP antes del piloto, incluido el aviso de privacidad.
+> Borrador técnico. Debe revisarlo quien sea responsable legal de cada negocio y de iautomexa conforme a la LFPDPPP antes de abrir el registro, incluido el aviso de privacidad. `/privacidad` es la página general de la plataforma; el aviso de cada negocio está en `/c/[slug]/privacidad` y dice qué datos del responsable faltan.
 
 ## Qué se guarda
 - **Un** canal de contacto verificado: correo **o** teléfono (nunca ambos; si Auth tiene los dos, se guarda solo el correo).
-- Nombre corto opcional (máx. 40 caracteres) para que el barista salude.
+- Nombre corto opcional (máx. 40 caracteres) para que el personal salude.
 - Folio de ticket solo como HMAC-SHA256 con pepper secreto (no reversible sin el secreto).
 - Historial de sellos y canjes.
 - Día y mes de cumpleaños solo si hay consentimiento promocional separado; no se solicita el año.
@@ -17,7 +17,7 @@ Año de nacimiento, dirección, datos de pago ni montos personales en el QR. El 
 | Rol | Ve |
 |---|---|
 | Cliente | Su tarjeta e historial (sin actores ni hashes) |
-| Barista | Nombre corto, contacto enmascarado (`•••• 4567`, `a•••@dominio`) y progreso, solo al escanear |
+| Personal | Nombre corto, contacto enmascarado (`•••• 4567`, `a•••@dominio`) y progreso, solo al escanear |
 | Gerente | Ledger y compras de sus sucursales |
 | Admin/owner | Clientes y auditoría de su empresa |
 
@@ -28,6 +28,6 @@ Año de nacimiento, dirección, datos de pago ni montos personales en el QR. El 
 - Cuentas inactivas: aviso a los 18 meses sin actividad; anonimización a los 24.
 
 ## Desactivación y eliminación a solicitud
-El cliente puede desactivar temporalmente su tarjeta desde `/tarjeta`: se bloquean los QR, se conserva el saldo y puede reactivarla tras volver a verificar su acceso y aceptar el aviso. El motivo libre es visible solo para él y owner/admin y se borra al reactivar.
+El cliente puede desactivar temporalmente su tarjeta desde su tarjeta: se bloquean los QR, se conserva el saldo y puede reactivarla tras volver a verificar su acceso y aceptar el aviso. El motivo libre es visible solo para él y owner/admin y se borra al reactivar.
 
-Si elige eliminación definitiva, se anonimiza el cliente (`status = 'deleted'`, contacto, nombre y motivo libre en `null`, `auth_user_id` desvinculado) y se solicita borrar su usuario de Supabase Auth, salvo que también sea personal. Se conserva solo una categoría de motivo no identificable. El ledger se conserva sin PII para mantener la integridad contable. El aviso y los plazos de retención siguen sujetos a revisión legal antes del piloto.
+Si elige eliminación definitiva, se anonimiza el cliente (`status = 'deleted'`, contacto, nombre y motivo libre en `null`, `auth_user_id` desvinculado) y se solicita borrar su usuario de Supabase Auth, salvo que también sea personal. Se conserva solo una categoría de motivo no identificable. El ledger se conserva sin PII para mantener la integridad contable. El aviso y los plazos de retención siguen sujetos a revisión legal antes de abrir el registro.

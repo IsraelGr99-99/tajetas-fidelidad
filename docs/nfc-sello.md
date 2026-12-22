@@ -6,7 +6,7 @@
 - Tapa inferior a presión o pegada; el tag queda a ≤2 mm de la superficie superior para una lectura fiable. Evitar metal cerca (degrada la lectura).
 - Grabar en relieve el imagotipo y “Acerca tu teléfono”.
 
-## Contenido de la etiqueta (piloto: NTAG213/215)
+## Contenido de la etiqueta (NTAG213/215)
 - Registro NDEF URI: `https://fidelidad-demo.iautomexa.com/s/<public_id>`; `public_id` aleatorio de 22–64 caracteres `[A-Za-z0-9_-]` (tabla `nfc_devices`).
 - Sin datos personales, saldo ni secreto.
 - Bloquear la etiqueta como solo lectura después de escribirla y verificarla.

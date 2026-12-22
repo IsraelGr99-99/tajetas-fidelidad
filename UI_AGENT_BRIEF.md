@@ -4,7 +4,7 @@ Este archivo aplica **solo** al worktree `ui-only-redesign`, rama `feat/ui-only-
 
 ## Objetivo
 
-Diseñar una experiencia clara, atractiva y profesional para Loyalty de iautomexa. El producto es multiempresa: las empresas ficticias de la demo son Norte Barber Studio y Brisa Helados; **Café Nómada es un piloto legado, no la identidad de la demo**. La consola debe resultar comprensible para personas con poca experiencia digital, sin esconder las acciones frecuentes detrás de páginas largas o lenguaje técnico. Mantén la marca Loyalty/iautomexa, la landing en español e inglés y la consola en español de México.
+Diseñar una experiencia clara, atractiva y profesional para Loyalty de iautomexa. El producto es multiempresa: las empresas ficticias de la demo son Norte Barber Studio y Brisa Helados. **La marca de cada negocio sale de la base de datos, nunca del código**. La consola debe resultar comprensible para personas con poca experiencia digital, sin esconder las acciones frecuentes detrás de páginas largas o lenguaje técnico. Mantén la marca Loyalty/iautomexa, la landing en español e inglés y la consola en español de México.
 
 ## Sí puedes hacer
 
@@ -20,7 +20,7 @@ Diseñar una experiencia clara, atractiva y profesional para Loyalty de iautomex
 - Editar `supabase/**`, `src/actions/**`, `src/domain/**`, `src/lib/**`, `tests/db/**`, políticas RLS, RPC, migraciones, seeds o tablas. No ejecutar SQL ni tocar ningún proyecto Supabase, Storage o datos reales/ficticios.
 - Cambiar lógica de caja, precios, costos, stock, recetas, sellos, elegibilidad, permisos, roles, autenticación, MFA, consentimiento, privacidad o validaciones. No modificar importes ni hacer que una operación aparente éxito si el servidor no lo confirmó.
 - Cambiar rutas, redirecciones, parámetros, nombres de variables de entorno, API, integraciones, pagos, impresoras o archivos de configuración/dependencias. No instalar paquetes ni añadir librerías de animación sin autorización explícita del propietario y la justificación exigida en `docs/decisiones.md`.
-- Eliminar avisos de datos simulados, seguridad, accesibilidad, estados de error o información legal. No sustituir el piloto legado por la demo ni mezclar información de empresas.
+- Eliminar avisos de datos simulados, seguridad, accesibilidad, estados de error o información legal. No mezclar información de empresas.
 - Entrar con credenciales ajenas, copiar secretos, usar datos personales en capturas, aplicar cambios a Hostinger, publicar el sitio, hacer `push`, merge o PR, o cambiar `main`/`integration`, salvo instrucción directa posterior del propietario.
 
 Si una mejora de UI parece requerir modificar lógica o base de datos, **detente en ese punto**, anota la dependencia y propone el cambio; no lo implementes en este worktree.

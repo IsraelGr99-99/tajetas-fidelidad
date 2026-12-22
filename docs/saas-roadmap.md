@@ -1,6 +1,6 @@
-# De piloto a SaaS: iautomexa Loyalty
+# Hacia el SaaS: iautomexa Loyalty
 
-Estado: diagnóstico de producto, no promesa de disponibilidad. El backend contiene bases multiempresa, pero la experiencia actual todavía está anclada al piloto Café Nómada en rutas, sesión del personal, textos y configuración.
+Estado: diagnóstico de producto, no promesa de disponibilidad. Desde ADR-036 rutas, textos, colores y aviso de privacidad salen de la configuración de cada negocio; falta el alta autónoma.
 
 Avance del primer corte (rama `feat/multitenant-core`): selección explícita de empresa para personal, rutas de tarjeta por `slug`, alta controlada de negocios DEMO y pruebas de aislamiento. Sigue **pendiente** el registro público autónomo de la primera empresa, el aviso/consentimiento por negocio, límites/planes, cobro de suscripción y despliegue validado. Por ello no debe anunciarse como SaaS listo para contratar.
 
@@ -12,7 +12,7 @@ Referencia oficial: <https://woncards.com/>.
 
 ## P0: imprescindible antes de vender como SaaS
 
-1. **Alta autónoma de negocios:** registro, verificación, creación de empresa/sucursal/owner, invitaciones y guía inicial; sin intervención manual ni constantes del piloto. Aislamiento por empresa probado en todas las RPC, Storage y exportaciones.
+1. **Alta autónoma de negocios:** registro, verificación, creación de empresa/sucursal/owner, invitaciones y guía inicial; sin intervención manual. Aislamiento por empresa probado en todas las RPC, Storage y exportaciones.
 2. **Enrutamiento multiempresa:** slug/subdominio o dominio del negocio, selección de empresa para personal con varias membresías, tarjetas y landing por negocio, datos/marca/consentimiento propios.
 3. **Planes y facturación:** catálogo de planes, prueba, límites claros, cobro de la suscripción, facturas, vencimiento, reintentos, cancelación y períodos de gracia. La fidelidad nunca se debe borrar al suspender un plan.
 4. **Operación confiable:** respaldos con restauración ensayada, migraciones reversibles, monitoreo, alertas, métricas, soporte, página de estado, procedimientos de incidentes y SLA medible.
@@ -36,4 +36,4 @@ Referencia oficial: <https://woncards.com/>.
 
 ## Decisión de pago presencial
 
-Stripe Terminal no lista México entre sus países disponibles; no activarlo en el piloto de Puebla sin confirmación oficial de disponibilidad. Si se elige otro proveedor, validar su documentación, hardware, tarifas, contratos y entorno de pruebas antes de diseñar la integración. Referencias: <https://docs.stripe.com/terminal/payments/regional> y <https://www.mercadopago.com.mx/developers/es/docs/mp-point-legacy/overview> (la documentación indica usar Orders API para integraciones nuevas).
+Stripe Terminal no lista México entre sus países disponibles; no activarlo sin confirmación oficial de disponibilidad. Si se elige otro proveedor, validar su documentación, hardware, tarifas, contratos y entorno de pruebas antes de diseñar la integración. Referencias: <https://docs.stripe.com/terminal/payments/regional> y <https://www.mercadopago.com.mx/developers/es/docs/mp-point-legacy/overview> (la documentación indica usar Orders API para integraciones nuevas).
