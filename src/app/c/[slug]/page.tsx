@@ -26,8 +26,8 @@ export default async function BusinessProgramPage({ params }: Props) {
         </div>
       </header>
       <main id="contenido" className="flex-1"><ProgramIntro profile={profile} accessHref={paths.access} /></main>
-      <footer className="border-t border-slate-200 bg-white px-5 py-6 text-sm text-slate-600">
-        <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-x-6 gap-y-3">
+      <footer className="border-t border-slate-200 bg-white py-6 text-sm text-slate-600">
+        <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-x-6 gap-y-3 px-5">
           <Link href={paths.privacy} className="font-semibold underline underline-offset-4">Aviso de privacidad</Link>
           <Link href="/">Con tecnología de iautomexa · Loyalty</Link>
         </div>

@@ -34,7 +34,11 @@ export default async function BusinessPrivacyPage({ params }: Props) {
       <section>
         <h2>Quién es responsable</h2>
         <p className="break-words">
-          Responsable: {brand.privacyResponsible ?? PENDING}. Domicilio: {brand.privacyAddress ?? PENDING}. La plataforma tecnológica la opera iautomexa como encargado del tratamiento.
+          Responsable: {brand.privacyResponsible ?? PENDING}
+          <br />
+          Domicilio: {brand.privacyAddress ?? PENDING}
+          <br />
+          La plataforma tecnológica la opera iautomexa como encargado del tratamiento.
         </p>
       </section>
       <section>

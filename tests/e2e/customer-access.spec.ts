@@ -24,6 +24,9 @@ test("un slug inválido da 404 en todas las rutas del negocio", async ({ request
   for (const path of ["", "/tarjeta/acceso", "/privacidad"]) {
     expect((await request.get(`/c/No--Valido${path}`)).status(), path).toBe(404);
   }
+});
+
+test("un slug válido que no existe da 404", async ({ request }) => {
   test.skip(!supabaseConfigured, "Saber si un slug válido existe requiere base de datos");
   expect((await request.get("/c/este-negocio-no-existe")).status()).toBe(404);
 });
