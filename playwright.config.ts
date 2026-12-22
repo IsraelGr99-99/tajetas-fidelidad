@@ -17,7 +17,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   // En Windows el primer arranque de Chromium en paralelo puede tardar; margen amplio.
   timeout: 60_000,
-  reporter: [["list"]],
+  // En CI también se genera el reporte HTML (se sube como artefacto solo si algo falla).
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL: `http://localhost:${PORT}`,
     locale: "es-MX",

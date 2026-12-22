@@ -73,6 +73,8 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - [ ] `/negocio` solo es accesible para owner/admin; con MFA activada pide el código.
 - [ ] Cabeceras: `curl -I https://loyalty.iautomexa.com` muestra `content-security-policy` con `nonce-` y `strict-transport-security`.
 
+Despliega solo commits de `main` con la CI en verde. La protección de rama se describe en `docs/ci.md`.
+
 ## 7. Qué no está listo para producción
 Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de-ruta.md`. En resumen:
 - Pruebas de concurrencia en Supabase.
