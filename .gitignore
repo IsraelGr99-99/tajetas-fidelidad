@@ -30,3 +30,10 @@ supabase/.branches/
 service-account.json
 # Configuración local del entorno de Claude
 .claude/launch.json
+
+# Archivos comprimidos y volcados de base de datos (pueden contener PII real)
+*.zip
+*.sql.gz
+*.dump
+*-data.sql
+!/supabase/**/*-data.sql
