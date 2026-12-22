@@ -1,0 +1,8 @@
+# Falsos positivos verificados. Cada línea es la huella exacta de UNA coincidencia
+# (commit:archivo:regla:línea); la regla sigue activa para todo lo demás.
+# Agregar una línea requiere revisión humana del contenido y una nota en docs/ci.md.
+#
+# 2026-12-18 · Validación de formato (texto literal "-----BEGIN PRIVATE KEY-----"
+# en un .includes()), no una llave. Solo existe en la etiqueta archivada
+# archive/2026-12-18/wip-migracion-2026-12-11-fidelidad-wallet-adapters.
+79e3927d9c7345c71dce5c2c81bb787756ed5eb5:src/server/wallets/config.ts:private-key:119
