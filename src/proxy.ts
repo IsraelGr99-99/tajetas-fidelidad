@@ -17,6 +17,9 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("x-site-locale", request.nextUrl.pathname === "/en" || request.nextUrl.pathname.startsWith("/en/") ? "en" : "es-MX");
   requestHeaders.set("Content-Security-Policy", csp);
+  // Ruta actual para volver a ella tras la verificación en dos pasos. Siempre la fija
+  // el proxy (sobrescribe cualquier valor del cliente) y se valida con `safeNextPath`.
+  requestHeaders.set("x-ruta-actual", request.nextUrl.pathname + request.nextUrl.search);
 
   const { response, userId } = await updateSession(request, requestHeaders);
   response.headers.set("Content-Security-Policy", csp);

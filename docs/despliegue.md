@@ -49,6 +49,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   6. Las direcciones IP (por ejemplo `192.168.100.25`) no se pueden autorizar. Para probar desde el celular en la red local, usa el dominio publicado.
   7. Pruebas automáticas (Playwright): Cloudflare recomienda sus llaves de prueba (`1x00000000000000000000AA` y el secreto `1x0000000000000000000000000000000AA`) en un proyecto de Supabase de pruebas, no en el de producción.
 - **Authentication → Multi-Factor:** confirma que TOTP está habilitado. Después, en `/cuenta`, activa tu verificación en dos pasos como propietario.
+- **MFA obligatoria (`20261218100000_mfa_obligatoria.sql`, ADR-032):** antes de aplicar esta migración en producción, **cada owner/admin real debe tener su TOTP inscrito** (en `/cuenta` → *Verificación en dos pasos*). Quien no lo tenga no queda bloqueado, pero en su siguiente ingreso será redirigido a `/cuenta/verificacion` para inscribirlo y no podrá usar la consola (ni barra ni caja) hasta terminar. Revisa en Authentication → Users que cada owner/admin tenga un factor verificado. La inscripción en el primer ingreso es el punto débil: si alguien ya tuviera la contraseña de una cuenta sin factor, podría inscribir el suyo. Manager y barista no cambian.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo; `db push` no ejecuta el seed. Para el proyecto de pruebas actual, aplica `20261030120000_demo_catalog.sql` solo tras un respaldo nuevo de esquema y datos y la revisión del `dry-run` como indica [demo pública](demo-publica.md). No uses `db reset` remoto ni sustituyas datos existentes. El negocio debe seguir marcado `is_demo = true` mientras se muestren estos datos.
@@ -76,7 +77,6 @@ Despliega solo commits de `main` con la CI en verde. La protección de rama se d
 
 ## 7. Qué no está listo para producción
 Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de-ruta.md`. En resumen:
-- MFA obligatoria.
 - Pruebas de concurrencia en Supabase.
 - Alertas de fraude interno.
 - Aviso de privacidad revisado legalmente.

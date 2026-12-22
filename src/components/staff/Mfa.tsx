@@ -68,8 +68,11 @@ export function MfaChallenge({ onDone }: { onDone: () => void }) {
 
 type Setup = { state: "loading" } | { state: "off" } | { state: "on" } | { state: "enrolling"; factorId: string; qr: string; secret: string };
 
-/** Activar o desactivar la verificación en dos pasos (TOTP) desde Cuenta. */
-export function MfaSetup() {
+/**
+ * Inscribir la verificación en dos pasos (TOTP). Obligatoria para owner/admin (ADR-032).
+ * `onEnabled` se llama al confirmar el primer código (Supabase deja la sesión en aal2).
+ */
+export function MfaSetup({ onEnabled }: { onEnabled?: () => void } = {}) {
   const router = useRouter();
   const [setup, setSetup] = useState<Setup>({ state: "loading" });
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function MfaSetup() {
     for (const f of list?.all ?? []) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
     const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Loyalty ${new Date().toISOString().slice(0, 10)}` });
     setBusy(false);
-    if (enrollError || !data) return setError("No se pudo iniciar la activación. Verifica que la autenticación en dos pasos esté habilitada en el proyecto.");
+    if (enrollError || !data) return setError("No se pudo iniciar la activación. Intenta de nuevo; si sigue fallando, avisa a soporte: puede que la verificación en dos pasos no esté habilitada en el proyecto.");
     setSetup({ state: "enrolling", factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
   }
 
@@ -106,7 +109,8 @@ export function MfaSetup() {
     setBusy(false);
     if (verifyError) return setError("El código no coincide. Revisa la hora de tu teléfono e intenta con el siguiente.");
     setSetup({ state: "on" });
-    router.refresh();
+    if (onEnabled) onEnabled();
+    else router.refresh();
   }
 
   return (
@@ -117,13 +121,13 @@ export function MfaSetup() {
       {setup.state === "loading" ? <p className="mt-2 text-tabaco/75">Revisando…</p> : null}
       {setup.state === "on" ? (
         <p className="mt-2 leading-7 text-tabaco/80">
-          Activada. Para administrar el negocio te pediremos el código de tu app además de la contraseña o el correo.
+          Activada. Cada vez que inicies sesión te pediremos el código de tu app además de la contraseña o el código por correo.
         </p>
       ) : null}
       {setup.state === "off" ? (
         <>
           <p className="mt-2 leading-7 text-tabaco/80">
-            Protege el acceso a clientes, finanzas y personal: aunque alguien obtenga tu contraseña, no podrá entrar sin tu teléfono.
+            Es obligatoria para propietarios y administración: protege clientes, finanzas y personal. Aunque alguien obtenga tu contraseña, no podrá entrar sin tu teléfono.
           </p>
           <button type="button" onClick={start} disabled={busy} className="btn btn-oscuro mt-4 disabled:opacity-70">
             {busy ? "Preparando…" : "Activar verificación en dos pasos"}
