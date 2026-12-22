@@ -30,7 +30,7 @@ describe("acceso anónimo", () => {
 
   test("anon solo ve datos públicos del negocio", async () => {
     const rows = await db.as<{ slug: string }>(null, "select slug from public.businesses order by slug");
-    expect(rows.map((r) => r.slug)).toContain("cafe-nomada");
+    expect(rows.map((r) => r.slug)).toContain("negocio-ejemplo");
   });
 
   test.each(["record_earn", "redeem_reward", "get_my_card", "adjust_stamps", "create_demo_business"])("anon no puede ejecutar %s", async (fn) => {
@@ -131,7 +131,7 @@ describe("aislamiento entre clientes y roles (IDOR/BOLA)", () => {
     const barista = await db.createStaff("barista");
     const active = await db.createCustomer();
     const deleted = await db.createCustomer();
-    await db.rpc(deleted.userId, "delete_my_customer_data", ["cafe-nomada", "privacidad"]);
+    await db.rpc(deleted.userId, "delete_my_customer_data", ["negocio-ejemplo", "privacidad"]);
     const query = `select c.id from public.loyalty_cards c
       join public.customers cu on cu.id = c.customer_id
       where c.business_id = $1 and cu.status = 'active'`;
@@ -156,7 +156,7 @@ describe("aislamiento entre clientes y roles (IDOR/BOLA)", () => {
 
   test("get_my_card no expone actores, hashes ni datos de contacto completos", async () => {
     const c = await db.createCustomer({ phone: "522229876543" });
-    const r = await db.rpc(c.userId, "get_my_card", ["cafe-nomada"]);
+    const r = await db.rpc(c.userId, "get_my_card", ["negocio-ejemplo"]);
     expect(r).toMatchObject({ ok: true, customer: { contact_masked: "•••• 6543" } });
     expect(JSON.stringify(r)).not.toMatch(/522229876543|actor|reference_hash|idempotency/);
   });

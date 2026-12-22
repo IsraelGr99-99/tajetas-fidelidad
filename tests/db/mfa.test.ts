@@ -17,8 +17,8 @@ afterAll(async () => {
 });
 
 const rules = JSON.stringify({
-  name: "Bitácora del viajero",
-  rewardDescription: "Una bebida estándar de cortesía",
+  name: "Tarjeta de sellos",
+  rewardDescription: "Una recompensa de cortesía",
   stampsRequired: 9,
   stampsPerPurchase: 1,
   rewardCap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null },
