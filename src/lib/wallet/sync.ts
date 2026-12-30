@@ -15,7 +15,7 @@ async function snapshot(cardId: string): Promise<Snapshot | null> {
 /**
  * Sincroniza el pase de Google Wallet de una tarjeta si existe y está desactualizado.
  * Nunca lanza: un fallo queda registrado en `wallet_passes.last_error` y se reintenta
- * en la siguiente visita a /tarjeta o al procesar pases atrasados.
+ * en la siguiente visita del cliente a su tarjeta o al procesar pases atrasados.
  */
 export async function syncGoogleWallet(cardId: string, { force = false } = {}): Promise<void> {
   const config = googleWalletConfig();

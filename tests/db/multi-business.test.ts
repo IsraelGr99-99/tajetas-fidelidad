@@ -24,7 +24,7 @@ test("solo propietario con correo verificado y segundo factor crea un negocio DE
 
   const context = await db.rpc(owner.userId, "get_staff_context", []);
   const memberships = context.memberships as { business_id: string; business_slug: string; branches: { id: string }[] }[];
-  expect(memberships.map((item) => item.business_slug).sort()).toEqual(["cafe-nomada", "heladeria-sol"]);
+  expect(memberships.map((item) => item.business_slug).sort()).toEqual(["heladeria-sol", "negocio-ejemplo"]);
   expect(memberships.find((item) => item.business_id === businessId)?.branches).toEqual([{ id: branchId, slug: "principal", name: "Centro" }]);
   expect(memberships.find((item) => item.business_id === IDS.business)?.branches.some((item) => item.id === branchId)).toBe(false);
 
@@ -44,10 +44,10 @@ test("un cliente puede tener tarjetas independientes y borrar solo una", async (
   const customer = await db.createCustomer();
   const second = await db.rpc(customer.userId, "enroll_customer", ["reposteria-luna", "Cliente", "2026-10-23"]);
   expect(second.ok).toBe(true);
-  expect((await db.rpc(customer.userId, "get_my_card", ["cafe-nomada"])).card).toMatchObject({ id: customer.cardId });
+  expect((await db.rpc(customer.userId, "get_my_card", ["negocio-ejemplo"])).card).toMatchObject({ id: customer.cardId });
   expect((await db.rpc(customer.userId, "get_my_card", ["reposteria-luna"])).card).toMatchObject({ id: second.card_id });
-  expect(await db.rpc(customer.userId, "delete_my_customer_data", ["cafe-nomada", "privacidad"])).toMatchObject({ ok: true });
-  expect(await db.rpc(customer.userId, "get_my_card", ["cafe-nomada"])).toMatchObject({ ok: false });
+  expect(await db.rpc(customer.userId, "delete_my_customer_data", ["negocio-ejemplo", "privacidad"])).toMatchObject({ ok: true });
+  expect(await db.rpc(customer.userId, "get_my_card", ["negocio-ejemplo"])).toMatchObject({ ok: false });
   expect((await db.rpc(customer.userId, "get_my_card", ["reposteria-luna"])).card).toMatchObject({ id: second.card_id });
   const remaining = await db.as<{ id: string }>(customer.userId, "select id from public.customers where auth_user_id = $1 and status = 'active'", [customer.userId]);
   expect(remaining).toHaveLength(1);

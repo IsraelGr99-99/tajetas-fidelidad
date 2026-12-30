@@ -12,6 +12,8 @@ const legacyRedirects = [
   { source: "/personal/admin/personal", destination: "/negocio/equipo" },
   { source: "/personal/admin/sucursales", destination: "/negocio/equipo" },
   { source: "/personal/admin/clientes", destination: "/negocio/clientes" },
+  // Antes de las rutas por negocio el acceso no llevaba slug.
+  { source: "/tarjeta/acceso", destination: "/tarjeta" },
 ];
 
 /** Cabeceras de seguridad base. La CSP con nonce la pone `src/proxy.ts`. */

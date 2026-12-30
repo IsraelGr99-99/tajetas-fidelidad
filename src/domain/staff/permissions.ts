@@ -12,7 +12,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   owner: "Propietario",
   admin: "Administración",
   manager: "Gerencia",
-  barista: "Barista",
+  barista: "Personal",
 };
 
 export type Capability =
@@ -64,7 +64,7 @@ export const membershipSchema = z.object({
   /**
    * Owner/admin sin sesión de segundo paso (aal2). La verificación en dos pasos es
    * obligatoria para estos roles (ADR-032): mientras sea verdadero, la base rechaza
-   * toda operación de administración, barra y caja de esta persona.
+   * toda operación de administración y barra de esta persona.
    */
   mfa_pending: z.boolean().default(false),
   /** Owner/admin que ya inscribió su app de autenticación (solo falta confirmar el código). */

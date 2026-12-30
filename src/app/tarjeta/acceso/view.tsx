@@ -1,11 +1,10 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PassportCard } from "@/components/loyalty/PassportCard";
-import { PILOT_CAMPAIGN } from "@/domain/loyalty/campaign";
 import { customerPaths } from "@/domain/customer/business-route";
 import { PHONE_AUTH_ENABLED } from "@/lib/business";
 import { getCustomerBusiness } from "@/lib/customer/business";
-import { customerEnrollmentOpen } from "@/lib/customer/availability";
 import { getCustomerSession } from "@/lib/customer/session";
 import { customerSignOutAction } from "../actions";
 import { AccessFlow } from "./AccessFlow";
@@ -15,12 +14,7 @@ import styles from "./page.module.css";
 
 export async function CustomerAccessView({ businessSlug, searchParams }: { businessSlug: string; searchParams: Promise<{ salida?: string; eliminada?: string; desactivada?: string }> }) {
   const { salida, eliminada, desactivada } = await searchParams;
-  const isPilot = businessSlug === "cafe-nomada";
-  const [session, theme, enrollmentOpen] = await Promise.all([
-    getCustomerSession(businessSlug),
-    getCustomerBusiness(businessSlug),
-    customerEnrollmentOpen(businessSlug),
-  ]);
+  const [session, { theme, enrollmentOpen }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
   const paths = customerPaths(businessSlug);
   if (session.status === "enrolled") redirect(paths.card);
 
@@ -35,10 +29,10 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
       : "El mismo acceso sirve para crear tu tarjeta o volver a entrar. Solo necesitas un código; no hay contraseñas.";
 
   return (
-    <main id="contenido" className={styles.access}>
+    <main id="contenido" className={styles.access} style={{ "--marca-fondo": theme.background, "--marca-texto": theme.text } as CSSProperties}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href={paths.home} className={styles.brand} aria-label="Loyalty de iautomexa, ir al inicio"><span className={styles.brandMark} aria-hidden="true">L</span><span><strong>Loyalty</strong><small>de iautomexa</small></span></Link>
+          <Link href={paths.home} className={styles.brand} aria-label={`${theme.businessName}, ir al inicio`}><span className={styles.brandMark} aria-hidden="true">{theme.businessName.slice(0, 1)}</span><span><strong>{theme.businessName}</strong><small>Tarjeta de fidelidad</small></span></Link>
           <Link href={paths.home} className={styles.back}>← <span>Conocer el programa</span></Link>
         </div>
       </header>
@@ -58,9 +52,9 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               <PassportCard
                 sample
                 stampsBalance={4}
-                stampsRequired={isPilot ? PILOT_CAMPAIGN.stampsRequired : 5}
+                stampsRequired={5}
                 rewardsAvailable={0}
-                rewardDescription={isPilot ? PILOT_CAMPAIGN.rewardDescription : "Tu recompensa"}
+                rewardDescription="Tu recompensa"
                 theme={theme}
               />
             </div>
@@ -72,7 +66,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
           <div className={styles.formCard}>
             <div className={styles.formTop}>
               <span className={styles.formIcon} aria-hidden="true">✦</span>
-              <p>{disabled ? "REACTIVAR TARJETA" : completing ? "UN ÚLTIMO PASO" : "ACCESO A LOYALTY"}</p>
+              <p>{disabled ? "REACTIVAR TARJETA" : completing ? "UN ÚLTIMO PASO" : "ACCESO CON CÓDIGO"}</p>
             </div>
             <h1 id="access-title">{title}</h1>
             <p className={styles.description}>{description}</p>
@@ -85,7 +79,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               {session.status === "not_configured" ? (
                 <p role="alert" className={styles.unavailable}><strong>Integración no configurada.</strong> Este entorno no tiene conexión con el servicio de tarjetas.</p>
               ) : !enrollmentOpen && !disabled ? (
-                <p role="status" className={styles.unavailable}><strong>Acceso público pendiente.</strong> Este negocio está en configuración DEMO. No invites clientes ni captures datos reales hasta publicar su aviso de privacidad y habilitar el registro.</p>
+                <p role="status" className={styles.unavailable}><strong>Registro cerrado.</strong> Este negocio todavía no abre su programa a clientes. Vuelve a intentarlo más adelante o pregunta al personal.</p>
               ) : disabled ? <ReactivateAccount businessSlug={businessSlug} /> : completing ? (
                 <>
                   <ProfileForm contactLabel={session.contact} businessSlug={businessSlug} businessName={theme.businessName} />
@@ -96,7 +90,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               ) : <AccessFlow phoneEnabled={PHONE_AUTH_ENABLED} />}
             </div>
             {!disabled && !completing && session.status !== "not_configured" ? (
-              <p className={styles.formFoot}>Al continuar, podrás revisar el <Link href="/privacidad">aviso de privacidad</Link> antes de crear tu tarjeta.</p>
+              <p className={styles.formFoot}>Al continuar, podrás revisar el <Link href={paths.privacy}>aviso de privacidad</Link> antes de crear tu tarjeta.</p>
             ) : null}
           </div>
           <div className={styles.belowForm}>

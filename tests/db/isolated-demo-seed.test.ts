@@ -15,15 +15,15 @@ beforeAll(async () => {
 afterAll(async () => { await db?.close(); });
 
 describe("seed aislado para demostración", () => {
-  test("rechaza una base que ya contiene el piloto", async () => {
-    const pilot = await TestDb.create();
+  test("rechaza una base que ya contiene otro negocio", async () => {
+    const populated = await TestDb.create();
     try {
-      await expect(pilot.pg.exec(seed)).rejects.toThrow(/contiene otras empresas/);
-      await pilot.pg.exec("rollback");
-      const rows = await pilot.admin("select id from public.businesses where slug in ('norte-barber-studio', 'brisa-helados')");
+      await expect(populated.pg.exec(seed)).rejects.toThrow(/contiene otras empresas/);
+      await populated.pg.exec("rollback");
+      const rows = await populated.admin("select id from public.businesses where slug in ('norte-barber-studio', 'brisa-helados')");
       expect(rows).toEqual([]);
     } finally {
-      await pilot.close();
+      await populated.close();
     }
   });
 
@@ -41,7 +41,7 @@ describe("seed aislado para demostración", () => {
       { slug: "brisa-helados", branches: 2, products: 6, ingredients: 6, recipes: 12, customers: 0 },
       { slug: "norte-barber-studio", branches: 2, products: 6, ingredients: 5, recipes: 8, customers: 0 },
     ]);
-    expect(await db.admin("select id from public.businesses where slug = 'cafe-nomada'")).toEqual([]);
+    expect(await db.admin("select id from public.businesses where slug = 'negocio-ejemplo'")).toEqual([]);
   });
 
   test("historial sintético consistente, aislado por empresa y reejecutable", async () => {

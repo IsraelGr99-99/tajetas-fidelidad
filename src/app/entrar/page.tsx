@@ -43,7 +43,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
               : <LoginForm next={next} />}
           </div>
         </div>
-        <Link href="/tarjeta/acceso" className={styles.customerLink}>
+        <Link href="/tarjeta" className={styles.customerLink}>
           <span><strong>¿Eres cliente?</strong> Este acceso es para el personal del negocio.</span>
           <span className={styles.customerCta}>Abrir mi tarjeta de cliente <span aria-hidden="true">→</span></span>
         </Link>
@@ -52,14 +52,14 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
 
       <section className={styles.story} aria-label="Sobre Loyalty">
         <p className={styles.storyEyebrow}>Consola para negocios</p>
-        <p className={styles.headline}>Mucho más que lealtad. <em>Todo tu negocio, conectado.</em></p>
-        <p className={styles.lead}>Caja, productos, inventario, reportes y fidelidad para una o muchas sucursales, con cada persona en su rol.</p>
-        <figure className={styles.stage} aria-label="Vista ilustrativa del panel con datos de ejemplo">
-          <div className={styles.device}><ProductScreen kind="dashboard" locale="es" /></div>
+        <p className={styles.headline}>Haz que tus clientes <em>quieran volver.</em></p>
+        <p className={styles.lead}>Suma sellos, entrega recompensas y cuida la tarjeta de tu negocio, en una o varias sucursales y con cada persona en su rol.</p>
+        <figure className={styles.stage} aria-label="Vista ilustrativa de la consola con datos de ejemplo">
+          <div className={styles.device}><ProductScreen kind="sello" locale="es" /></div>
           <ul className={styles.chips} aria-hidden="true">
-            <li className={styles.chipA}><b>✓</b>Venta registrada</li>
-            <li className={styles.chipB}><b>✓</b>+1 visita en la tarjeta</li>
-            <li className={styles.chipC}><b>✓</b>Inventario actualizado</li>
+            <li className={styles.chipA}><b>✓</b>Código leído</li>
+            <li className={styles.chipB}><b>✓</b>+1 sello en la tarjeta</li>
+            <li className={styles.chipC}><b>✓</b>Recompensa lista</li>
           </ul>
           <figcaption>Vista ilustrativa · datos de ejemplo</figcaption>
         </figure>

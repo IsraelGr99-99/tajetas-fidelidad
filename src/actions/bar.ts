@@ -16,7 +16,7 @@ import { syncWalletAfterResponse } from "@/lib/wallet/sync";
  * cantidades, el folio (que aquí se convierte en HMAC) y el código escaneado.
  *
  * Flujo: escanear → `claimCardAction` (consume el QR del cliente y aparta la tarjeta
- * 5 min para este barista y sucursal) → `recordEarnAction` o `redeemAction` con el apartado.
+ * 5 min para esta persona y sucursal) → `recordEarnAction` o `redeemAction` con el apartado.
  */
 
 type Failure = { ok: false; error: string; code?: string };

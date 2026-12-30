@@ -1,29 +1,28 @@
 @import "tailwindcss";
 
 /*
- * Sistema visual Café Nómada.
+ * Sistema visual neutro de iautomexa Loyalty. La marca de cada negocio (nombre, logotipo,
+ * colores y textos) sale de la base de datos, nunca de aquí.
+ * Los nombres de los tokens son históricos; importan los valores.
  * Contraste verificado (WCAG AA texto normal ≥ 4.5:1):
- *  - tabaco sobre crema ≈ 11.3:1   - crema sobre tabaco ≈ 11.3:1
- *  - arcilla-texto sobre crema ≈ 5.8:1; crema sobre arcilla-texto ≈ 5.8:1
- *  - crema sobre arcilla de marca #A65D46 ≈ 4.2:1: solo superficies decorativas o texto grande
- *  - tabaco al 75 % sobre crema/papel ≥ 5.4:1 (mínimo para texto secundario)
- *  - tabaco sobre mostaza ≈ 4.8:1 (sin transparencia)  - mostaza sobre tabaco ≈ 4.8:1
- * La mostaza nunca se usa como color de texto sobre crema (≈ 2.4:1).
+ *  - tabaco sobre crema/papel ≥ 14:1; al 75 % ≥ 6.5:1 (mínimo para texto secundario)
+ *  - arcilla y arcilla-texto sobre crema/papel ≥ 5:1, y al revés
+ *  - tabaco sobre mostaza ≈ 10:1. La mostaza nunca se usa como texto sobre fondo claro.
  */
 @theme {
-  --color-tabaco: #3d2c24;
-  --color-tabaco-900: #2a1e18;
-  --color-crema: #f5ebe6;
-  --color-papel: #fbf7f4;
-  --color-mostaza: #d48c46;
-  --color-mostaza-200: #f0d3b4;
-  --color-arcilla: #a65d46;
-  --color-arcilla-texto: #8a4935;
-  --color-tinta: #241914;
+  --color-tabaco: #14233b;
+  --color-tabaco-900: #0d192b;
+  --color-crema: #f7f9ff;
+  --color-papel: #ffffff;
+  --color-mostaza: #bdd2fa;
+  --color-mostaza-200: #e2ebff;
+  --color-arcilla: #345dd7;
+  --color-arcilla-texto: #315da6;
+  --color-tinta: #14233b;
   --color-exito: #2f6b4f;
   --color-alerta: #9a3412;
 
-  --font-display: var(--font-fraunces), "Georgia", serif;
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-courier), ui-monospace, "Courier New", monospace;
 
@@ -72,8 +71,8 @@
   to { stroke-dashoffset: 0; }
 }
 @keyframes brillo {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(212 140 70 / 0); }
-  50% { box-shadow: 0 0 0 10px rgb(212 140 70 / 0.22); }
+  0%, 100% { box-shadow: 0 0 0 0 rgb(52 93 215 / 0); }
+  50% { box-shadow: 0 0 0 10px rgb(52 93 215 / 0.22); }
 }
 
 @layer base {
@@ -89,12 +88,12 @@
   }
   h1, h2, h3 {
     font-family: var(--font-display);
-    font-variation-settings: "SOFT" 100, "WONK" 0;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.035em;
     text-wrap: balance;
   }
   :focus-visible {
-    outline: 3px solid var(--color-mostaza);
+    outline: 3px solid #2859df;
     outline-offset: 3px;
     border-radius: 6px;
   }
@@ -105,11 +104,6 @@
 }
 
 @layer components {
-  /* Textura de papel muy sutil; decorativa, sin afectar contraste. */
-  .grain {
-    background-image: radial-gradient(rgb(245 235 230 / 0.07) 0.7px, transparent 0.7px);
-    background-size: 7px 7px;
-  }
   /* Etiqueta breve de contexto (sucursal, sección). Sentence case, sin mayúsculas forzadas. */
   .bitacora {
     font-family: var(--font-sans);
@@ -121,18 +115,6 @@
   .dato {
     font-family: var(--font-mono);
     letter-spacing: 0.04em;
-  }
-  /* Papel de pasaporte: fibras y moteado muy sutiles (decorativo). */
-  .papel-pasaporte {
-    background-color: var(--color-papel);
-    background-image:
-      radial-gradient(circle at 20% 15%, rgb(212 140 70 / 0.07), transparent 40%),
-      radial-gradient(circle at 85% 80%, rgb(166 93 70 / 0.06), transparent 45%),
-      repeating-linear-gradient(115deg, rgb(61 44 36 / 0.018) 0 1px, transparent 1px 6px);
-  }
-  /* Borde perforado de boleto, para tarjetas. */
-  .ticket-edge {
-    background-image: radial-gradient(circle at 0 50%, transparent 9px, currentColor 9.5px);
   }
   .btn {
     display: inline-flex;
@@ -149,24 +131,13 @@
   .btn-primario:hover { background: var(--color-crema); }
   .btn-oscuro { background: var(--color-tabaco); color: var(--color-crema); }
   .btn-oscuro:hover { background: var(--color-arcilla); }
-  .btn-contorno { border: 1px solid rgb(245 235 230 / 0.35); color: var(--color-crema); }
+  .btn-contorno { border: 1px solid rgb(247 249 255 / 0.35); color: var(--color-crema); }
   .btn-contorno:hover { border-color: var(--color-mostaza); color: var(--color-mostaza); }
 }
 
-/* Consola de iautomexa Loyalty: superficies luminosas y trabajo diario.
-   Solo se aplica al personal; la tarjeta pública conserva la marca Café Nómada. */
+/* Consola de iautomexa Loyalty: superficies luminosas y trabajo diario. */
 @layer components {
   .console-shell {
-    --color-tabaco: #14233b;
-    --color-tabaco-900: #0d192b;
-    --color-crema: #f7f9ff;
-    --color-papel: #ffffff;
-    --color-mostaza: #bdd2fa;
-    --color-mostaza-200: #e2ebff;
-    --color-arcilla: #345dd7;
-    --color-arcilla-texto: #315da6;
-    --color-tinta: #14233b;
-    --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
     /* Mismo lienzo que la landing: claro con una aurora suave fija. */
     background: radial-gradient(circle at 12% 0%, rgb(199 210 255 / 0.55) 0, transparent 30rem),
       radial-gradient(circle at 92% 6%, rgb(229 220 255 / 0.6) 0, transparent 28rem),
@@ -175,15 +146,8 @@
     color: var(--color-tabaco);
     font-family: var(--font-display);
   }
-  .console-shell :is(h1, h2, h3) {
-    font-family: var(--font-display);
-    font-variation-settings: normal;
-    font-weight: 700;
-    letter-spacing: -0.035em;
-  }
   .console-shell .btn { border-radius: 0.75rem; }
   .console-shell .bitacora { letter-spacing: 0.055em; text-transform: uppercase; font-size: 0.68rem; }
-  .console-shell :focus-visible { outline: 3px solid #2859df; outline-offset: 3px; }
   .console-shell :is(button:not(:disabled), a[href], summary, label:has(input[type="radio"]), label:has(input[type="checkbox"])) { cursor: pointer; }
   .console-shell button:disabled { cursor: not-allowed; }
   .console-shell :is(input, select, textarea) { font-size: max(1rem, 16px); }
@@ -222,7 +186,6 @@
   }
   .lx :is(h1, h2, h3) {
     font-family: var(--font-tech);
-    font-variation-settings: normal;
     letter-spacing: -0.03em;
   }
   .lx :focus-visible { outline-color: var(--color-cian); }

@@ -26,8 +26,8 @@ export function parseScanPayload(raw: string): { hash: string } | null {
 }
 
 /**
- * Apartado de tarjeta: código interno que el servidor entrega al barista al escanear.
- * Nunca se muestra como QR; solo viaja entre el navegador del barista y el servidor.
+ * Apartado de tarjeta: código interno que el servidor entrega al personal al escanear.
+ * Nunca se muestra como QR; solo viaja entre el navegador del personal y el servidor.
  */
 export const HOLD_PREFIX = "CNH.";
 

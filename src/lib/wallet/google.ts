@@ -1,6 +1,7 @@
 import "server-only";
 import { createSign } from "node:crypto";
 import { z } from "zod";
+import { customerPaths } from "@/domain/customer/business-route";
 import { serverEnv } from "@/lib/env";
 
 /**
@@ -25,7 +26,9 @@ export type GoogleWalletConfig = {
   serviceAccount: z.infer<typeof serviceAccountSchema>;
   mode: "demo" | "public";
   appUrl: string;
+  /** Logotipo por omisión de la plataforma, si el negocio no subió el suyo. */
   logoUrl: string | null;
+  supabaseUrl: string | null;
 };
 
 export function googleWalletConfig(): GoogleWalletConfig | null {
@@ -39,6 +42,7 @@ export function googleWalletConfig(): GoogleWalletConfig | null {
       mode: env.GOOGLE_WALLET_MODE,
       appUrl: env.NEXT_PUBLIC_APP_URL.replace(/\/$/, ""),
       logoUrl: env.GOOGLE_WALLET_LOGO_URL ?? null,
+      supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") ?? null,
     };
   } catch {
     // Configuración inválida: se trata como “no configurado” (sin exponer el contenido).
@@ -107,6 +111,10 @@ export type CardSnapshot = {
   customer_active: boolean;
   business_slug: string;
   business_name: string;
+  /** Datos de marca del negocio (20261222110000_marca_por_negocio.sql). */
+  program_name: string | null;
+  background_color: string;
+  logo_path: string | null;
   stamps_required: number | null;
   reward_description: string | null;
 };
@@ -115,17 +123,19 @@ export const classIdFor = (config: GoogleWalletConfig, businessSlug: string) => 
 export const objectIdFor = (config: GoogleWalletConfig, card: Pick<CardSnapshot, "public_serial">) => `${config.issuerId}.tarjeta-${card.public_serial}`;
 
 export function buildLoyaltyClass(config: GoogleWalletConfig, card: CardSnapshot) {
-  if (!config.logoUrl) throw new Error("Falta GOOGLE_WALLET_LOGO_URL (imagen pública HTTPS del logotipo).");
+  const logo = card.logo_path && config.supabaseUrl ? `${config.supabaseUrl}/storage/v1/object/public/business-logos/${card.logo_path}` : config.logoUrl;
+  if (!logo) throw new Error("Falta el logotipo: súbelo en Programa o define GOOGLE_WALLET_LOGO_URL (imagen pública HTTPS).");
+  const programName = (card.program_name ?? "Tarjeta de fidelidad").slice(0, 20);
   return {
     id: classIdFor(config, card.business_slug),
     issuerName: card.business_name.slice(0, 20),
-    programName: "Bitácora del viajero",
-    programLogo: { sourceUri: { uri: config.logoUrl }, contentDescription: { defaultValue: { language: "es-MX", value: `Logotipo de ${card.business_name}` } } },
-    hexBackgroundColor: "#3D2C24",
+    programName,
+    programLogo: { sourceUri: { uri: logo }, contentDescription: { defaultValue: { language: "es-MX", value: `Logotipo de ${card.business_name}` } } },
+    hexBackgroundColor: card.background_color,
     reviewStatus: "UNDER_REVIEW",
     countryCode: "MX",
     localizedIssuerName: { defaultValue: { language: "es-MX", value: card.business_name.slice(0, 20) } },
-    localizedProgramName: { defaultValue: { language: "es-MX", value: "Bitácora del viajero" } },
+    localizedProgramName: { defaultValue: { language: "es-MX", value: programName } },
   };
 }
 
@@ -137,7 +147,7 @@ export function buildLoyaltyObject(config: GoogleWalletConfig, card: CardSnapsho
     state: card.customer_active ? "ACTIVE" : "INACTIVE",
     // Sin PII de contacto: número corto de tarjeta y nombre opcional elegido por el cliente.
     accountId: card.public_serial.slice(0, 8).toUpperCase(),
-    accountName: card.display_name ?? "Viajero",
+    accountName: card.display_name ?? "Cliente",
     loyaltyPoints: { label: "Sellos", balance: { string: required ? `${Math.min(card.stamps_balance, required)} de ${required}` : String(card.stamps_balance) } },
     secondaryLoyaltyPoints: { label: "Recompensas", balance: { int: card.rewards_balance } },
     textModulesData: [
@@ -152,18 +162,20 @@ export function buildLoyaltyObject(config: GoogleWalletConfig, card: CardSnapsho
         body: "Abre tu tarjeta desde el enlace y muestra el código QR al pagar. El código cambia cada 2 minutos por seguridad.",
       },
     ],
-    linksModuleData: { uris: [{ id: "tarjeta", uri: `${config.appUrl}/tarjeta`, description: "Abrir mi tarjeta y mostrar mi código" }] },
+    linksModuleData: { uris: [{ id: "tarjeta", uri: `${config.appUrl}${customerPaths(card.business_slug).card}`, description: "Abrir mi tarjeta y mostrar mi código" }] },
   };
 }
 
 // ---------------------------------------------------------------------
 // Operaciones
 // ---------------------------------------------------------------------
-const ensuredClasses = new Set<string>();
+/** Último contenido enviado por clase: si el negocio cambia su marca, se vuelve a enviar. */
+const ensuredClasses = new Map<string, string>();
 
 async function ensureClass(config: GoogleWalletConfig, card: CardSnapshot) {
   const klass = buildLoyaltyClass(config, card);
-  if (ensuredClasses.has(klass.id)) return;
+  const content = JSON.stringify(klass);
+  if (ensuredClasses.get(klass.id) === content) return;
   const existing = await api(config, "GET", `/loyaltyClass/${encodeURIComponent(klass.id)}`);
   if (existing) {
     // reviewStatus no se reenvía: Google lo controla una vez aprobada la clase.
@@ -173,7 +185,7 @@ async function ensureClass(config: GoogleWalletConfig, card: CardSnapshot) {
   } else {
     await api(config, "POST", "/loyaltyClass", klass);
   }
-  ensuredClasses.add(klass.id);
+  ensuredClasses.set(klass.id, content);
 }
 
 /** Crea o actualiza el objeto de la tarjeta (y la clase si hace falta). */

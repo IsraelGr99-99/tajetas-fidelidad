@@ -7,7 +7,7 @@ export const NO_ACCESS_PATH = "/sin-acceso";
 export const SECOND_FACTOR_PATH = "/cuenta/verificacion";
 
 /** Secciones que requieren sesión de personal (las protege `proxy.ts`). */
-export const CONSOLE_PREFIXES = ["/inicio", "/barra", "/caja", "/movimientos", "/negocio", "/cuenta", "/seleccionar-negocio"] as const;
+export const CONSOLE_PREFIXES = ["/inicio", "/barra", "/movimientos", "/negocio", "/cuenta", "/seleccionar-negocio"] as const;
 
 export function isConsolePath(pathname: string): boolean {
   return CONSOLE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

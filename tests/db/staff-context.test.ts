@@ -21,7 +21,7 @@ test("owner ve todas las sucursales activas", async () => {
   const owner = await db.createStaff("owner", { branchAccess: false });
   const r = await db.rpc(owner.userId, "get_staff_context", []);
   const [m] = r.memberships as Membership[];
-  expect(m).toMatchObject({ role: "owner", business_slug: "cafe-nomada" });
+  expect(m).toMatchObject({ role: "owner", business_slug: "negocio-ejemplo" });
   expect(m.branches.map((b) => b.id).sort()).toEqual([IDS.branch, secondBranch].sort());
 });
 

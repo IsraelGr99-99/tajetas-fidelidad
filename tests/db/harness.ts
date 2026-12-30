@@ -11,6 +11,8 @@ import { PGlite } from "@electric-sql/pglite";
  */
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const MIGRATIONS_DIR = path.join(ROOT, "supabase/migrations");
+/** Catálogo ficticio que usan las pruebas; el seed solo trae un negocio neutro. */
+export const CATALOG_FIXTURE = path.join(import.meta.dirname, "fixtures/catalogo.sql");
 
 const SUPABASE_STUB = `
 create role anon nologin;
@@ -103,7 +105,10 @@ export class TestDb {
       if (options.stopBefore && file >= options.stopBefore) break;
       await pg.exec(readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
     }
-    if (options.seed !== false && !options.stopBefore) await pg.exec(readFileSync(path.join(ROOT, "supabase/seed.sql"), "utf8"));
+    if (options.seed !== false && !options.stopBefore) {
+      await pg.exec(readFileSync(path.join(ROOT, "supabase/seed.sql"), "utf8"));
+      await pg.exec(readFileSync(CATALOG_FIXTURE, "utf8"));
+    }
     return new TestDb(pg);
   }
 
@@ -180,7 +185,7 @@ export class TestDb {
       [businessId, userId, role, `Persona ${role}`],
     );
     if (opts.branchAccess ?? true) {
-      // La sucursal del seed si es Café Nómada; si no, la más antigua de esa empresa.
+      // La sucursal del seed si es el negocio de ejemplo; si no, la más antigua de esa empresa.
       const [branch] = await this.admin<{ id: string }>(
         "select id from public.branches where business_id = $1 order by (id = $2) desc, created_at, id limit 1",
         [businessId, IDS.branch],
@@ -198,7 +203,7 @@ export class TestDb {
   /** Cliente inscrito con tarjeta. */
   async createCustomer(opts: { email?: string; phone?: string } = {}) {
     const userId = await this.createUser(opts.email || opts.phone ? opts : { email: `cliente-${randomUUID().slice(0, 8)}@correo.test` });
-    const r = await this.rpc(userId, "enroll_customer", ["cafe-nomada", "Viajera", "2026-10-23"]);
+    const r = await this.rpc(userId, "enroll_customer", ["negocio-ejemplo", "Ana", "2026-10-23"]);
     if (!r.ok) throw new Error(`enroll falló: ${JSON.stringify(r)}`);
     return { userId, cardId: r.card_id as string };
   }

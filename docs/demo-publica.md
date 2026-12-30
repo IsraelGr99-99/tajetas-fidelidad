@@ -5,14 +5,14 @@ La portada puede ser pública; la consola del Supabase de pruebas actual debe pe
 ## Qué enseñar en cinco minutos
 
 1. Entra como propietario y abre `/inicio`. El bloque «Recorrido de demostración» enlaza catálogo, inventario, caja e indicadores.
-2. Enseña productos de cafetería con variantes y precios de ejemplo. El seed prepara 15 productos, 10 insumos, recetas y stock de una sucursal; un croissant queda por debajo del mínimo para demostrar alertas. Todo producto añadido para la presentación lleva «DEMO» en el nombre. Los cinco productos iniciales conservan «(ejemplo)».
+2. Enseña productos de ejemplo. El seed (`supabase/seed.sql`) solo trae un negocio neutro con tres productos; para una presentación con catálogo completo usa la [demo aislada](demo-aislada.md).
 3. Muestra el inventario y cómo una venta descontaría ingredientes. Si haces una venta de prueba en caja, indícalo explícitamente: esa operación se guarda en el historial y afecta stock; **no** es una simulación desechable.
 4. Desde `/inicio`, genera los reportes de 60 días. Son ventas importadas y gastos sintéticos, marcados DEMO y removibles desde el mismo control. No generan clientes, sellos, ventas de caja ni pagos reales.
 5. Muestra el diseño de tarjeta y la vista del cliente usando una cuenta de prueba controlada. No muestres información de otras personas.
 
 ## Cargar el catálogo al Supabase de pruebas actual
 
-En el proyecto actual, la migración `20261030120000_demo_catalog.sql` carga solo los registros de ejemplo faltantes si Café Nómada sigue marcado como demo. El seed ampliado se reserva para proyectos nuevos. Antes de aplicar la migración, confirma el proyecto enlazado y crea un respaldo **nuevo** de esquema y datos en `.local-backups/`, que está ignorado por Git y puede contener datos personales. No reutilices nombres de respaldo anteriores. Desde PowerShell, en la raíz del repositorio:
+En el proyecto actual, la migración `20261030120000_demo_catalog.sql` carga solo los registros de ejemplo faltantes si el negocio `00000000-0000-4000-8000-000000000001` sigue marcado como demo. Antes de aplicar la migración, confirma el proyecto enlazado y crea un respaldo **nuevo** de esquema y datos en `.local-backups/`, que está ignorado por Git y puede contener datos personales. No reutilices nombres de respaldo anteriores. Desde PowerShell, en la raíz del repositorio:
 
 ```powershell
 npx supabase migration list --linked

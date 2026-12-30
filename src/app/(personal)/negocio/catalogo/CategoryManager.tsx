@@ -12,7 +12,7 @@ export function CategoryManager({ categories }: { categories: string[] }) {
     <p className="mt-3 text-sm text-tabaco/75">Crea una categoría sin añadir aún un producto. Mayúsculas y espacios no crean duplicados: “bebidas” y “Bebidas” son la misma.</p>
     <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
       <label className={labelClass}>Nombre de la categoría
-        <input name="name" required minLength={2} maxLength={40} className={inputClass} placeholder="Bebidas frías" />
+        <input name="name" required minLength={2} maxLength={40} className={inputClass} placeholder="Servicios" />
       </label>
       <button disabled={pending} className="btn btn-oscuro">{pending ? "Guardando…" : "Guardar categoría"}</button>
     </form>

@@ -23,7 +23,7 @@ export const mxPhoneSchema = z
 
 /**
  * Código de verificación de Supabase Auth. Su longitud se configura en el proyecto
- * (6 a 10 dígitos; el piloto usa 8), así que la UI no asume un número fijo.
+ * (6 a 10 dígitos), así que la UI no asume un número fijo.
  */
 export const OTP_MIN_LENGTH = 6;
 export const OTP_MAX_LENGTH = 10;
@@ -43,4 +43,4 @@ export const displayNameSchema = z
   .transform((v) => (v === "" ? null : v));
 
 /** Versión vigente del aviso de privacidad (fecha). Cambiarla obliga a registrar una nueva aceptación. */
-export const PRIVACY_VERSION = "2026-10-26";
+export const PRIVACY_VERSION = "2026-12-22";

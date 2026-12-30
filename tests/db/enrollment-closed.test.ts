@@ -25,14 +25,14 @@ async function newUser() {
 }
 
 describe("alta de clientes por negocio", () => {
-  test("un negocio nuevo nace con el alta cerrada y el piloto la tiene abierta", async () => {
+  test("un negocio nuevo nace con el alta cerrada y el del seed la tiene abierta", async () => {
     const rows = await db.admin<{ slug: string; customer_enrollment_open: boolean }>(
       "select slug, customer_enrollment_open from public.businesses where id in ($1, $2) order by slug",
       [IDS.business, closedId],
     );
     expect(rows).toEqual([
-      { slug: "cafe-nomada", customer_enrollment_open: true },
       { slug: "negocio-cerrado", customer_enrollment_open: false },
+      { slug: "negocio-ejemplo", customer_enrollment_open: true },
     ]);
   });
 
@@ -48,7 +48,7 @@ describe("alta de clientes por negocio", () => {
 
   test("con el alta abierta, la misma llamada crea la tarjeta", async () => {
     const userId = await newUser();
-    expect(await db.rpc(userId, "enroll_customer_with_birthday", ["cafe-nomada", "Ana", "2026-10-23", null, null, false, "2026-10-26"]))
+    expect(await db.rpc(userId, "enroll_customer_with_birthday", ["negocio-ejemplo", "Ana", "2026-10-23", null, null, false, "2026-10-26"]))
       .toMatchObject({ ok: true, already_enrolled: false });
   });
 
@@ -87,12 +87,12 @@ describe("alta de clientes por negocio", () => {
 });
 
 describe("la migración sobre datos existentes", () => {
-  test("solo abre el alta de cafe-nomada y no cambia ninguna otra columna ni fila", async () => {
+  test("no abre el alta de ningún negocio y no cambia ninguna otra columna ni fila", async () => {
     const old = await TestDb.create({ stopBefore: MIGRATION });
     try {
       await old.admin(
         `insert into public.businesses (id, slug, name, is_demo) values
-           ($1, 'cafe-nomada', 'Café Nómada', true),
+           ($1, 'negocio-ejemplo', 'Negocio de ejemplo', true),
            ('00000000-0000-4000-8000-0000000000f2', 'otro-negocio', 'Otro', true)`,
         [IDS.business],
       );
@@ -102,7 +102,7 @@ describe("la migración sobre datos existentes", () => {
       const after = await old.admin<{ row: Record<string, unknown> }>(snapshot);
 
       expect(after.map((r) => [r.row.slug, r.row.customer_enrollment_open])).toEqual([
-        ["cafe-nomada", true],
+        ["negocio-ejemplo", false],
         ["otro-negocio", false],
       ]);
       const strip = (row: Record<string, unknown>) => {

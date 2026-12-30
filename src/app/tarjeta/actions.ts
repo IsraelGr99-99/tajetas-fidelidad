@@ -103,7 +103,7 @@ export async function issueQrAction(input: { cardId: string; purpose: "identify"
     type: "svg",
     errorCorrectionLevel: "M",
     margin: 1,
-    color: { dark: "#241914", light: "#FBF7F4" },
+    color: { dark: "#14233b", light: "#ffffff" },
   });
   // `ref` es el hash del token (no el token): sirve para consultar si ya lo escanearon.
   return { ok: true, svg, expiresAt: String(data.expires_at), purpose: parsed.data.purpose, ref: hash };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import type { FinanceResult } from "@/actions/finance";
+import type { ImportResult } from "@/actions/catalog-import";
 import { type Cell, type ParseResult, toCsv } from "@/domain/imports/spreadsheet";
 import { downloadCsv, readSpreadsheet } from "@/lib/read-spreadsheet";
 
@@ -20,8 +20,6 @@ export function ImportWizard<T>({
   columns,
   confirmLabel,
   onImport,
-  extra,
-  disabledReason,
 }: {
   title: string;
   description: ReactNode;
@@ -30,9 +28,7 @@ export function ImportWizard<T>({
   parse: (matrix: Cell[][]) => ParseResult<T>;
   columns: Column<T & { row: number }>[];
   confirmLabel: (n: number) => string;
-  onImport: (rows: (T & { row: number })[], fileName: string) => Promise<FinanceResult>;
-  extra?: ReactNode;
-  disabledReason?: string | null;
+  onImport: (rows: (T & { row: number })[]) => Promise<ImportResult>;
 }) {
   const inputId = useId();
   const [fileName, setFileName] = useState<string | null>(null);
@@ -40,7 +36,7 @@ export function ImportWizard<T>({
   const [readError, setReadError] = useState<string | null>(null);
   const [skipErrors, setSkipErrors] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<FinanceResult | null>(null);
+  const [outcome, setOutcome] = useState<ImportResult | null>(null);
 
   async function onFile(file: File | undefined) {
     setOutcome(null);
@@ -60,7 +56,7 @@ export function ImportWizard<T>({
     if (!result || !fileName) return;
     setBusy(true);
     try {
-      const r = await onImport(result.rows, fileName);
+      const r = await onImport(result.rows);
       setOutcome(r);
       if (r.ok) {
         setResult(null);
@@ -86,8 +82,6 @@ export function ImportWizard<T>({
           Descargar plantilla
         </button>
       </div>
-
-      {extra}
 
       <div>
         <label
@@ -179,13 +173,12 @@ export function ImportWizard<T>({
 
             {result.errors.length > 0 && result.rows.length > 0 ? (
               <label className="flex items-center gap-2 text-sm text-tabaco">
-                <input type="checkbox" checked={skipErrors} onChange={(e) => setSkipErrors(e.target.checked)} className="h-5 w-5 accent-[#3d2c24]" />
+                <input type="checkbox" checked={skipErrors} onChange={(e) => setSkipErrors(e.target.checked)} className="h-5 w-5 accent-tabaco" />
                 Importar solo los renglones válidos
               </label>
             ) : null}
 
-            {disabledReason ? <p className="text-sm text-alerta">{disabledReason}</p> : null}
-            <button type="button" onClick={confirm} disabled={Boolean(blocked) || busy || Boolean(disabledReason)} className="btn btn-oscuro disabled:opacity-50">
+            <button type="button" onClick={confirm} disabled={Boolean(blocked) || busy} className="btn btn-oscuro disabled:opacity-50">
               {busy ? "Importando…" : confirmLabel(result.rows.length)}
             </button>
           </>

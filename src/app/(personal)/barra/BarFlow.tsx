@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { type ClaimResult, type EarnResult, type RedeemResult, claimCardAction, recordEarnAction, redeemAction, releaseHoldAction } from "@/actions/bar";
 import { Notice, newIdempotencyKey } from "@/components/staff/OperationParts";
 import { QrScanner } from "@/components/staff/QrScanner";
-import { PENDING_TICKET_KEY, parsePendingTicket } from "@/domain/staff/pending-ticket";
 import { formatMxn } from "@/lib/format";
 import type { CatalogProduct } from "@/lib/staff/catalog";
 
@@ -30,12 +29,10 @@ const FINAL = new Set(["duplicate_purchase", "too_soon", "daily_limit", "card_in
  */
 export function BarFlow({
   catalog,
-  branchId,
   branchName,
   initialClaim,
 }: {
   catalog: CatalogProduct[];
-  branchId: string;
   branchName: string;
   /** Solo para vistas previas y pruebas: arranca con una tarjeta ya apartada (el servidor valida el apartado igual). */
   initialClaim?: Claim;
@@ -50,17 +47,11 @@ export function BarFlow({
   const [folio, setFolio] = useState("");
   const [lines, setLines] = useState<Record<string, Line>>({});
   const [productQuery, setProductQuery] = useState("");
-  const [prefilled, setPrefilled] = useState(false);
-  const [prefillIssue, setPrefillIssue] = useState<string | null>(null);
-  const [ticketConfirmed, setTicketConfirmed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const resetTicket = () => {
     setFolio("");
     setLines({});
-    setPrefilled(false);
-    setPrefillIssue(null);
-    setTicketConfirmed(false);
   };
   const next = useCallback(() => {
     resetTicket();
@@ -85,20 +76,6 @@ export function BarFlow({
     if (!r.ok) return setPhase({ name: "scan", error: r.error });
     setNow(Date.now());
     resetTicket();
-    if (r.purpose !== "redeem") {
-      try {
-        const ticket = parsePendingTicket(sessionStorage.getItem(PENDING_TICKET_KEY), branchId);
-        if (ticket) {
-          if (ticket.items.length > 30 || ticket.items.some((item) => item.quantity > 20 || !catalog.some((product) => product.id === item.product_id))) {
-            setPrefillIssue("Esta venta no cabe completa en las reglas actuales de fidelidad (máximo 30 productos distintos y 20 unidades por producto, todos activos). No acredites un ticket parcial; pide apoyo a administración.");
-          } else {
-            setFolio(ticket.folio);
-            setLines(Object.fromEntries(ticket.items.map((item) => [item.product_id, { quantity: item.quantity, complimentary: false }])));
-            setPrefilled(true);
-          }
-        }
-      } catch { /* La captura manual sigue disponible. */ }
-    }
     setPhase(r.purpose === "redeem" ? { name: "redeem", claim: r, key: newIdempotencyKey("redeem") } : { name: "visit", claim: r, key: newIdempotencyKey("earn") });
   }
 
@@ -114,7 +91,6 @@ export function BarFlow({
   const visibleProducts = catalog.filter((p) => p.name.toLocaleLowerCase("es-MX").includes(productQuery.toLocaleLowerCase("es-MX")));
 
   function add(id: string, delta: number) {
-    setTicketConfirmed(false);
     setLines((prev) => {
       const q = Math.max(0, Math.min(20, (prev[id]?.quantity ?? 0) + delta));
       const copy = { ...prev };
@@ -140,9 +116,6 @@ export function BarFlow({
       r = { ok: false, error: "Sin conexión. Reintenta: no se duplicará el sello.", code: "network" };
     }
     if (r.ok) {
-      if (prefilled) {
-        try { sessionStorage.removeItem(PENDING_TICKET_KEY); } catch { /* Sin almacenamiento local. */ }
-      }
       const at = Date.now();
       setNow(at);
       setPhase({ name: "done_earn", claim, result: r, at });
@@ -187,7 +160,6 @@ export function BarFlow({
           <h1 className="mt-2 text-3xl font-bold text-slate-950 sm:text-4xl">Fidelidad</h1>
           <p className="mt-2 text-sm text-slate-600">Escanea el QR del cliente. El sistema reconocerá si corresponde sumar un sello o entregar una recompensa.</p>
         </header>
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">Si acabas de registrar una venta en caja en este dispositivo, se precargarán sus datos después de escanear una tarjeta de visita. Revisa el ticket antes de acreditar.</div>
         {phase.name === "scan" && phase.error ? <Notice tone="error" title={phase.error} /> : null}
         {phase.name === "claiming" ? (
           <div role="status" className="grid aspect-square place-items-center rounded-3xl bg-tabaco text-crema">
@@ -251,8 +223,7 @@ export function BarFlow({
                 </svg>
               ) : (
                 <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
-                  <path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3" />
+                  <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-4 0-5-4-2.5-4S12 7 12 7Zm0 0c4 0 5-4 2.5-4S12 7 12 7Z" />
                 </svg>
               )}
             </span>
@@ -268,13 +239,13 @@ export function BarFlow({
         {earn && earn.rewardsIssued > 0 ? (
           <div className="rounded-3xl bg-mostaza p-5 text-tabaco">
             <p className="font-display text-2xl">¡Completó su tarjeta!</p>
-            <p className="mt-1">Ya tiene una bebida de recompensa para canjear cuando quiera.</p>
+            <p className="mt-1">Ya tiene una recompensa para canjear cuando quiera.</p>
           </div>
         ) : null}
         {redeem ? (
           <div className="rounded-3xl bg-papel p-5 text-tabaco">
             <p className="text-sm text-tabaco/75">Entrega</p>
-            <p className="font-display text-2xl">{redeem.rewardDescription ?? claim.rewardDescription ?? "Bebida de recompensa"}</p>
+            <p className="font-display text-2xl">{redeem.rewardDescription ?? claim.rewardDescription ?? "Recompensa"}</p>
             {redeem.rewardValueCapCents !== null ? <p className="mt-1">Valor máximo: {formatMxn(redeem.rewardValueCapCents)}</p> : null}
           </div>
         ) : null}
@@ -292,7 +263,7 @@ export function BarFlow({
         {customer}
         <div className="rounded-3xl bg-mostaza p-6 text-tabaco">
           <p className="bitacora">Canje confirmado por el cliente</p>
-          <p className="mt-2 font-display text-3xl">{claim.rewardDescription ?? "Bebida de recompensa"}</p>
+          <p className="mt-2 font-display text-3xl">{claim.rewardDescription ?? "Recompensa"}</p>
           <p className="mt-2 leading-6">Al confirmar se descuenta 1 recompensa de su tarjeta.</p>
         </div>
         {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
@@ -315,15 +286,11 @@ export function BarFlow({
 
   // Visita
   const final = phase.error && FINAL.has(phase.error.code ?? "");
-  const ready = !prefillIssue && folio.trim().length > 0 && selected.length > 0 && eligibleUnits > 0 && (!prefilled || ticketConfirmed);
+  const ready = folio.trim().length > 0 && selected.length > 0 && eligibleUnits > 0;
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-40">
-      <div><p className="workspace-kicker">Paso 3 · Fidelidad</p><h1 className="mt-1 text-2xl font-bold text-slate-950">Confirma la visita</h1><p className="mt-1 text-sm text-slate-600">Compara el folio y los productos con el ticket antes de sumar el sello.</p></div>
+      <div><p className="workspace-kicker">Fidelidad</p><h1 className="mt-1 text-2xl font-bold text-slate-950">Confirma la visita</h1><p className="mt-1 text-sm text-slate-600">Compara el folio y los productos con el ticket antes de sumar el sello.</p></div>
       {customer}
-
-      {prefillIssue && <div className="space-y-2"><Notice tone="error" title={prefillIssue} /><button type="button" onClick={() => { resetTicket(); try { sessionStorage.removeItem(PENDING_TICKET_KEY); } catch { /* Sin almacenamiento local. */ } }} className="text-sm font-bold text-blue-700 underline underline-offset-2">Descartar precarga y capturar otro ticket</button></div>}
-
-      {prefilled && <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950"><p><strong>Datos precargados desde caja.</strong> El registro de venta no identifica al cliente: compara el ticket físico o digital con esta tarjeta antes de acreditar.</p><label className="flex items-start gap-2 font-semibold"><input type="checkbox" checked={ticketConfirmed} onChange={(event) => setTicketConfirmed(event.target.checked)} className="mt-1" /><span>Confirmo que este ticket pertenece al cliente escaneado y que sus productos son correctos.</span></label><button type="button" onClick={() => { resetTicket(); try { sessionStorage.removeItem(PENDING_TICKET_KEY); } catch { /* Sin almacenamiento local. */ } }} className="font-bold underline underline-offset-2">Capturar otro ticket</button></div>}
 
       <div>
         <label htmlFor="folio" className="block text-sm font-semibold text-tabaco">
@@ -332,12 +299,12 @@ export function BarFlow({
         <input
           id="folio"
           value={folio}
-          onChange={(e) => { setFolio(e.target.value); setTicketConfirmed(false); }}
+          onChange={(e) => setFolio(e.target.value)}
           autoFocus
           autoComplete="off"
           maxLength={40}
           placeholder="Ej. A-10234"
-          className="mt-2 block min-h-14 w-full rounded-2xl border border-tabaco/25 bg-papel px-4 font-mono text-xl uppercase text-tinta outline-none placeholder:normal-case placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza"
+          className="mt-2 block min-h-14 w-full rounded-2xl border border-tabaco/25 bg-papel px-4 font-mono text-xl uppercase text-tinta outline-none placeholder:normal-case placeholder:text-tabaco/45 focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla"
         />
       </div>
 
@@ -345,8 +312,8 @@ export function BarFlow({
         <h2 id="productos-visita" className="text-lg font-bold text-slate-950">Productos del ticket</h2>
         <p className="mt-1 text-sm text-slate-600">Selecciona lo que el cliente compró. Solo los productos elegibles pagados suman sello.</p>
         <label className="mt-4 block text-sm font-medium text-slate-800">Buscar producto<input type="search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="Nombre del producto" className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-950 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-          {visibleProducts.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="min-w-0 text-sm text-slate-900"><strong className="block truncate">{p.name}</strong><span className="text-xs text-slate-500">{formatMxn(p.priceCents)} · {p.eligible ? "Elegible" : "No suma sello"}</span></span><span className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => add(p.id, -1)} disabled={!lines[p.id]} aria-label={`Quitar ${p.name}`} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 text-slate-800 disabled:opacity-40">−</button><span className="w-5 text-center font-semibold tabular-nums">{lines[p.id]?.quantity ?? 0}</span><button type="button" onClick={() => add(p.id, 1)} disabled={(lines[p.id]?.quantity ?? 0) >= 20} aria-label={`Agregar ${p.name}`} className="grid h-9 w-9 place-items-center rounded-lg bg-slate-900 text-white disabled:opacity-40">+</button></span></li>)}
+        <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {visibleProducts.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="min-w-0 text-sm text-slate-900"><strong className="block truncate">{p.name}</strong><span className="text-xs text-slate-500">{formatMxn(p.priceCents)} · {p.eligible ? "Elegible" : "No suma sello"}</span></span><span className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => add(p.id, -1)} disabled={!lines[p.id]} aria-label={`Quitar ${p.name}`} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 text-slate-800 disabled:opacity-40">−</button><span className="w-5 text-center font-semibold tabular-nums">{lines[p.id]?.quantity ?? 0}</span><button type="button" onClick={() => add(p.id, 1)} disabled={(lines[p.id]?.quantity ?? 0) >= 20} aria-label={`Agregar ${p.name}`} className="grid h-11 w-11 place-items-center rounded-lg bg-slate-900 text-white disabled:opacity-40">+</button></span></li>)}
         </ul>
         {visibleProducts.length === 0 && <p className="mt-4 text-sm text-slate-600">No hay productos que coincidan con tu búsqueda.</p>}
       </section>
@@ -369,8 +336,8 @@ export function BarFlow({
                   <input
                     type="checkbox"
                     checked={s.complimentary}
-                    onChange={(e) => { setTicketConfirmed(false); setLines((prev) => ({ ...prev, [s.product.id]: { ...prev[s.product.id], complimentary: e.target.checked } })); }}
-                    className="h-4 w-4 accent-[#3d2c24]"
+                    onChange={(e) => setLines((prev) => ({ ...prev, [s.product.id]: { ...prev[s.product.id], complimentary: e.target.checked } }))}
+                    className="h-4 w-4 accent-tabaco"
                   />
                   Cortesía
                 </label>
@@ -381,7 +348,7 @@ export function BarFlow({
       ) : null}
 
       {/* Confirmación visible y fija antes de acreditar */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[17.5rem]">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:left-[17.5rem] lg:pb-3">
         <div className="mx-auto max-w-2xl space-y-2">
           {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
           {holdExpired ? <Notice tone="error" title="El apartado venció. Escanea de nuevo el código del cliente." /> : null}
@@ -389,10 +356,9 @@ export function BarFlow({
             {selected.length === 0
               ? "Agrega lo que compró."
               : eligibleUnits === 0
-                ? "Este ticket no suma sello (sin bebidas elegibles pagadas)."
+                ? "Este ticket no suma sello (sin productos elegibles pagados)."
                 : `Total ${formatMxn(total)} · se sumará 1 sello (${claim.stampsBalance} → ${Math.min(claim.stampsBalance + 1, claim.stampsRequired)} de ${claim.stampsRequired})`}
             {!folio.trim() && selected.length > 0 ? " · falta el folio" : ""}
-            {prefilled && !ticketConfirmed ? " · confirma que el ticket pertenece a este cliente" : ""}
           </p>
           <div className="flex gap-2">
             <button type="button" onClick={() => cancel(claim)} disabled={phase.submitting} className="btn border border-tabaco/25 px-4 text-tabaco">

@@ -14,7 +14,6 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 |---|---|---|
 | `NEXT_PUBLIC_APP_URL` | `https://loyalty.iautomexa.com` | no |
 | `NEXT_PUBLIC_BUSINESS_URL` | `https://iautomexa.com` | no |
-| `NEXT_PUBLIC_BUSINESS_SLUG` | `cafe-nomada` | no |
 | `NEXT_PUBLIC_PHONE_AUTH_ENABLED` | `false` | no |
 | `NEXT_PUBLIC_SUPABASE_URL` | la de tu proyecto | no |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | no |
@@ -23,7 +22,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `GOOGLE_WALLET_ISSUER_ID` | el de tu emisor | no |
 | `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64` | solo si ya tienes una cuenta de servicio configurada; de lo contrario, deja Wallet como no configurado | **sí** |
 | `GOOGLE_WALLET_MODE` | `demo` (hasta que Google apruebe la emisión pública) | no |
-| `GOOGLE_WALLET_LOGO_URL` | la de `.env.local` (bucket `marca`) | no |
+| `GOOGLE_WALLET_LOGO_URL` | logotipo de la plataforma, para negocios sin logotipo propio | no |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ver paso 4 | no |
 | `REQUIRE_CAPTCHA` | `true`. Con ella, el build y el arranque fallan si falta la Site Key de Turnstile (H-20). Debe estar definida **también al compilar** para que el error aparezca en el log del build. `next start` también lee `next.config.mjs`: deja `NEXT_PUBLIC_TURNSTILE_SITE_KEY` definida en el entorno de ejecución, no solo en el build | no |
 | `TRUSTED_IP_HEADER` | la cabecera con la IP real que **reescribe** tu hosting (Vercel: `x-vercel-forwarded-for`; Cloudflare: `cf-connecting-ip`). Obligatoria: sin ella, o si la cabecera no llega, el personal no puede pedir códigos (H-19). En Hostinger está **sin verificar**: confírmala con soporte o inspeccionando una petición antes de publicar | no |
@@ -61,7 +60,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 ## 5. Google Wallet para tus amigos
 - En modo `demo`, agrega cada cuenta de Google que vaya a probar en **Google Pay & Wallet Console → Google Wallet API → Test accounts**.
-- El enlace del pase abrirá `https://loyalty.iautomexa.com/tarjeta`.
+- El enlace del pase abrirá `https://loyalty.iautomexa.com/c/<slug>/tarjeta`.
 - Para que cualquiera pueda guardarlo: *Request publishing access* y luego `GOOGLE_WALLET_MODE=public`.
 
 ## 6. Verificación después de publicar
@@ -70,8 +69,9 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - [ ] `/inicio` muestra el recorrido y distingue los reportes DEMO; caja no presenta una venta de ejemplo como cobro real.
 - [ ] `https://loyalty.iautomexa.com` carga la portada sin errores de CSP en la consola del navegador.
 - [ ] `/` y `/en` tienen canonical al dominio final, `robots` permite indexarlas y `/sitemap.xml` solo enumera esas dos rutas. El panel, cuenta y tarjeta siguen `noindex`.
-- [ ] Registro de cliente con código por correo; el QR aparece en `/tarjeta`.
-- [ ] Migración `20261218110000_alta_clientes_por_negocio.sql` aplicada tras un respaldo, y `select slug, customer_enrollment_open from businesses` muestra solo `cafe-nomada` en `true`.
+- [ ] Registro de cliente con código por correo; el QR aparece en `/c/<slug>/tarjeta`.
+- [ ] Migración `20261218110000_alta_clientes_por_negocio.sql` aplicada tras un respaldo. No abre ningún negocio: ábrelo a mano cuando su aviso de privacidad esté aprobado ([personalizar un negocio](personalizar-negocio.md)).
+- [ ] Migración `20261222110000_marca_por_negocio.sql` aplicada **antes** de publicar esta versión de la app: las páginas `/c/<slug>` leen sus columnas y sin ellas muestran un error.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.

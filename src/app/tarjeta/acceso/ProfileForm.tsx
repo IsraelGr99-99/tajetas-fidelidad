@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { customerPaths } from "@/domain/customer/business-route";
 import { type FormState, enrollAction } from "../actions";
 
 export function ProfileForm({ contactLabel, businessSlug, businessName }: { contactLabel: string | null; businessSlug: string; businessName: string }) {
@@ -23,16 +24,16 @@ export function ProfileForm({ contactLabel, businessSlug, businessName }: { cont
           autoComplete="given-name"
           maxLength={40}
           disabled={pending}
-          className="mt-2 block min-h-12 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-base text-tinta outline-none focus:border-tabaco focus-visible:outline-3 focus-visible:outline-mostaza"
+          className="mt-2 block min-h-12 w-full rounded-xl border border-tabaco/25 bg-papel px-4 text-base text-tinta outline-none focus:border-tabaco focus-visible:outline-3 focus-visible:outline-arcilla"
         />
         <p className="mt-2 text-sm text-tabaco/75">Solo tu nombre de pila o apodo. El personal lo verá al escanear tu código.</p>
       </div>
 
       <label className="flex gap-3 rounded-2xl border border-tabaco/15 bg-papel p-4 text-sm leading-6 text-tabaco">
-        <input type="checkbox" name="privacy" required disabled={pending} className="mt-1 h-5 w-5 shrink-0 accent-[#3d2c24]" />
+        <input type="checkbox" name="privacy" required disabled={pending} className="mt-1 h-5 w-5 shrink-0 accent-tabaco" />
         <span>
           Leí y acepto el{" "}
-          <Link href="/privacidad" target="_blank" className="font-semibold underline underline-offset-4">
+          <Link href={customerPaths(businessSlug).privacy} target="_blank" className="font-semibold underline underline-offset-4">
             aviso de privacidad
           </Link>
           . Mis datos necesarios se usan para la tarjeta de fidelidad; la promoción de cumpleaños se acepta por separado.
@@ -41,7 +42,7 @@ export function ProfileForm({ contactLabel, businessSlug, businessName }: { cont
 
       <fieldset className="rounded-2xl border border-tabaco/15 bg-papel p-4 text-sm text-tabaco">
         <legend className="px-1 font-semibold">Cumpleaños (opcional)</legend>
-        <label className="flex items-start gap-3 leading-6"><input type="checkbox" name="birthdayOffer" checked={birthdayOffer} onChange={(e) => setBirthdayOffer(e.target.checked)} disabled={pending} className="mt-1 h-5 w-5 shrink-0 accent-[#3d2c24]" />
+        <label className="flex items-start gap-3 leading-6"><input type="checkbox" name="birthdayOffer" checked={birthdayOffer} onChange={(e) => setBirthdayOffer(e.target.checked)} disabled={pending} className="mt-1 h-5 w-5 shrink-0 accent-tabaco" />
           <span>Acepto guardar solo mi día y mes de cumpleaños para una futura promoción de {businessName}. Puedo retirarlo después; no es requisito para tener mi tarjeta.</span>
         </label>
         {birthdayOffer && <div className="mt-4 flex flex-wrap gap-3">

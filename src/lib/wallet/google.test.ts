@@ -13,7 +13,8 @@ const config = {
   serviceAccount: { client_email: "wallet@proyecto.iam.gserviceaccount.com", private_key: pem, token_uri: "https://oauth2.googleapis.com/token" },
   mode: "demo" as const,
   appUrl: "https://fidelidad-demo.iautomexa.com",
-  logoUrl: "https://example.supabase.co/storage/v1/object/public/brand/logo.png",
+  logoUrl: "https://example.supabase.co/storage/v1/object/public/marca/logo.png",
+  supabaseUrl: "https://example.supabase.co",
 };
 
 const card = {
@@ -24,10 +25,13 @@ const card = {
   rewards_balance: 1,
   display_name: "Lucía",
   customer_active: true,
-  business_slug: "cafe-nomada",
-  business_name: "Café Nómada",
+  business_slug: "estudio-uno",
+  business_name: "Estudio Uno",
+  program_name: "Tarjeta de sellos",
+  background_color: "#0b3d2e",
+  logo_path: null as string | null,
   stamps_required: 9,
-  reward_description: "Una bebida estándar de cortesía",
+  reward_description: "Una recompensa de cortesía",
 };
 
 describe("Google Wallet", () => {
@@ -57,7 +61,7 @@ describe("Google Wallet", () => {
     const obj = buildLoyaltyObject(config, card);
     expect(obj).toMatchObject({
       id: "3388000000000000000.tarjeta-0123456789abcdef0123456789abcdef",
-      classId: "3388000000000000000.cafe-nomada-fidelidad",
+      classId: "3388000000000000000.estudio-uno-fidelidad",
       state: "ACTIVE",
       accountId: "01234567",
       accountName: "Lucía",
@@ -65,12 +69,20 @@ describe("Google Wallet", () => {
       secondaryLoyaltyPoints: { label: "Recompensas", balance: { int: 1 } },
     });
     expect(obj).not.toHaveProperty("barcode");
-    expect(obj.linksModuleData.uris[0].uri).toBe("https://fidelidad-demo.iautomexa.com/tarjeta");
+    expect(obj.linksModuleData.uris[0].uri).toBe("https://fidelidad-demo.iautomexa.com/c/estudio-uno/tarjeta");
     expect(buildLoyaltyObject(config, { ...card, customer_active: false }).state).toBe("INACTIVE");
   });
 
+  test("la clase lleva la marca del negocio: programa, color y logotipo", () => {
+    expect(buildLoyaltyClass(config, card)).toMatchObject({
+      reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0b3d2e", issuerName: "Estudio Uno", programName: "Tarjeta de sellos",
+      programLogo: { sourceUri: { uri: config.logoUrl } },
+    });
+    expect(buildLoyaltyClass({ ...config, logoUrl: null }, { ...card, logo_path: "negocio/logo.png" }).programLogo.sourceUri.uri)
+      .toBe("https://example.supabase.co/storage/v1/object/public/business-logos/negocio/logo.png");
+  });
+
   test("la clase exige logotipo público", () => {
-    expect(buildLoyaltyClass(config, card)).toMatchObject({ reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#3D2C24", issuerName: "Café Nómada" });
     expect(() => buildLoyaltyClass({ ...config, logoUrl: null }, card)).toThrow(/LOGO_URL/);
   });
 });

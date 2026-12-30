@@ -17,7 +17,7 @@ import { customerSignOutAction } from "./actions";
 
 export async function MyCardView({ businessSlug, searchParams }: { businessSlug: string; searchParams: Promise<{ bienvenida?: string; reactivada?: string }> }) {
   const { bienvenida, reactivada } = await searchParams;
-  const [session, theme] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
+  const [session, { theme, brand }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
   const paths = customerPaths(businessSlug);
   if (session.status !== "enrolled") redirect(paths.access);
 
@@ -32,9 +32,9 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
     <div className="min-h-dvh bg-[#f3f6fb] text-slate-900">
       <header className="border-b border-slate-200 bg-white/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-4">
-        <Link href={paths.home} aria-label={`${theme.businessName}, ir al inicio`} className="flex items-center gap-3 rounded-xl focus-visible:outline-3 focus-visible:outline-blue-500">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-lg font-black text-white">L</span>
-          <span><span className="block text-[0.65rem] font-bold uppercase tracking-widest text-blue-700">iautomexa Loyalty</span><span className="block text-sm font-bold text-slate-900">{theme.businessName}</span></span>
+        <Link href={paths.home} aria-label={`${theme.businessName}, ir al inicio`} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-3 focus-visible:outline-blue-500">
+          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-lg font-black" style={{ backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` }}>{theme.businessName.slice(0, 1)}</span>
+          <span className="min-w-0"><span className="block break-words text-sm font-bold text-slate-900">{theme.businessName}</span><span className="block text-xs text-slate-600">Tarjeta de fidelidad</span></span>
         </Link>
         <form action={customerSignOutAction.bind(null, businessSlug)}>
           <button type="submit" className="min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-950">
@@ -130,8 +130,11 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
               )}
               .
             </p>
+            {brand.terms ? <p className="mt-3 whitespace-pre-line break-words">{brand.terms}</p> : null}
           </section>
         ) : null}
+
+        <p className="px-1 text-sm"><Link href={paths.privacy} className="font-semibold text-tabaco underline underline-offset-4">Aviso de privacidad</Link></p>
 
         <AccountControls businessSlug={businessSlug} />
       </main>

@@ -1,14 +1,14 @@
 -- =====================================================================
 -- H-07 (parte técnica): el alta de clientes se decide por negocio en la base.
 --
--- Antes, el cierre del registro vivía solo en la app (`slug === 'cafe-nomada'`),
+-- Antes, el cierre del registro vivía solo en la app (una excepción por slug),
 -- y las RPC de alta se podían llamar directo con la llave publicable.
 -- Ahora `businesses.customer_enrollment_open` (falso por defecto) lo decide, y
 -- `enroll_customer` (y por tanto `enroll_customer_with_birthday`) y
 -- `reactivate_my_customer_account` responden `enrollment_closed` si está cerrado.
 --
--- Datos reales: la única escritura de datos es abrir el alta del piloto
--- (`slug = 'cafe-nomada'`), que hoy ya está abierta en la app. Ninguna otra fila cambia.
+-- No abre ningún negocio: todos, existentes o nuevos, quedan con el alta cerrada hasta
+-- que service_role la abra (docs/personalizar-negocio.md). Ninguna otra columna cambia.
 -- Reversión: `alter table public.businesses drop column customer_enrollment_open`
 -- y restaurar las funciones de 20261023180000 y 20261029170000.
 -- =====================================================================
@@ -18,8 +18,6 @@ alter table public.businesses
 
 comment on column public.businesses.customer_enrollment_open is
   'Alta pública de clientes. Solo se abre con aviso de privacidad propio del negocio. Lo cambia únicamente service_role o una migración.';
-
-update public.businesses set customer_enrollment_open = true where slug = 'cafe-nomada';
 
 -- La lectura sigue siendo pública (la UI la usa para mostrar el estado del registro),
 -- pero nadie fuera de service_role puede escribir en la tabla. Las migraciones ya lo

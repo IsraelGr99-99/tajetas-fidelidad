@@ -13,20 +13,19 @@
 | 7 | Apple Wallet y Google Wallet | 🟡 Google ✅ · Apple ⏳ | Adaptadores con estado “no configurado”; con credenciales: pase firmado, web service de Apple, objeto de Google actualizado al cambiar el ledger |
 | 8 | Auditoría, hardening y despliegue | 🟡 auditoría y correcciones ✅ · despliegue ⏳ | Auditoría independiente sin hallazgos altos abiertos; pruebas de concurrencia en Supabase; CSP con nonce; plan de despliegue aprobado |
 
-## Antes del piloto
+## Antes de abrir al público
 - [x] Respaldar esquema y datos, incluido Storage, antes de aplicar `20261030100000_loyalty_card_branding.sql` y `20261030110000_fix_storage_photo_path_scoping.sql`. Los archivos se crearon y verificaron el 27 de octubre en `.local-backups/pre-card-photos-20261027-*.sql`; el propietario informó que aplicó ambas migraciones al Supabase de pruebas (la CLI del agente no pudo confirmarlo directamente).
 - [ ] Probar subida real de logo, cambio de colores y foto de producto con owner autenticado después de las migraciones.
-- [ ] Definir proveedor de cobro presencial compatible con México. Stripe Terminal no está disponible para el piloto de Puebla; mientras tanto tarjeta en caja es registro manual de un cobro externo, no cobro integrado.
+- [ ] Definir proveedor de cobro presencial compatible con México. Stripe Terminal no está disponible para México; mientras tanto tarjeta en caja es registro manual de un cobro externo, no cobro integrado.
 - [x] Aplicar y verificar la migración `20261028130000_inventory_checkout.sql` en Supabase de pruebas.
 - [ ] Validar caja e inventario con owner/admin y personal de caja; cargar recetas y conteos reales por sucursal.
 - [x] Respaldar y aplicar `20261029130000_product_images_and_stock_reasons.sql` en Supabase de pruebas; historial remoto confirmado.
 - [ ] Probar foto real, producto sin ingrediente y venta confirmada en móvil/escritorio con sesión de owner/caja.
 - [ ] Definir modelo y conexión de impresora ESC/POS, implementar transporte y probar tickets/corte en sucursal.
 - [ ] Definir proceso de devoluciones, cancelaciones, corte de caja y conciliación caja ↔ fidelidad ↔ POS externo.
-- [ ] Precios y catálogo reales de Café Nómada (el seed usa precios de ejemplo).
-- [ ] Logotipo oficial.
+- [ ] Por cada negocio: nombre, logotipo, colores, textos, programa y productos reales ([personalizar un negocio](personalizar-negocio.md)).
 - [ ] SMTP con dominio verificado.
-- [ ] Aviso de privacidad revisado legalmente (borrador en `/privacidad` con datos “por completar”).
+- [ ] Aviso de privacidad revisado legalmente (borradores en `/privacidad` y `/c/<slug>/privacidad`).
 - [ ] Pruebas con personal real en la sucursal (QR con cámara del dispositivo de barra).
 - [ ] Respaldo y monitoreo de la base (PITR o respaldos diarios).
 
