@@ -59,6 +59,18 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   2. Sube un logotipo y una foto de prueba. Esto también comprueba que `sharp` funciona en el hosting. Si aparece “El servidor no puede procesar imágenes”, falta su binario: instala con `npm ci` en el propio servidor, sin `--omit=optional`.
   3. Aplica la migración tras un respaldo y repite la prueba. No la dejes pendiente: hasta aplicarla, un owner/admin todavía puede subir directo a Storage.
   4. Para volver a la versión anterior de la app, revierte antes la migración (pasos en su encabezado).
+- **Lectura por conjunto (`20270101100000_rls_por_conjunto.sql`, ADR-039):** orden **primero la app y después la migración**.
+  1. Publica la app y abre `/c/<slug>`. Funciona sin la migración porque, si `get_public_business` no existe, lee la tabla como antes.
+  2. Respalda y aplica la migración en un momento de poco uso: bloquea por un instante las tablas mientras cambia políticas y crea tres índices (0.9 s en local con 100 000 tarjetas).
+  3. Abre `/c/<slug>` sin sesión, un enlace que no exista (debe dar 404), `/negocio/clientes` y `/plataforma`. Si la página pública falla justo después de aplicar, recarga el esquema de la API: `notify pgrst, 'reload schema';`.
+  4. No la dejes pendiente: hasta aplicarla, la lista de negocios sigue siendo pública. Al revés, con la app anterior y la migración aplicada, las páginas `/c/<slug>` muestran un error.
+  5. **Para volver a la versión anterior de la app**, aplica antes una migración nueva con lo siguiente. Reabre la lista pública; los permisos rápidos y los índices pueden quedarse:
+     ```sql
+     grant select on public.businesses, public.branches to anon;
+     create policy businesses_public_read on public.businesses for select to anon, authenticated using (true);
+     create policy branches_public_read on public.branches for select to anon, authenticated using (active);
+     ```
+     Para deshacer también las políticas por conjunto, sigue el encabezado de la migración.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo; `db push` no ejecuta el seed. Para el proyecto de pruebas actual, aplica `20261030120000_demo_catalog.sql` solo tras un respaldo nuevo de esquema y datos y la revisión del `dry-run` como indica [demo pública](demo-publica.md). No uses `db reset` remoto ni sustituyas datos existentes. El negocio debe seguir marcado `is_demo = true` mientras se muestren estos datos.
@@ -79,6 +91,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - [ ] Migración `20261218110000_alta_clientes_por_negocio.sql` aplicada tras un respaldo. No abre ningún negocio: ábrelo a mano cuando su aviso de privacidad esté aprobado ([personalizar un negocio](personalizar-negocio.md)).
 - [ ] Migración `20261222110000_marca_por_negocio.sql` aplicada **antes** de publicar esta versión de la app: las páginas `/c/<slug>` leen sus columnas y sin ellas muestran un error.
 - [ ] Migración `20261231100000_storage_solo_servidor.sql` aplicada **después** de publicar esta versión de la app, con un logotipo y una foto subidos antes y después.
+- [ ] Migración `20270101100000_rls_por_conjunto.sql` aplicada **después** de publicar esta versión de la app. Sin sesión, `GET /rest/v1/businesses` con la llave publicable responde `permission denied`.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.

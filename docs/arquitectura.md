@@ -38,12 +38,26 @@ Decisión clave: las reglas viven en PostgreSQL porque acreditar/canjear exige *
 
 Saldos: `stamps_balance = Σ stamps_delta` y `rewards_balance = Σ rewards_delta`. `private.verify_card_projection(card_id)` comprueba que la proyección coincide con el ledger.
 
+## Permisos de lectura (RLS)
+
+Las políticas comparan una columna con el conjunto permitido, que se calcula una vez por consulta (ADR-039):
+
+| Función en `private` | Devuelve |
+|---|---|
+| `staff_business_ids(roles)` | negocios donde la persona es personal activo con uno de esos roles; owner/admin solo con segundo paso |
+| `operable_branch_ids(roles)` | sucursales activas que puede operar con uno de esos roles |
+| `customer_business_ids(solo_activos)` | negocios donde es cliente |
+| `active_customer_ids()` | sus propios registros de cliente activos |
+
+En una política nueva escribe `business_id = any (array(select private.staff_business_ids(array['owner', 'admin']::public.staff_role[])))`. **No llames `private.has_role(business_id, …)` en una política**: se ejecuta por cada fila. `tests/db/rls-por-conjunto.test.ts` lo rechaza. `has_role`, `staff_role_in`, `can_operate_branch` y `owns_card` son para las RPC, donde se llaman una vez.
+
 ## Contratos RPC (PostgreSQL → servidor de la app)
 
-Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<código>" }`. Solo el rol `authenticated` puede ejecutarlas.
+Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<código>" }`. Solo el rol `authenticated` puede ejecutarlas, con una excepción: `get_public_business`, que también ejecuta `anon`.
 
 | Función | Quién | Entrada | Éxito |
 |---|---|---|---|
+| `get_public_business(slug)` | cualquiera, sin sesión | enlace exacto | nombre, colores, logotipo, textos, datos de privacidad y si el registro está abierto; `not_found` si no existe |
 | `enroll_customer(slug, display_name, privacy_version)` | cliente con canal verificado en Auth | `privacy_version` = fecha `AAAA-MM-DD` del aviso aceptado | `card_id`, saldos |
 | `get_my_card(slug)` | cliente | — | tarjeta, campaña, contacto enmascarado, historial (sin actores ni hashes) |
 | `issue_scan_token(card_id, purpose, token_hash, ttl)` | dueño de la tarjeta | `purpose`: `identify`/`redeem`, TTL 30–300 s | `expires_at` |

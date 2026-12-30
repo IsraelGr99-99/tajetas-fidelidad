@@ -252,3 +252,31 @@ Atiende el hallazgo H-14. Sustituye la parte de subida de ADR-023 y ADR-025: own
 - **QR.** `qrcode` (ya instalado) genera en el servidor SVG y PNG de 1200 px con corrección Q y margen de 4 módulos, en negro sobre blanco. Contiene solo el enlace público. Lo comparten el panel y `/negocio/marca`, con un cartel para imprimir.
 - **Orden de despliegue:** primero la migración y después la app; luego nombrar al administrador (`docs/seguridad.md`). La versión anterior de la app funciona con la migración aplicada.
 - No hay cobros ni planes, y el panel no los menciona. No hay dependencias nuevas.
+
+## 2026-12-30 · ADR-039 Permisos de lectura por conjunto y fin de la lista pública de negocios
+Atiende los hallazgos B2, A4 y M1 de la auditoría del 30/12/2026.
+
+- **Problema.** Las políticas RLS llamaban `private.has_role(business_id, …)` u `owns_card(id)` en cada fila: abrir `/negocio/clientes` con 10 000 tarjetas tardaba 11 s y `/negocio` mostraba un error. Además `businesses` tenía una política `using (true)`: cualquiera podía descargar la cartera completa de clientes de la plataforma.
+- **Políticas por conjunto** (`20270101100000_rls_por_conjunto.sql`). Se compara la columna con un arreglo que PostgreSQL calcula una vez por consulta: `business_id = any (array(select private.staff_business_ids(…)))`. Es el patrón que recomienda Supabase. Se eligió `any (array(…))` y no `in (select …)` porque, dentro de un `or`, solo el primero puede usar índices.
+  - Cuatro funciones en `private` devuelven solo identificadores de quien consulta y no aceptan a otra persona como argumento: `staff_business_ids(roles)`, `operable_branch_ids(roles)`, `customer_business_ids(solo_activos)` y `active_customer_ids()`. Copian las reglas de `staff_role_in`, `can_operate_branch` y `owns_card`: **si cambia una regla, hay que cambiar ambas**. Las funciones por fila siguen porque las usan las RPC.
+  - Son `security definer`: leen `staff_members` y `customers` sin pasar por su RLS, así que las políticas de esas tablas pueden usarlas sin recursión.
+  - `purchase_items` no tiene columna de negocio; sigue consultando su compra por llave primaria, ya sin funciones por fila.
+- **Permisos iguales, salvo dos tablas.** `businesses` y `branches` ahora solo las lee el personal del negocio y sus clientes. Un owner/admin sin segundo paso tampoco las lee: la base lo trata como si no tuviera rol (ADR-032); su nombre de negocio le llega por `get_staff_context`.
+- **Página pública.** `get_public_business(slug)` devuelve un negocio por enlace exacto con las 13 columnas que muestra la página, sin identificador ni fecha de alta. Es la **única** función que ejecuta `anon`, y `anon` ya no lee ninguna tabla. Quien adivine un enlace puede abrirlo: es público por diseño; lo que se impide es listar.
+- **Lista de plataforma.** `platform_list_businesses` elige primero la página y luego cuenta. Misma respuesta.
+- **Índices**, solo los que usó `EXPLAIN` y mejoraron una consulta de la app: `loyalty_cards(business_id)`, `customers(business_id, status)` y `customers(auth_user_id)`. Descartados: con `created_at` (el plan no lo aprovecha y ocupa seis veces más), `staff_members(user_id)` (no se usó con 300 negocios) y `purchases(branch_id)` (la app no lee esa tabla directamente).
+- **Medidas** en Supabase local (PostgreSQL 17) con 300 negocios, 100 000 tarjetas y 280 000 movimientos; el negocio medido tiene 10 000 tarjetas y 100 000 movimientos:
+
+| Consulta | Antes | Después |
+|---|---:|---:|
+| Dueño: contar tarjetas | 1 474 ms | 1.5 ms |
+| Dueño: contar clientes | 1 193 ms | 1.3 ms |
+| Dueño: contar movimientos | 12 979 ms | 14 ms |
+| Cliente: tarjetas sin filtro | 6 668 ms | 0.4 ms |
+| Cliente: movimientos sin filtro | 23 842 ms | 0.7 ms |
+| Plataforma: última página | 2 794 ms | 10 ms |
+| Página `/negocio` | 8.1 s, con error | 0.5 s |
+| Página `/negocio/clientes` | 11.6 s | 0.5 s |
+
+- **Orden de despliegue:** app y después migración (`docs/despliegue.md`). La app nueva lee la tabla como antes si la función todavía no existe; ese puente se quita cuando la migración esté en todos los entornos.
+- Pruebas: `tests/db/rls-por-conjunto.test.ts` compara fila por fila lo que ven 19 tipos de persona antes y después en todas las tablas legibles, fija la matriz esperada y revisa con `EXPLAIN` que ninguna política vuelva a llamar funciones por fila. También `src/lib/customer/business.test.ts`. No hay dependencias nuevas.
