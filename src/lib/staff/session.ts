@@ -3,7 +3,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { type Capability, type Membership, can, resolveActiveBranch, resolveActiveMembership, staffContextSchema } from "@/domain/staff/permissions";
-import { BRANCH_PICKER_PATH, LOGIN_PATH, NO_ACCESS_PATH, SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
+import { BRANCH_PICKER_PATH, LOGIN_PATH, NO_ACCESS_PATH, PLATFORM_PATH, SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
+import { isPlatformAdmin } from "@/lib/platform/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Cookie con la sucursal elegida. No es una credencial: el servidor la valida contra los permisos. */
@@ -43,10 +44,12 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   let context = await fetchContext();
   if (!context.ok) return { status: "anonymous" };
 
-  // Primer ingreso de alguien invitado: acepta sus invitaciones (correo verificado) y recarga.
-  if (context.memberships.length === 0) {
+  // Alguien invitado, sea su primer ingreso o ya personal de otro negocio: acepta sus
+  // invitaciones (correo verificado) y recarga.
+  if (context.memberships.length === 0 || context.pending_invitations) {
     const { data: claim } = await supabase.rpc("claim_staff_invitations");
-    if (claim?.ok && Number(claim.claimed) > 0) context = await fetchContext();
+    // Aunque `claimed` sea 0: otra petición simultánea pudo aceptarlas primero.
+    if (claim?.ok) context = await fetchContext();
     if (!context.ok) return { status: "anonymous" };
   }
 
@@ -86,7 +89,8 @@ export async function secondFactorUrl(): Promise<string> {
 export async function requireStaff(options: { allowPendingSecondFactor?: boolean } = {}): Promise<StaffOnly> {
   const session = await getStaffSession();
   if (session.status === "not_configured" || session.status === "anonymous") redirect(LOGIN_PATH);
-  if (session.status === "no_access") redirect(NO_ACCESS_PATH);
+  // El administrador de plataforma puede no ser personal de ningún negocio: su lugar es el panel.
+  if (session.status === "no_access") redirect((await isPlatformAdmin()) ? PLATFORM_PATH : NO_ACCESS_PATH);
   if (session.membership.mfa_pending && !options.allowPendingSecondFactor) redirect(await secondFactorUrl());
   return session;
 }

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/staff/SignOutButton";
-import { LOGIN_PATH } from "@/domain/staff/routes";
+import { LOGIN_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
+import { isPlatformAdmin } from "@/lib/platform/session";
 import { getStaffSession } from "@/lib/staff/session";
 
 export const metadata: Metadata = { title: "Sin acceso" };
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Sin acceso" };
 export default async function NoAccessPage() {
   const session = await getStaffSession();
   if (session.status === "anonymous" || session.status === "not_configured") redirect(LOGIN_PATH);
+  if (session.status === "no_access" && (await isPlatformAdmin())) redirect(PLATFORM_PATH);
 
   return (
     <main id="contenido" className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 text-center text-tabaco">

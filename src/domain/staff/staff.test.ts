@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type Membership, can, resolveActiveBranch, resolveActiveMembership, staffContextSchema } from "./permissions";
-import { CONSOLE_HOME, safeNextPath } from "./routes";
+import { CONSOLE_HOME, isConsolePath, safeNextPath, safePlatformPath } from "./routes";
 
 describe("permisos por rol (espejo de las funciones SQL)", () => {
   test("barista: solo con QR y canje", () => {
@@ -76,6 +76,7 @@ describe("redirección segura después del login", () => {
     ["/negocio/catalogo", "/negocio/catalogo"],
     ["/movimientos?todas=1", "/movimientos?todas=1"],
     ["/cuenta", "/cuenta"],
+    ["/plataforma/negocios/1", "/plataforma/negocios/1"],
   ])("acepta %s", (input, expected) => expect(safeNextPath(input)).toBe(expected));
 
   test.each([
@@ -83,6 +84,7 @@ describe("redirección segura después del login", () => {
     "//malicioso.example",
     String.raw`/barra\..\x`,
     "/barraca",
+    "/plataformas",
     "/caja",
     "/",
     "/entrar",
@@ -91,4 +93,21 @@ describe("redirección segura después del login", () => {
     null,
     undefined,
   ])("rechaza %s", (input) => expect(safeNextPath(input)).toBe(CONSOLE_HOME));
+});
+
+describe("rutas del panel de plataforma", () => {
+  test("exigen sesión en el proxy", () => {
+    for (const path of ["/plataforma", "/plataforma/nuevo", "/plataforma/negocios/1/cartel"]) expect(isConsolePath(path)).toBe(true);
+  });
+  test.each([
+    ["/plataforma?q=sol&pagina=2", "/plataforma?q=sol&pagina=2"],
+    ["/plataforma/nuevo", "/plataforma/nuevo"],
+    // La verificación no puede volver a sí misma, ni salir del panel.
+    ["/plataforma/verificacion?siguiente=x", "/plataforma"],
+    ["/negocio", "/plataforma"],
+    ["/plataformas", "/plataforma"],
+    ["//malicioso.example/plataforma", "/plataforma"],
+    ["https://malicioso.example/plataforma", "/plataforma"],
+    [null, "/plataforma"],
+  ])("tras el segundo paso, %s lleva a %s", (input, expected) => expect(safePlatformPath(input)).toBe(expected));
 });
