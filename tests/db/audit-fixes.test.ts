@@ -156,6 +156,10 @@ describe("I5: inventario de funciones ejecutables", () => {
       "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
       "public.get_my_account_status", "public.disable_my_customer_account", "public.reactivate_my_customer_account",
       "public.set_business_card_theme", "public.set_business_brand", "public.create_demo_business",
+      // ADR-038: comprueban dentro `private.is_platform_admin()` (tabla + aal2 + factor).
+      "public.get_platform_context", "public.platform_list_businesses", "public.platform_get_business", "public.platform_create_business",
+      "public.platform_reissue_owner_invitation", "public.platform_revoke_owner_invitation", "public.platform_set_enrollment",
+      "public.platform_change_slug", "public.platform_clear_demo",
       "private.staff_role_in", "private.has_role", "private.can_operate_branch", "private.owns_card",
     ]);
     const rows = await db.admin<{ name: string }>(`
