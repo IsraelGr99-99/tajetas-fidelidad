@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { type ContactChannel, OTP_MAX_LENGTH, emailSchema, mxPhoneSchema, otpSchema } from "@/domain/customer/contact";
 import { Captcha, CAPTCHA_SITE_KEY } from "@/components/ui/Captcha";
+import { useHydrated } from "@/components/ui/useHydrated";
 import { captchaFailedMessage } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -22,6 +23,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
   const [step, setStep] = useState<Step>({ name: "contact" });
   const [channel, setChannel] = useState<ContactChannel>("email");
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated();
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [cooldown, setCooldown] = useState(0);
   const feedbackId = useId();
@@ -175,7 +177,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
         </div>
         <Captcha onToken={setCaptcha} resetKey={captchaReset} />
         {feedbackBox}
-        <button type="submit" disabled={busy} className="btn btn-oscuro w-full disabled:cursor-wait disabled:opacity-70">
+        <button type="submit" disabled={busy || !hydrated} className="btn btn-oscuro w-full disabled:cursor-wait disabled:opacity-70">
           {busy ? "Verificando…" : "Verificar código"}
         </button>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -265,7 +267,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
       </div>
       <Captcha onToken={setCaptcha} resetKey={captchaReset} />
       {feedbackBox}
-      <button type="submit" disabled={busy} className="btn btn-oscuro w-full disabled:cursor-wait disabled:opacity-70">
+      <button type="submit" disabled={busy || !hydrated} className="btn btn-oscuro w-full disabled:cursor-wait disabled:opacity-70">
         {busy ? "Enviando…" : "Enviarme el código"}
       </button>
     </form>

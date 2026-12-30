@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { requireCaptchaSchema, trustedIpHeaderSchema } from "@/lib/security/deployment";
 
 /**
  * Variables de entorno del servidor. Se validan una sola vez y de forma perezosa
@@ -32,6 +33,10 @@ const serverEnvSchema = z.object({
   GOOGLE_WALLET_MODE: z.enum(["demo", "public"]).default("demo"),
   /** Imagen pública HTTPS del logotipo (Google la descarga para mostrarla en el pase). */
   GOOGLE_WALLET_LOGO_URL: z.url().optional().or(z.literal("").transform(() => undefined)),
+  /** Cabecera con la IP real que reescribe el hosting (H-19). Obligatoria en producción estricta. */
+  TRUSTED_IP_HEADER: z.literal("").transform(() => undefined).or(trustedIpHeaderSchema).optional(),
+  /** `true` en producción: el servidor no arranca sin Site Key de Turnstile (H-20). */
+  REQUIRE_CAPTCHA: requireCaptchaSchema,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

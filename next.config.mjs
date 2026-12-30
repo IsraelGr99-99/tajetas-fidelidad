@@ -31,6 +31,19 @@ if (turnstileSiteKey && turnstileSiteKey.length !== 24) {
   );
 }
 
+// H-20: en el build de producción, `REQUIRE_CAPTCHA=true` exige la Site Key (se incrusta
+// en el bundle al compilar). `src/instrumentation.ts` repite la comprobación al arrancar.
+// Misma regla que `captchaConfigError` en src/lib/security/deployment.ts.
+const requireCaptcha = (process.env.REQUIRE_CAPTCHA ?? "").trim();
+if (!["", "true", "false"].includes(requireCaptcha)) {
+  throw new Error("REQUIRE_CAPTCHA debe ser true o false.");
+}
+if (requireCaptcha === "true" && !turnstileSiteKey.trim()) {
+  throw new Error(
+    "REQUIRE_CAPTCHA=true pero falta NEXT_PUBLIC_TURNSTILE_SITE_KEY: el acceso quedaría sin CAPTCHA. Define la Site Key y vuelve a compilar (docs/despliegue.md).",
+  );
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,

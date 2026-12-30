@@ -16,9 +16,12 @@ import styles from "./page.module.css";
 export async function CustomerAccessView({ businessSlug, searchParams }: { businessSlug: string; searchParams: Promise<{ salida?: string; eliminada?: string; desactivada?: string }> }) {
   const { salida, eliminada, desactivada } = await searchParams;
   const isPilot = businessSlug === "cafe-nomada";
-  const [session, theme] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
+  const [session, theme, enrollmentOpen] = await Promise.all([
+    getCustomerSession(businessSlug),
+    getCustomerBusiness(businessSlug),
+    customerEnrollmentOpen(businessSlug),
+  ]);
   const paths = customerPaths(businessSlug);
-  const enrollmentOpen = customerEnrollmentOpen(businessSlug);
   if (session.status === "enrolled") redirect(paths.card);
 
   const completing = session.status === "not_enrolled";

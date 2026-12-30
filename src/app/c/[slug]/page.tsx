@@ -11,7 +11,7 @@ export default async function BusinessProgramPage({ params }: { params: Promise<
   const { slug } = await params;
   const theme = await getCustomerBusiness(slug);
   const paths = customerPaths(slug);
-  const enrollmentOpen = customerEnrollmentOpen(slug);
+  const enrollmentOpen = await customerEnrollmentOpen(slug);
   return <main id="contenido" className="min-h-dvh bg-[#f3f6fb] text-slate-950">
     <header className="border-b border-slate-200 bg-white/85 px-5 py-4 backdrop-blur-xl">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
