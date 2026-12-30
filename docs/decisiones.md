@@ -296,3 +296,24 @@ Atiende los hallazgos A1, A2 y A3 de la auditoría SaaS. Sustituye el sondeo des
 - **Wallet** tenía el mismo error. El pase separa “Por canjear” (hasta tres, en orden) de “Tu próxima recompensa”. Los pases existentes se corrigen con su siguiente movimiento: publicar una regla no cambia la versión de la tarjeta y, por lo tanto, no dispara un envío.
 - **Orden de despliegue:** primero la migración y después la app. La app anterior funciona con la migración aplicada. La app nueva sin la migración también abre, pero sin cantidades ni lista de recompensas.
 - No hay dependencias nuevas. Productos y folio no cambian; se revisan en la etapa siguiente.
+
+## 2026-12-30 · ADR-041 Sumar sellos sin catálogo, precios ni folio
+El producto es solo sellos. Pedir folio y productos en cada visita era lo más lento de la barra y obligaba a cada negocio a mantener un catálogo.
+
+- **Decisión del dueño.** El personal escanea, ve al cliente y cuántos sellos se sumarán, y confirma. **Se acepta perder la detección de un mismo ticket usado en dos tarjetas** (`duplicate_purchase`): la app ya no conoce el ticket. Quedan contra el abuso el código de un solo uso, la espera mínima, el máximo diario, el límite de uso por persona, la prohibición de sellarse a sí mismo y el actor de cada movimiento en la auditoría.
+- **`add_stamp`** (`20270102100000_sello_simple.sql`) recibe sucursal, apartado, cantidad y llave. Conserva las garantías de `record_earn` salvo producto, precio y folio. La cantidad va de 1 a `stamps_per_purchase` de la regla vigente, y la base la valida. Diferencias a propósito:
+  - Solo acepta el apartado del escaneo, ligado a la persona y la sucursal; no el código directo del cliente ni una tarjeta sin escanear.
+  - El apartado se gasta solo si el sello se registra. Tras `too_soon` sirve el mismo mientras no venza (5 min).
+  - Una llave repetida responde exactamente lo mismo, con los saldos de entonces. Con otra persona, sucursal, apartado o cantidad da `idempotency_conflict`. La huella guardada en `validation` es un SHA-256; no contiene el código.
+  - La regla se lee una vez, con la tarjeta bloqueada: límites, recompensa y respuesta salen de la misma versión.
+- **Candados.** Orden único: cliente, tarjeta, código. Las pruebas simultáneas mostraron un interbloqueo entre un sello o un canje y la baja de la cuenta; Postgres cancelaba una de las dos operaciones, sin dañar saldos. `add_stamp` y `redeem_reward` ya toman primero al cliente.
+- **Historial.** `ledger_events_check` acepta un `earn` con compra, o con versión de la regla y persona que lo dio; y una `reward_issued` con tope en dinero, o con versión de la regla. No se modificó ninguna fila. No hay tablas nuevas.
+- **Textos versionados.** `campaign_versions` agrega `stamp_conditions` («Qué compras suman sello») y `reward_conditions` («Condiciones de la recompensa»): texto plano de 3 a 280 caracteres. Van con la regla porque son parte de lo prometido: la recompensa ganada conserva las de su versión.
+- **Tope en dinero.** Las reglas nuevas no lo piden. Las recompensas que ya lo tenían lo conservan y lo muestran como «Valor máximo».
+- **Vista previa.** La barra anuncia el resultado; decide `add_stamp`. Si la regla cambió con la tarjeta apartada, `invalid_quantity` pide volver a escanear.
+- **Red.** Ante una falla o 15 s sin respuesta, la barra conserva llave y cantidad y solo permite repetir la misma solicitud.
+- **Programa completo** = recompensa propia y qué compras suman. Sustituye al paso «Productos» en `/inicio` y en `/plataforma`. El nombre visible es «Programa»; las tablas y RPC siguen diciendo `campaign`.
+- **Compatibilidad.** Ninguna RPC cambia de firma. `publish_campaign_version` acepta reglas sin `rewardCap` y, si no recibe los textos, conserva los de la versión anterior. `get_my_card` sigue enviando `reward_cap_kind` porque la app anterior no admite que falte.
+- **Orden de despliegue:** primero la migración y después la app. Ver `docs/despliegue.md`.
+- **Falta** retirar catálogo, importación, `record_earn` y el folio: es la etapa siguiente. El cumpleaños se queda.
+- Pruebas: `tests/db/add-stamp.test.ts`, `src/actions/bar.test.ts`, `src/domain/loyalty/campaign.test.ts` y `tests/loyalty-screens.test.ts`.
