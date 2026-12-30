@@ -24,7 +24,7 @@ const RETIRED = /folio|producto|ticket|catálogo|precio/i;
 
 describe("barra: visita", () => {
   test("con más de un sello por visita ofrece de 1 al máximo, con 1 elegido", () => {
-    const html = render(claim);
+    const html = render({ ...claim, earnLimit: { ...claim.earnLimit, earnedToday: 0, blocked: null } });
     expect(html.match(/type="radio"/g)).toHaveLength(3);
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="1"|<input[^>]*value="1"[^>]*checked=""/);
     expect(html.match(/checked=""/g)).toHaveLength(1);
@@ -51,6 +51,7 @@ describe("barra: visita", () => {
   test("avisa el máximo diario y muestra lo ya ganado con sus propias condiciones", () => {
     const html = render(claim);
     expect(html).toContain("llegó al máximo de 3 visitas con sello");
+    expect(html).not.toContain("Se sumará");
     expect(html.indexOf("Recompensa VIEJA")).toBeGreaterThan(0);
     expect(html.indexOf("Recompensa VIEJA")).toBeLessThan(html.indexOf("Recompensa INTERMEDIA"));
     expect(html).toContain("Valor máximo: $65.00");

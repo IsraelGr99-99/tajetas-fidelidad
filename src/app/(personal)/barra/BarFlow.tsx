@@ -18,6 +18,8 @@ type Phase =
 
 const AUTO_NEXT_SECONDS = 8;
 const REQUEST_TIMEOUT_MS = 15_000;
+/** Acciones a la vista, por encima de la barra inferior. Ocupan su propio espacio: al final de la página no tapan nada. */
+const ACTION_BAR = "sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 space-y-2 rounded-3xl border border-slate-200 bg-white p-3 shadow-[0_-8px_24px_-16px_rgb(11_18_32/.35)] lg:bottom-4";
 /** Errores definitivos: no tiene sentido reintentar con el mismo apartado. */
 const FINAL = new Set(["invalid_quantity", "daily_limit", "self_service_forbidden", "no_active_campaign", "card_inactive", "card_not_found", "idempotency_conflict", "token_invalid", "no_reward_available"]);
 
@@ -52,7 +54,7 @@ export function BarFlow({
 
   // Al apartar una tarjeta, el foco pasa a la confirmación (lectores de pantalla y teclado).
   useEffect(() => {
-    if (phase.name === "visit") headingRef.current?.focus();
+    if (phase.name === "visit" || phase.name === "redeem") headingRef.current?.focus();
   }, [phase.name]);
 
   // Reloj para el apartado y el regreso automático.
@@ -213,8 +215,8 @@ export function BarFlow({
             {claim.displayName ?? "Cliente"} ·{" "}
             {earn ? `${earn.stampsBalance} de ${stampsText(earn.stampsRequired)}` : redeem?.rewardsBalance === 1 ? "le queda 1 recompensa" : `le quedan ${redeem?.rewardsBalance ?? 0} recompensas`}
           </p>
+          {earn?.replayed ? <p className="mt-2 text-sm">Ya había quedado registrado en el primer intento. No se duplicó.</p> : null}
         </div>
-        {earn?.replayed ? <Notice tone="info" title="Ya había quedado registrado en el primer intento. No se duplicó." /> : null}
         {earn && earn.rewardsIssued > 0 ? (
           <div className="rounded-3xl bg-mostaza p-5 text-tabaco">
             <p className="font-display text-2xl">¡Completó su tarjeta!</p>
@@ -230,7 +232,7 @@ export function BarFlow({
             <RewardTerms conditions={redeem.rewardConditions} capCents={redeem.rewardValueCapCents} className="mt-1" />
           </div>
         ) : null}
-        <button type="button" onClick={next} className="btn btn-oscuro w-full">
+        <button type="button" onClick={next} className="btn btn-oscuro min-h-14 w-full">
           Siguiente cliente ({autoLeft} s)
         </button>
       </div>
@@ -238,9 +240,11 @@ export function BarFlow({
   }
 
   if (phase.name === "redeem") {
-    const final = phase.error && FINAL.has(phase.error.code ?? "");
+    // Tras una falla de red el canje pudo quedar registrado: se puede repetir aunque el apartado venza.
+    const restartRedeem = phase.error?.code !== "network" && (holdExpired || FINAL.has(phase.error?.code ?? ""));
     return (
       <div className="mx-auto max-w-md space-y-4">
+        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-slate-950 outline-none">Entrega la recompensa</h1>
         {customer}
         <div className="rounded-3xl bg-mostaza p-6 text-tabaco">
           <p className="bitacora">Canje confirmado por el cliente</p>
@@ -256,20 +260,24 @@ export function BarFlow({
             <PendingRewards rewards={claim.pendingRewards} total={claim.rewardsBalance} />
           </section>
         ) : null}
-        {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
-        {holdExpired ? <Notice tone="error" title="El apartado venció. Pide al cliente un código nuevo." /> : null}
-        {final || holdExpired ? (
-          <button type="button" onClick={next} className="btn btn-oscuro w-full">
-            Escanear de nuevo
-          </button>
-        ) : (
-          <button type="button" onClick={submitRedeem} disabled={phase.submitting} className="btn btn-oscuro min-h-14 w-full text-lg disabled:opacity-70">
-            {phase.submitting ? "Canjeando…" : phase.error ? "Reintentar canje" : "Entregar recompensa"}
-          </button>
-        )}
-        <button type="button" onClick={() => cancel(claim)} disabled={phase.submitting} className="w-full py-2 text-sm text-tabaco/80 underline underline-offset-4">
-          Cancelar
-        </button>
+        <div className={ACTION_BAR}>
+          {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
+          {holdExpired && restartRedeem ? <Notice tone="error" title="El apartado venció. Pide al cliente un código nuevo." /> : null}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => cancel(claim)} disabled={phase.submitting} className="btn min-h-14 border border-tabaco/25 px-4 text-tabaco">
+              {restartRedeem ? "Salir" : "Cancelar"}
+            </button>
+            {restartRedeem ? (
+              <button type="button" onClick={() => cancel(claim)} className="btn btn-oscuro min-h-14 flex-1">
+                Escanear de nuevo
+              </button>
+            ) : (
+              <button type="button" onClick={submitRedeem} disabled={phase.submitting} className="btn btn-oscuro min-h-14 flex-1 disabled:opacity-70">
+                {phase.submitting ? "Canjeando…" : phase.error ? "Reintentar canje" : "Entregar recompensa"}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
@@ -285,34 +293,16 @@ export function BarFlow({
   const action = quantity === 1 ? "Sumar 1 sello" : `Sumar ${quantity} sellos`;
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <div>
-        <p className="workspace-kicker">Fidelidad · {branchName}</p>
-        <h1 ref={headingRef} tabIndex={-1} className="mt-1 text-2xl font-bold text-slate-950 outline-none">Confirma los sellos</h1>
-      </div>
+      <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-slate-950 outline-none">Confirma los sellos</h1>
       {customer}
       {limit ? <Notice tone={claim.earnLimit?.blocked ? "error" : "info"} title={limit} /> : null}
 
-      <section aria-labelledby="que-suma" className="rounded-3xl border border-tabaco/15 bg-papel p-5 text-tabaco">
+      <section aria-labelledby="que-suma" className="rounded-3xl border border-tabaco/15 bg-papel px-5 py-4 text-tabaco">
         <h2 id="que-suma" className="font-sans text-sm font-semibold tracking-normal">Qué compras suman sello</h2>
         {claim.stampConditions
           ? <p className="mt-1 whitespace-pre-line break-words leading-6">{claim.stampConditions}</p>
           : <p className="mt-1 text-sm leading-6 text-tabaco/75">El negocio todavía no lo escribe. Administración lo captura en Programa.</p>}
       </section>
-
-      {max > 1 ? (
-        <fieldset disabled={phase.submitting || unknown || restart} className="rounded-3xl border border-tabaco/15 bg-papel px-5 pb-5 pt-3 disabled:opacity-60">
-          <legend className="px-1 text-sm font-semibold text-tabaco">¿Cuántos sellos?</legend>
-          <div className="mt-1 flex gap-2">
-            {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
-              <label key={n} className="relative flex-1">
-                <input type="radio" name="sellos" value={n} checked={quantity === n} onChange={() => setPhase({ ...phase, quantity: n })} className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-                <span aria-hidden="true" className="grid min-h-14 place-items-center rounded-2xl border border-tabaco/25 text-xl font-bold tabular-nums text-tabaco peer-checked:border-tabaco peer-checked:bg-tabaco peer-checked:text-crema peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-arcilla">{n}</span>
-                <span className="sr-only">{stampsText(n)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
 
       {claim.pendingRewards.length > 0 ? (
         <section aria-labelledby="pendientes-visita" className="rounded-3xl bg-papel p-5">
@@ -322,12 +312,25 @@ export function BarFlow({
         </section>
       ) : null}
 
-      {/* Queda a la vista por encima de la barra inferior y ocupa su propio espacio: al final de la página no tapa nada. */}
-      <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 space-y-2 rounded-3xl border border-slate-200 bg-white p-3 shadow-[0_-8px_24px_-16px_rgb(11_18_32/.35)] lg:bottom-4">
+      <div className={ACTION_BAR}>
         {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
         {holdExpired && !unknown ? <Notice tone="error" title="El apartado venció. Pide al cliente un código nuevo." /> : null}
+        {max > 1 ? (
+          <fieldset disabled={phase.submitting || unknown || restart} className="disabled:opacity-60">
+            <legend className="mb-1 px-1 text-sm font-semibold text-tabaco">¿Cuántos sellos?</legend>
+            <div className="flex gap-2">
+              {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+                <label key={n} className="relative flex-1">
+                  <input type="radio" name="sellos" value={n} checked={quantity === n} onChange={() => setPhase({ ...phase, quantity: n })} className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                  <span aria-hidden="true" className="grid min-h-12 place-items-center rounded-2xl border border-tabaco/25 text-xl font-bold tabular-nums text-tabaco peer-checked:border-tabaco peer-checked:bg-tabaco peer-checked:text-crema peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-arcilla">{n}</span>
+                  <span className="sr-only">{stampsText(n)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <p className="px-1 text-sm text-tabaco" aria-live="polite">
-          {preview ? capitalize(describeEarnPreview(preview, claim.stampsBalance, claim.stampsRequired)) : "Los sellos se calculan al registrar"}.
+          {claim.earnLimit?.blocked ? "Todavía no puede sumar otro sello" : preview ? capitalize(describeEarnPreview(preview, claim.stampsBalance, claim.stampsRequired)) : "Los sellos se calculan al registrar"}.
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={() => cancel(claim)} disabled={phase.submitting} className="btn min-h-14 border border-tabaco/25 px-4 text-tabaco">

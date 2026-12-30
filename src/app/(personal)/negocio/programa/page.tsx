@@ -83,8 +83,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
               {current.name}
             </h2>
             <p className="mt-2 leading-7 text-crema/85">
-              Al juntar {stampsText(current.stamps_required)}: {current.reward_description}. {describeStampRule(current.stamps_per_purchase)}. Espera de{" "}
-              {countOf(Math.round(current.min_seconds_between_earns / 60), "minuto", "minutos")} entre visitas y máximo {countOf(current.max_earns_per_day, "visita", "visitas")} con sello al día.
+              Al juntar {stampsText(current.stamps_required)}: {current.reward_description}. {describeStampRule(current.stamps_per_purchase)}. {current.min_seconds_between_earns ? `Espera de ${countOf(Math.round(current.min_seconds_between_earns / 60), "minuto", "minutos")} entre visitas y máximo` : "Sin espera entre visitas y máximo"} {countOf(current.max_earns_per_day, "visita", "visitas")} con sello al día.
             </p>
             <dl className="mt-4 grid gap-4 leading-6 sm:grid-cols-2">
               <div><dt className="text-sm font-semibold text-mostaza">Qué compras suman sello</dt><dd className="whitespace-pre-line break-words">{current.stamp_conditions ?? "Falta escribirlo."}</dd></div>
