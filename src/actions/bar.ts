@@ -1,7 +1,9 @@
 "use server";
 
 import { z } from "zod";
+import { pendingRewardsSchema } from "@/domain/customer/card";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
+import type { EarnLimit, EarnPreview, PendingReward } from "@/domain/loyalty/stamps";
 import { serverEnv } from "@/lib/env";
 import { hashPurchaseReference } from "@/lib/purchase-reference";
 import { generateHoldToken, parseHoldToken, parseScanPayload } from "@/lib/scan-token";
@@ -50,7 +52,13 @@ export type ClaimResult =
       stampsBalance: number;
       rewardsBalance: number;
       stampsRequired: number;
+      /** En un canje, la recompensa que se descontará; en una visita, la de la regla vigente. */
       rewardDescription: string | null;
+      /** Ganadas y sin canjear, en el orden en que se descuentan. */
+      pendingRewards: PendingReward[];
+      /** Lo que sumaría la compra según sus productos elegibles. Vacío si la base no lo informa. */
+      earnPreview: EarnPreview[];
+      earnLimit: EarnLimit | null;
     }
   | Failure;
 
@@ -64,6 +72,18 @@ const claimResponse = z.object({
   rewards_balance: z.number().int(),
   stamps_required: z.number().int(),
   reward_description: z.string().nullable(),
+  // Desde la migración 20270101110000; sin ella la barra no anuncia cantidades.
+  pending_rewards: pendingRewardsSchema,
+  earn_preview: z.array(z.object({ stamps_added: z.number().int(), reward_issued: z.boolean(), stamps_balance: z.number().int() })).default([]),
+  earn_limit: z
+    .object({
+      max_per_day: z.number().int(),
+      earned_today: z.number().int(),
+      blocked: z.enum(["too_soon", "daily_limit"]).nullable(),
+      retry_after_seconds: z.number().int(),
+    })
+    .nullable()
+    .default(null),
 });
 
 export async function claimCardAction(input: { payload: string }): Promise<ClaimResult> {
@@ -93,6 +113,14 @@ export async function claimCardAction(input: { payload: string }): Promise<Claim
     rewardsBalance: r.rewards_balance,
     stampsRequired: r.stamps_required,
     rewardDescription: r.reward_description,
+    pendingRewards: r.pending_rewards,
+    earnPreview: r.earn_preview.map((p) => ({ stampsAdded: p.stamps_added, rewardIssued: p.reward_issued, stampsBalance: p.stamps_balance })),
+    earnLimit: r.earn_limit && {
+      maxPerDay: r.earn_limit.max_per_day,
+      earnedToday: r.earn_limit.earned_today,
+      blocked: r.earn_limit.blocked,
+      retryAfterSeconds: r.earn_limit.retry_after_seconds,
+    },
   };
 }
 
