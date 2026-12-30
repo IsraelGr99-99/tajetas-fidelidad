@@ -5,9 +5,11 @@ import { BirthdayOfferPreferences } from "@/components/customer/BirthdayOfferPre
 import { AccountControls } from "@/components/customer/DeleteAccount";
 import { WalletSection } from "@/components/customer/WalletSection";
 import { PassportCard } from "@/components/loyalty/PassportCard";
+import { PendingRewards } from "@/components/loyalty/PendingRewards";
 import { describeHistoryEntry } from "@/domain/customer/card";
 import { customerPaths } from "@/domain/customer/business-route";
 import { describeRewardCap } from "@/domain/loyalty/campaign";
+import { countOf, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
 import { formatDateTime, formatMxn } from "@/lib/format";
 import { getCustomerSession } from "@/lib/customer/session";
 import { getCustomerBusiness } from "@/lib/customer/business";
@@ -21,7 +23,9 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
   const paths = customerPaths(businessSlug);
   if (session.status !== "enrolled") redirect(paths.access);
 
-  const { card, customer, campaign, history } = session.card;
+  const { card, customer, campaign, history, pending_rewards: pendingRewards } = session.card;
+  // Lo ya ganado conserva el texto de su versión; la regla vigente solo describe lo que viene.
+  const nextReward = card.rewards_balance > 0 ? (pendingRewards[0]?.description ?? null) : null;
   const wallet = await walletStatusForCard(card.id);
   const supabase = await createSupabaseServerClient();
   const birthdayResult = await supabase?.rpc("get_my_birthday_offer", { p_business_slug: businessSlug });
@@ -56,24 +60,33 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Tu espacio de fidelidad</p>
           <h1 id="saludo" className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{greeting}</h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">Muestra tu código al pagar para registrar tu visita. Tus sellos y recompensas se actualizan aquí.</p>
-          <div className="mt-5 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">{card.stamps_balance} de {campaign?.stamps_required ?? 9} sellos</span><span className="rounded-full bg-amber-50 px-3 py-1.5 font-semibold text-amber-900">{card.rewards_balance} recompensas disponibles</span></div>
+          <div className="mt-5 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">{campaign ? `${card.stamps_balance} de ${stampsText(campaign.stamps_required)}` : stampsText(card.stamps_balance)}</span><span className="rounded-full bg-amber-50 px-3 py-1.5 font-semibold text-amber-900">{countOf(card.rewards_balance, "recompensa disponible", "recompensas disponibles")}</span></div>
         </section>
 
         <CardQr
           cardId={card.id}
+          cardVersion={card.version}
           rewardsAvailable={card.rewards_balance}
           stampsBalance={card.stamps_balance}
           stampsRequired={campaign?.stamps_required ?? 9}
-          rewardDescription={campaign?.reward_description ?? "tu recompensa"}
+          nextReward={nextReward}
           theme={theme}
         />
+
+        {pendingRewards.length > 0 ? (
+          <section aria-labelledby="recompensas-titulo" className="rounded-[2rem] bg-papel p-6">
+            <h2 id="recompensas-titulo" className="text-2xl text-tabaco">Tus recompensas por canjear</h2>
+            {card.rewards_balance > 1 ? <p className="mt-2 text-sm leading-6 text-tabaco/75">Se canjean de una en una, empezando por la primera que ganaste.</p> : null}
+            <PendingRewards rewards={pendingRewards} total={card.rewards_balance} className="mt-2" />
+          </section>
+        ) : null}
 
         {campaign ? (
           <PassportCard
             stampsBalance={card.stamps_balance}
             stampsRequired={campaign.stamps_required}
             rewardsAvailable={card.rewards_balance}
-            rewardDescription={campaign.reward_description}
+            rewardDescription={nextReward ?? "Tu recompensa"}
             theme={theme}
           />
         ) : (
@@ -120,8 +133,10 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
               Reglas de {campaign.name}
             </h2>
             <p className="mt-1">
-              {campaign.stamps_required} compras elegibles = {campaign.reward_description.toLowerCase()}. Un sello por compra. No suman
-              compras anuladas, devueltas ni cortesías.{" "}
+              Junta {stampsText(campaign.stamps_required)} y recibe: {campaign.reward_description}.{" "}
+              {campaign.stamps_per_purchase ? `${describeStampRule(campaign.stamps_per_purchase)}. ` : ""}
+              {campaign.max_earns_per_day ? `Máximo ${countOf(campaign.max_earns_per_day, "compra", "compras")} con sello por día. ` : ""}
+              No suman compras anuladas, devueltas ni cortesías.{" "}
               {describeRewardCap(
                 campaign.reward_cap_kind === "fixed"
                   ? { kind: "fixed", maxCents: campaign.reward_cap_max_cents ?? 0 }

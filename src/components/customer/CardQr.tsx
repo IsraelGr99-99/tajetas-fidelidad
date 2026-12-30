@@ -2,23 +2,26 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type CardStatus, type QrResult, cardStatusAction, issueQrAction } from "@/app/tarjeta/actions";
+import { type QrResult, issueQrAction } from "@/app/tarjeta/actions";
 import { PassportCard } from "@/components/loyalty/PassportCard";
+import { browserPage, createPollMemory, startCardPoller } from "@/domain/customer/card-polling";
+import { type CardStatus, describeCardChange } from "@/domain/customer/card-status";
 import type { CardTheme } from "@/domain/loyalty/branding";
 
 type Purpose = "identify" | "redeem";
 type View =
   | { state: "loading"; purpose: Purpose }
   | { state: "ready"; purpose: Purpose; svg: string; expiresAt: number; ref: string }
-  | { state: "scanned"; purpose: Purpose }
-  | { state: "celebrate"; message: string; detail: string; before: number; after: number; rewards: number; reward: boolean }
+  | { state: "scanned"; purpose: Purpose; until: number }
+  | { state: "celebrate"; message: string; detail: string; before: number; after: number; required: number; rewards: number; nextReward: string | null; reward: boolean }
   | { state: "paused"; purpose: Purpose }
   | { state: "confirm_redeem" }
   | { state: "error"; message: string };
 
 /** Renovaciones automáticas seguidas (~10 min) antes de pausar, para no agotar el límite de códigos. */
 const MAX_AUTO_REFRESH = 4;
-const POLL_MS = 3000;
+/** El personal aparta la tarjeta 5 min al escanear; pasado ese tiempo ya no hay nada que esperar. */
+const HOLD_MS = 5 * 60_000 + 5_000;
 
 /**
  * QR de la tarjeta: aparece solo al abrir la página, se renueva mientras la
@@ -27,31 +30,40 @@ const POLL_MS = 3000;
  */
 export function CardQr({
   cardId,
+  cardVersion,
   rewardsAvailable,
   stampsBalance,
   stampsRequired,
-  rewardDescription,
+  nextReward,
   theme,
 }: {
   cardId: string;
+  /** Versión de la tarjeta con la que se dibujó la página. */
+  cardVersion: number | null;
   rewardsAvailable: number;
   stampsBalance: number;
   stampsRequired: number;
-  rewardDescription: string;
+  /** Recompensa ganada que se canjea primero. */
+  nextReward: string | null;
   theme: CardTheme;
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>({ state: "loading", purpose: "identify" });
   const refreshes = useRef(0);
-  // Versión de la tarjeta vista por primera vez; un cambio posterior significa un movimiento nuevo.
-  const version = useRef<number | null>(null);
+  // Última versión vista de la tarjeta; un cambio posterior significa un movimiento nuevo.
+  const version = useRef<number | null>(cardVersion);
+  const [memory] = useState(() => createPollMemory(Date.now()));
+  const polling = useRef(memory);
   const lastStamps = useRef(stampsBalance);
   const lastRewards = useRef(rewardsAvailable);
   const [seconds, setSeconds] = useState(0);
 
   const request = useCallback(
     async (purpose: Purpose, automatic = false) => {
-      if (!automatic) refreshes.current = 0;
+      if (!automatic) {
+        refreshes.current = 0;
+        polling.current.quietSince = Date.now();
+      }
       setView({ state: "loading", purpose });
       let r: QrResult;
       try {
@@ -80,70 +92,75 @@ export function CardQr({
     };
   }, [cardId]);
 
-  // Cuenta regresiva + renovación + sondeo del estado.
+  // Sondeo del estado (ver `card-polling.ts`), cuenta regresiva y renovación.
   useEffect(() => {
-    if (view.state !== "ready" && view.state !== "scanned") return;
+    if (view.state !== "ready" && view.state !== "scanned" && view.state !== "paused") return;
     const current = view;
-    let busy = false;
 
-    const tick = async () => {
-      if (current.state === "ready") {
-        const left = Math.max(0, Math.ceil((current.expiresAt - Date.now()) / 1000));
-        setSeconds(left);
-        if (left <= 5) {
-          clearInterval(id);
-          if (document.visibilityState === "visible" && refreshes.current < MAX_AUTO_REFRESH) {
-            refreshes.current += 1;
-            void request(current.purpose, true);
-          } else setView({ state: "paused", purpose: current.purpose });
-          return;
-        }
-      }
-      if (busy || document.visibilityState !== "visible") return;
-      busy = true;
-      let s: CardStatus;
-      try {
-        s = await cardStatusAction({ cardId, ref: current.state === "ready" ? current.ref : null });
-      } catch {
-        busy = false;
-        return;
-      }
-      busy = false;
-      if (!s.ok) return;
+    const apply = (s: CardStatus) => {
       if (version.current === null) {
         version.current = s.version;
         lastStamps.current = s.stampsBalance;
         lastRewards.current = s.rewardsBalance;
       } else if (s.version !== version.current) {
         version.current = s.version;
-        clearInterval(id);
-        const e = s.lastEvent;
-        const message =
-          e?.eventType === "reward_issued" ? "¡Completaste tu tarjeta!" : e?.eventType === "redeem" ? "¡Disfruta tu recompensa!" : "¡Sello registrado!";
-        const detail =
-          e?.eventType === "redeem"
-            ? s.rewardsBalance === 0
-              ? "Ya no tienes recompensas pendientes."
-              : `Te quedan ${plural(s.rewardsBalance, "recompensa", "recompensas")}.`
-            : s.rewardsBalance > 0
-              ? `Tienes ${plural(s.rewardsBalance, "recompensa lista", "recompensas listas")} para canjear.`
-              : `Llevas ${plural(s.stampsBalance, "sello", "sellos")} de ${stampsRequired}.`;
+        const required = s.stampsRequired ?? stampsRequired;
         const reward = s.rewardsBalance > lastRewards.current;
         // Si completó la tarjeta, el sello que la cerró se dibuja antes de pasar a la recompensa.
-        const before = reward ? Math.min(lastStamps.current, stampsRequired) : lastStamps.current;
-        const after = reward ? stampsRequired : s.stampsBalance;
-        setView({ state: "celebrate", message, detail, before, after, rewards: s.rewardsBalance, reward });
+        const before = reward ? Math.min(lastStamps.current, required) : lastStamps.current;
+        const after = reward ? required : s.stampsBalance;
+        const { title, detail } = describeCardChange(s);
+        setView({ state: "celebrate", message: title, detail, before, after, required, rewards: s.rewardsBalance, nextReward: s.nextReward, reward });
         lastStamps.current = s.stampsBalance;
         lastRewards.current = s.rewardsBalance;
         router.refresh();
-        return;
+      } else if (current.state === "ready" && s.tokenState === "scanned") {
+        const now = Date.now();
+        polling.current.quietSince = now;
+        setView({ state: "scanned", purpose: current.purpose, until: now + HOLD_MS });
       }
-      if (current.state === "ready" && s.tokenState === "scanned") setView({ state: "scanned", purpose: current.purpose });
     };
 
-    const id = setInterval(() => void tick(), current.state === "ready" ? 1000 : POLL_MS);
-    void tick();
-    return () => clearInterval(id);
+    const poller = startCardPoller({
+      memory: polling.current,
+      mode: current.state === "ready" ? "watch" : current.state === "scanned" ? "urgent" : "on-return",
+      page: browserPage,
+      check: async (signal) => {
+        const res = await fetch("/api/tarjeta/estado", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ cardId, ref: current.state === "ready" ? current.ref : null }),
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) return false;
+        const status = (await res.json()) as CardStatus;
+        if (!signal.aborted) apply(status);
+        return true;
+      },
+    });
+    if (current.state === "paused") return () => poller.stop();
+
+    const tick = () => {
+      if (current.state === "scanned") {
+        if (Date.now() >= current.until) setView({ state: "paused", purpose: current.purpose });
+        return;
+      }
+      const left = Math.max(0, Math.ceil((current.expiresAt - Date.now()) / 1000));
+      setSeconds(left);
+      // Con la pestaña oculta no se renueva; al volver, primero se mira si ya hubo un movimiento.
+      if (left > 5 || document.visibilityState !== "visible" || poller.busy()) return;
+      if (refreshes.current < MAX_AUTO_REFRESH) {
+        refreshes.current += 1;
+        void request(current.purpose, true);
+      } else setView({ state: "paused", purpose: current.purpose });
+    };
+    const id = setInterval(tick, 1000);
+    tick();
+    return () => {
+      clearInterval(id);
+      poller.stop();
+    };
   }, [view, cardId, request, router, stampsRequired]);
 
   const isRedeem = (view.state === "ready" || view.state === "loading" || view.state === "scanned") && view.purpose === "redeem";
@@ -215,9 +232,9 @@ export function CardQr({
           <PassportCard
             theme={theme}
             stampsBalance={view.after}
-            stampsRequired={stampsRequired}
+            stampsRequired={view.required}
             rewardsAvailable={view.rewards}
-            rewardDescription={rewardDescription}
+            rewardDescription={view.nextReward ?? "Tu recompensa"}
             highlightFrom={view.after > view.before ? view.before : view.after}
             highlightReward={view.reward}
           />
@@ -232,6 +249,8 @@ export function CardQr({
           <p id="confirmar-canje" className="font-semibold">
             ¿Canjear 1 recompensa ahora?
           </p>
+          {nextReward ? <p className="mt-2 break-words font-display text-xl">{nextReward}</p> : null}
+          {rewardsAvailable > 1 ? <p className="mt-1 text-sm leading-6 text-crema/80">Es la primera que ganaste. Las demás se quedan en tu tarjeta.</p> : null}
           <p className="mt-2 text-sm leading-6 text-crema/80">Se genera un código de canje. Muéstralo al personal al recibir tu recompensa.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={() => request("redeem")} className="btn btn-primario">
@@ -265,8 +284,4 @@ export function CardQr({
       ) : null}
     </section>
   );
-}
-
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
 }
