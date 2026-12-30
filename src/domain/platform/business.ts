@@ -2,16 +2,15 @@ import { z } from "zod";
 import { missingPrivacyData } from "@/domain/customer/business-profile";
 import { customerPaths, isValidBusinessSlug } from "@/domain/customer/business-route";
 import { emailSchema } from "@/domain/customer/contact";
+import { missingProgramData } from "@/domain/loyalty/campaign";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
+import { stampsText } from "@/domain/loyalty/stamps";
 
 /**
  * Contratos y reglas de presentación del panel de plataforma (ADR-038). Los límites son
  * los de `20261231110000_panel_plataforma.sql`, que los vuelve a comprobar.
  */
 export const PLATFORM_PAGE_SIZE = 20;
-
-/** Recompensa genérica con la que nacen los negocios DEMO: cuenta como «sin definir». */
-export const GENERIC_REWARD = "Una recompensa de cortesía";
 
 const plain = (min: number, max: number, empty: string) =>
   z.string().trim().min(min, empty).max(max, `Máximo ${max} caracteres.`).regex(/^[^<>\p{Cc}]*$/u, "Usa solo texto, sin etiquetas ni signos < >.");
@@ -52,10 +51,10 @@ export const platformBusinessSchema = z.object({
   id: z.uuid(), slug: z.string(), name: z.string(), is_demo: z.boolean(), enrollment_open: z.boolean(), created_at: z.string(),
   has_logo: z.boolean(), brand_headline: z.string().nullable(), brand_description: z.string().nullable(),
   privacy_responsible: z.string().nullable(), privacy_address: z.string().nullable(), privacy_email: z.string().nullable(),
-  program: z.object({ version: count, stamps_required: count, reward_description: z.string() }).nullable(),
+  program: z.object({ version: count, stamps_required: count, reward_description: z.string(), stamp_conditions: z.string().nullable().default(null) }).nullable(),
   has_owner: z.boolean(),
   owner_invitation: z.object({ email: z.string(), display_name: z.string(), created_at: z.string() }).nullable(),
-  counts: z.object({ branches: count, staff: count, products: count, eligible_products: count, customers: count, cards: count }),
+  counts: z.object({ branches: count, staff: count, customers: count, cards: count }),
 });
 export type PlatformBusiness = z.infer<typeof platformBusinessSchema>;
 
@@ -64,14 +63,13 @@ export function missingPrivacy(b: Pick<PlatformBusiness, "privacy_responsible" |
   return missingPrivacyData({ privacyResponsible: b.privacy_responsible, privacyAddress: b.privacy_address, privacyEmail: b.privacy_email });
 }
 
-export type LaunchStep = { id: "owner" | "brand" | "privacy" | "program" | "products" | "enrollment"; label: string; done: boolean; detail: string };
+export type LaunchStep = { id: "owner" | "brand" | "privacy" | "program" | "enrollment"; label: string; done: boolean; detail: string };
 
 /** Lista de puesta en marcha. Cada paso dice qué falta y quién lo hace. */
 export function launchChecklist(b: PlatformBusiness): LaunchStep[] {
   const brandMissing = [b.has_logo ? null : "logotipo", b.brand_description ? null : "descripción de la página"].filter((v): v is string => v !== null);
   const privacyMissing = missingPrivacy(b);
-  const programReady = b.program !== null && b.program.reward_description !== GENERIC_REWARD;
-  const eligible = b.counts.eligible_products;
+  const programMissing = missingProgramData(b.program);
   return [
     {
       id: "owner", label: "La persona dueña aceptó", done: b.has_owner,
@@ -86,12 +84,8 @@ export function launchChecklist(b: PlatformBusiness): LaunchStep[] {
       detail: privacyMissing.length ? `Falta: ${privacyMissing.join(", ")}. Se captura en Marca y textos.` : "Responsable, domicilio y correo completos.",
     },
     {
-      id: "program", label: "Programa", done: programReady,
-      detail: !b.program ? "No hay un programa activo." : programReady ? `${b.program.stamps_required} sellos: ${b.program.reward_description}` : "Todavía tiene la recompensa genérica de ejemplo.",
-    },
-    {
-      id: "products", label: "Productos o servicios", done: eligible > 0,
-      detail: eligible > 0 ? `${eligible} ${eligible === 1 ? "suma" : "suman"} sello.` : "Falta al menos uno activo que sume sello. Se agregan en Catálogo.",
+      id: "program", label: "Programa completo", done: programMissing.length === 0,
+      detail: b.program && programMissing.length === 0 ? `${stampsText(b.program.stamps_required)}: ${b.program.reward_description}` : `Falta: ${programMissing.join(" y ")}. Se captura en Programa.`,
     },
     {
       id: "enrollment", label: "Registro de clientes abierto", done: b.enrollment_open,
@@ -140,6 +134,6 @@ export function ownerInviteMessage(input: { businessName: string; ownerName: str
     "3. Escribe el código que te llegará a ese correo.",
     "4. Activa la verificación en dos pasos con una app de autenticación en tu teléfono.",
     "",
-    "Después completa tu marca, tus datos de privacidad y tus productos.",
+    "Después completa tu marca, tus datos de privacidad y tu programa.",
   ].join("\n");
 }

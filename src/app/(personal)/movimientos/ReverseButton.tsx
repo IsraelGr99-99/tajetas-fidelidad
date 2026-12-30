@@ -6,7 +6,7 @@ import { FormMessage } from "@/components/ui/FormMessage";
 import { errorTextClass, inputClass, labelClass, secondaryButtonClass } from "@/components/ui/form";
 
 /** Diálogo de reverso: motivo obligatorio y confirmación explícita. */
-export function ReverseButton({ eventId, eventType }: { eventId: string; eventType: string }) {
+export function ReverseButton({ eventId, eventType, hasPurchase }: { eventId: string; eventType: string; hasPurchase: boolean }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState("");
   const [state, action, pending] = useActionState<ActionState, FormData>(reverseEventAction, { ok: false, message: null });
@@ -34,18 +34,18 @@ export function ReverseButton({ eventId, eventType }: { eventId: string; eventTy
       >
         <form action={action} className="space-y-4 p-6">
           <h2 id={titleId} className="text-2xl">
-            Revertir {eventType === "earn" ? "sello" : eventType === "redeem" ? "canje" : "ajuste"}
+            Revertir {eventType === "earn" ? "visita" : eventType === "redeem" ? "canje" : "ajuste"}
           </h2>
           <p className="text-sm leading-6 text-tabaco/80">
             {eventType === "earn"
-              ? "Se resta el sello de la tarjeta. Si ese sello ya completó una recompensa sin canjear, también se anula esa recompensa."
+              ? "Se restan los sellos de esa visita. Si completaron una recompensa sin canjear, también se anula."
               : eventType === "redeem"
                 ? "La recompensa vuelve a estar disponible en la tarjeta del cliente."
                 : "Se deshace el ajuste manual."}
           </p>
           <input type="hidden" name="eventId" value={eventId} />
           <input type="hidden" name="idempotencyKey" value={key} />
-          {eventType === "earn" ? (
+          {hasPurchase ? (
             <fieldset>
               <legend className={labelClass}>¿Qué pasó con la compra?</legend>
               <div className="mt-2 flex gap-4 text-sm">

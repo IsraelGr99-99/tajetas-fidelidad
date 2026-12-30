@@ -2,10 +2,15 @@ import { z } from "zod";
 
 /**
  * Recompensas ganadas y sin canjear, en el orden en que se descuentan. Los campos con valor por
- * omisión llegan con la migración 20270101110000; sin ella la página sigue funcionando.
+ * omisión llegan con las migraciones 20270101110000 y 20270102100000; sin ellas la página sigue funcionando.
  */
 export const pendingRewardsSchema = z
-  .array(z.object({ reward_description: z.string(), earned_at: z.string() }).transform((r) => ({ description: r.reward_description, earnedAt: r.earned_at })))
+  .array(z.object({
+    reward_description: z.string(),
+    earned_at: z.string(),
+    reward_conditions: z.string().nullable().default(null),
+    reward_value_cap_cents: z.number().int().nullable().default(null),
+  }).transform((r) => ({ description: r.reward_description, earnedAt: r.earned_at, conditions: r.reward_conditions, capCents: r.reward_value_cap_cents })))
   .default([]);
 
 /** Contrato de `get_my_card()`: se valida la respuesta del servidor antes de usarla. */
@@ -40,8 +45,10 @@ export const myCardSchema = z.discriminatedUnion("ok", [
         version: z.number().int(),
         stamps_required: z.number().int().positive(),
         reward_description: z.string(),
-        reward_cap_kind: z.enum(["min_eligible_item_in_completing_ticket", "fixed"]),
-        reward_cap_max_cents: z.number().int().nullable(),
+        stamp_conditions: z.string().nullable().default(null),
+        reward_conditions: z.string().nullable().default(null),
+        /** Solo en reglas publicadas antes de ADR-041. */
+        reward_cap_max_cents: z.number().int().nullable().default(null),
         stamps_per_purchase: z.number().int().positive().nullable().default(null),
         max_earns_per_day: z.number().int().positive().nullable().default(null),
       })

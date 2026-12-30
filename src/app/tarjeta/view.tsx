@@ -5,12 +5,11 @@ import { BirthdayOfferPreferences } from "@/components/customer/BirthdayOfferPre
 import { AccountControls } from "@/components/customer/DeleteAccount";
 import { WalletSection } from "@/components/customer/WalletSection";
 import { PassportCard } from "@/components/loyalty/PassportCard";
-import { PendingRewards } from "@/components/loyalty/PendingRewards";
+import { PendingRewards, RewardTerms } from "@/components/loyalty/PendingRewards";
 import { describeHistoryEntry } from "@/domain/customer/card";
 import { customerPaths } from "@/domain/customer/business-route";
-import { describeRewardCap } from "@/domain/loyalty/campaign";
 import { countOf, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
-import { formatDateTime, formatMxn } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { getCustomerSession } from "@/lib/customer/session";
 import { getCustomerBusiness } from "@/lib/customer/business";
 import { walletStatusForCard } from "@/lib/wallet/sync";
@@ -128,24 +127,20 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
         </section>
 
         {campaign ? (
-          <section aria-labelledby="reglas-titulo" className="px-1 text-sm leading-6 text-tabaco/75">
-            <h2 id="reglas-titulo" className="font-semibold text-tabaco">
+          <section aria-labelledby="reglas-titulo" className="rounded-[2rem] bg-papel p-6 text-sm leading-6 text-tabaco/80">
+            <h2 id="reglas-titulo" className="text-2xl text-tabaco">
               Reglas de {campaign.name}
             </h2>
             <p className="mt-1">
               Junta {stampsText(campaign.stamps_required)} y recibe: {campaign.reward_description}.{" "}
               {campaign.stamps_per_purchase ? `${describeStampRule(campaign.stamps_per_purchase)}. ` : ""}
-              {campaign.max_earns_per_day ? `Máximo ${countOf(campaign.max_earns_per_day, "compra", "compras")} con sello por día. ` : ""}
-              No suman compras anuladas, devueltas ni cortesías.{" "}
-              {describeRewardCap(
-                campaign.reward_cap_kind === "fixed"
-                  ? { kind: "fixed", maxCents: campaign.reward_cap_max_cents ?? 0 }
-                  : { kind: "min_eligible_item_in_completing_ticket", maxCents: campaign.reward_cap_max_cents },
-                formatMxn,
-              )}
-              .
+              {campaign.max_earns_per_day ? `Máximo ${countOf(campaign.max_earns_per_day, "visita", "visitas")} con sello por día.` : ""}
             </p>
-            {brand.terms ? <p className="mt-3 whitespace-pre-line break-words">{brand.terms}</p> : null}
+            {campaign.stamp_conditions ? <Rule title="Qué compras suman sello">{campaign.stamp_conditions}</Rule> : null}
+            {campaign.reward_conditions || campaign.reward_cap_max_cents ? (
+              <Rule title="Condiciones de la recompensa"><RewardTerms conditions={campaign.reward_conditions} capCents={campaign.reward_cap_max_cents} /></Rule>
+            ) : null}
+            {brand.terms ? <Rule title="Condiciones del programa">{brand.terms}</Rule> : null}
           </section>
         ) : null}
 
@@ -155,4 +150,8 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
       </main>
     </div>
   );
+}
+
+function Rule({ title, children }: { title: string; children: React.ReactNode }) {
+  return <div className="mt-3"><h3 className="font-semibold text-tabaco">{title}</h3><div className="whitespace-pre-line break-words">{children}</div></div>;
 }

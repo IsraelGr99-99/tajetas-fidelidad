@@ -537,7 +537,7 @@ begin
 end;
 $$;
 
--- Agrega: campaign.stamp_conditions, campaign.reward_conditions y campaign.has_reward_cap.
+-- Agrega: campaign.stamp_conditions y campaign.reward_conditions.
 create or replace function public.get_my_card(p_business_slug text)
 returns jsonb
 language plpgsql
@@ -586,8 +586,7 @@ begin
       'reward_description', v_cv.reward_description,
       'stamp_conditions', v_cv.stamp_conditions,
       'reward_conditions', v_cv.reward_conditions,
-      'has_reward_cap', v_cv.reward_cap_kind is not null,
-      -- La versión anterior de la app no admite NULL aquí. La nueva mira `has_reward_cap`.
+      -- La versión anterior de la app no admite NULL aquí; la nueva no lee este campo.
       'reward_cap_kind', coalesce(v_cv.reward_cap_kind, 'min_eligible_item_in_completing_ticket'),
       'reward_cap_max_cents', v_cv.reward_cap_max_cents,
       'stamps_per_purchase', v_cv.stamps_per_purchase,

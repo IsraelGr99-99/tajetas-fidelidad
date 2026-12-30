@@ -392,7 +392,7 @@ describe("textos versionados con la regla", () => {
     ];
     const mine = await db.rpc(c.userId, "get_my_card", [SLUG]);
     expect(mine.pending_rewards).toMatchObject(pending);
-    expect(mine.campaign).toMatchObject({ reward_description: "NUEVA", stamp_conditions: "Solo cortes", reward_conditions: "Con cita", has_reward_cap: false });
+    expect(mine.campaign).toMatchObject({ reward_description: "NUEVA", stamp_conditions: "Solo cortes", reward_conditions: "Con cita" });
     const [snapshot] = await db.service<{ r: Json }>("select public.wallet_card_snapshot($1) as r", [c.cardId]);
     expect(snapshot.r).toMatchObject({ reward_description: "NUEVA", stamps_required: 5, pending_rewards: pending });
     expect((await claim(c)).r).toMatchObject({ reward_description: "NUEVA", stamp_conditions: "Solo cortes", reward_conditions: "Con cita", pending_rewards: pending });

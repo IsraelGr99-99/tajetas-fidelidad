@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type CardStatus, describeCardChange } from "@/domain/customer/card-status";
-import { describeEarnLimit, describeEarnPreview, describeStampRule, previewFor } from "./stamps";
+import { describeEarnLimit, describeEarnPreview, describeStampRule } from "./stamps";
 
 describe("lo que anuncia la barra", () => {
   const previews = [
@@ -9,29 +9,22 @@ describe("lo que anuncia la barra", () => {
     { stampsAdded: 3, rewardIssued: true, stampsBalance: 1 },
   ];
 
-  test("usa el resultado de la base para esa cantidad de productos", () => {
-    expect(previewFor(previews, 0)).toBeNull();
-    expect(previewFor(previews, 1)).toBe(previews[0]);
-    expect(previewFor(previews, 9)).toBe(previews[2]);
-    expect(previewFor([], 2)).toBeNull();
-  });
-
   test("singular, plural, tarjeta completa y sobrantes", () => {
     expect(describeEarnPreview(previews[0], 2, 4)).toBe("se sumará 1 sello (2 → 3 de 4)");
     expect(describeEarnPreview({ stampsAdded: 3, rewardIssued: false, stampsBalance: 5 }, 2, 9)).toBe("se sumarán 3 sellos (2 → 5 de 9)");
     expect(describeEarnPreview(previews[1], 2, 4)).toBe("se sumarán 2 sellos y completa su tarjeta: gana 1 recompensa y empieza una tarjeta nueva");
     expect(describeEarnPreview(previews[2], 2, 4)).toBe("se sumarán 3 sellos y completa su tarjeta: gana 1 recompensa y queda 1 sello para la siguiente");
-    expect(describeEarnPreview({ stampsAdded: 1, rewardIssued: true, stampsBalance: 7 }, 9, 3)).toContain("la siguiente recompensa sale en la próxima compra");
+    expect(describeEarnPreview({ stampsAdded: 1, rewardIssued: true, stampsBalance: 7 }, 9, 3)).toContain("la siguiente recompensa sale en la próxima visita");
   });
 
   test("límites y regla", () => {
     const limit = { maxPerDay: 3, earnedToday: 0, blocked: null, retryAfterSeconds: 0 };
     expect(describeEarnLimit(limit)).toBeNull();
-    expect(describeEarnLimit({ ...limit, earnedToday: 2 })).toBe("Con esta compra llega al máximo de hoy.");
-    expect(describeEarnLimit({ ...limit, maxPerDay: 1, earnedToday: 1, blocked: "daily_limit" })).toContain("máximo de 1 compra con sello");
+    expect(describeEarnLimit({ ...limit, earnedToday: 2 })).toBe("Con esta visita llega al máximo de hoy.");
+    expect(describeEarnLimit({ ...limit, maxPerDay: 1, earnedToday: 1, blocked: "daily_limit" })).toContain("máximo de 1 visita con sello");
     expect(describeEarnLimit({ ...limit, blocked: "too_soon", retryAfterSeconds: 61 })).toContain("en 2 minutos");
-    expect(describeStampRule(1)).toBe("Cada compra elegible suma 1 sello");
-    expect(describeStampRule(3)).toBe("Cada producto elegible suma 1 sello, hasta 3 por compra");
+    expect(describeStampRule(1)).toBe("Cada visita suma 1 sello");
+    expect(describeStampRule(3)).toBe("Cada visita suma de 1 a 3 sellos");
   });
 });
 
