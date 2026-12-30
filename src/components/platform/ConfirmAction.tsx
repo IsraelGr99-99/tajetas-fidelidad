@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ActionState } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { useFeedback } from "./Feedback";
@@ -31,7 +31,7 @@ export function ConfirmAction({ action, fields, trigger, title, children, confir
   const [state, run, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
     const result = await action(prev, formData);
     if (!result.ok) return result;
-    close();
+    startTransition(close);
     if (result.message) notify(result.message);
     return { ok: true, message: null };
   }, { ok: false, message: null });

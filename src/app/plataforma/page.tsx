@@ -61,7 +61,7 @@ export default async function PlatformHomePage({ searchParams }: { searchParams:
                   <div className="min-w-0">
                     {/* Sin precarga: cada apertura del detalle queda en la auditoría. */}
                     <Link prefetch={false} href={`${PLATFORM_PATH}/negocios/${b.id}`} className="inline-flex min-h-11 max-w-full items-center break-words text-lg font-bold text-[#2949da] underline-offset-4 hover:underline">{b.name}</Link>
-                    <p className="break-all text-sm text-slate-600">/c/{b.slug} · desde el {formatDate(b.created_at)}</p>
+                    <p className="text-sm text-slate-600 [overflow-wrap:anywhere]">/c/{b.slug} · desde el {formatDate(b.created_at)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {b.is_demo ? <Chip tone="neutral">Demostración</Chip> : null}

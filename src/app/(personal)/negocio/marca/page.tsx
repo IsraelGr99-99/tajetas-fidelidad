@@ -25,8 +25,8 @@ export default async function BrandPage() {
           <Link href="/negocio/programa" className="font-semibold text-blue-700 underline underline-offset-4">Programa</Link>.
         </p>
         <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-700">
-          <Link href={paths.home} target="_blank">Ver mi página pública ↗</Link>
-          <Link href={paths.privacy} target="_blank">Ver mi aviso de privacidad ↗</Link>
+          <Link href={paths.home} target="_blank" className="inline-flex min-h-11 items-center">Ver mi página pública ↗</Link>
+          <Link href={paths.privacy} target="_blank" className="inline-flex min-h-11 items-center">Ver mi aviso de privacidad ↗</Link>
         </p>
       </div>
       {profile ? <><BrandForm profile={profile} /><BusinessQrPanel slug={membership.business_slug} name={profile.theme.businessName} enrollmentOpen={profile.enrollmentOpen} posterHref="/negocio/marca/cartel" /></> : <Notice tone="error" title="No se pudo leer la marca del negocio. Verifica la conexión y que la migración de marca esté aplicada." />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 const FeedbackContext = createContext<(message: string) => void>(() => {});
 export const useFeedback = () => useContext(FeedbackContext);
@@ -12,7 +12,8 @@ export const useFeedback = () => useContext(FeedbackContext);
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [feedback, setFeedback] = useState<{ message: string } | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const notify = useCallback((message: string) => setFeedback({ message }), []);
+  // En transición: el aviso aparece junto con los datos nuevos, no antes de que la sección se redibuje.
+  const notify = useCallback((message: string) => startTransition(() => setFeedback({ message })), []);
   useEffect(() => { if (feedback) box.current?.focus(); }, [feedback]);
   return (
     <FeedbackContext value={notify}>
