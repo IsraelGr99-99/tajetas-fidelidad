@@ -103,7 +103,8 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 
 | Amenaza | Control | Verificación |
 |---|---|---|
-| Acceso anónimo | `anon` no ejecuta ninguna función; solo lee nombre de negocio y sucursales | `security.test.ts`, `audit-fixes.test.ts` (inventario) |
+| Acceso anónimo | `anon` no lee ninguna tabla y solo ejecuta `get_public_business`: un negocio por enlace exacto, sin poder listar (ADR-039) | `security.test.ts`, `audit-fixes.test.ts` (inventario), `rls-por-conjunto.test.ts` |
+| Lectura entre negocios | Políticas RLS por conjunto en todas las tablas legibles; matriz de 19 tipos de persona y dos negocios | `rls-por-conjunto.test.ts` |
 | IDOR/BOLA | Cada RPC deriva la empresa del objeto y valida rol y sucursal; lo ajeno responde `not_found` | `security.test.ts`, `admin.test.ts` |
 | Repetición de QR | Token de 256 bits, solo hash en BD, TTL ≤ 5 min, un uso; el apartado queda ligado a barista y sucursal | `loyalty.test.ts`, `bar-flow.test.ts` |
 | NFC clonado | El id NFC solo indica sucursal; no autoriza nada | `loyalty.test.ts` |
@@ -119,6 +120,11 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 | Alteración del historial | Triggers append-only (ledger, auditoría, versiones de campaña) para los roles de la app | `security.test.ts` |
 | Fuga de PII | El barista ve contacto enmascarado; la auditoría no guarda tokens ni búsquedas; Google no recibe contacto | `security.test.ts`, `wallet.test.ts` |
 | Datos temporales | `private.cleanup_ephemeral()` cada hora con pg_cron | `audit-fixes.test.ts` |
+
+## Lectura de negocios (2026-12-30, ADR-039)
+- La tabla `businesses` y sus sucursales solo las leen el personal del negocio y sus clientes. Antes, cualquiera con la llave publicable podía descargar la lista completa.
+- La página pública muestra a cualquiera que tenga el enlace el nombre, la marca y los datos de privacidad del negocio. Un enlace fácil de adivinar se puede abrir; la función no tiene límite de intentos propio.
+- **El hueco se cierra al aplicar `20270101100000_rls_por_conjunto.sql`**, no con publicar la app.
 
 ## Pendientes antes de producción
 - Activar CAPTCHA en Supabase, definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `REQUIRE_CAPTCHA=true` en producción.

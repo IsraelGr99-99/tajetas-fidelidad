@@ -10,12 +10,14 @@ type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>
 const COLUMNS = `name, customer_enrollment_open, card_background_color, card_secondary_color, card_text_color, card_logo_path,
   brand_headline, brand_description, brand_cta, brand_terms, privacy_responsible, privacy_address, privacy_email` as const;
 
-/** Lee la marca de un negocio por slug o id. Devuelve null si no existe; lanza si la consulta falla. */
-export async function readBusinessProfile(supabase: Client, by: { slug: string } | { id: string }): Promise<BusinessProfile | null> {
-  const [column, value] = "slug" in by ? ["slug", by.slug] : ["id", by.id];
-  const { data, error } = await supabase.from("businesses").select(COLUMNS).eq(column, value).maybeSingle();
-  if (error) throw new Error(`No se pudo leer el negocio (${error.code ?? "sin código"})`);
-  if (!data) return null;
+type BusinessRow = {
+  name: string; customer_enrollment_open: boolean;
+  card_background_color: string; card_secondary_color: string; card_text_color: string; card_logo_path: string | null;
+  brand_headline: string | null; brand_description: string | null; brand_cta: string | null; brand_terms: string | null;
+  privacy_responsible: string | null; privacy_address: string | null; privacy_email: string | null;
+};
+
+function toProfile(supabase: Client, data: BusinessRow): BusinessProfile {
   return {
     theme: {
       businessName: data.name,
@@ -34,6 +36,31 @@ export async function readBusinessProfile(supabase: Client, by: { slug: string }
   };
 }
 
+const readError = (error: { code?: string }) => new Error(`No se pudo leer el negocio (${error.code || "sin código"})`);
+
+async function readRow(supabase: Client, column: "id" | "slug", value: string): Promise<BusinessProfile | null> {
+  const { data, error } = await supabase.from("businesses").select(COLUMNS).eq(column, value).maybeSingle();
+  if (error) throw readError(error);
+  return data ? toProfile(supabase, data) : null;
+}
+
+/** Marca del negocio propio, para la consola. RLS solo deja leerlo a su personal. */
+export function readBusinessProfile(supabase: Client, businessId: string): Promise<BusinessProfile | null> {
+  return readRow(supabase, "id", businessId);
+}
+
+/** Marca pública por enlace exacto. Null si no existe; lanza si la consulta falla. */
+export async function readPublicBusiness(supabase: Client, slug: string): Promise<BusinessProfile | null> {
+  const { data, error } = await supabase.rpc("get_public_business", { p_slug: slug });
+  // PGRST202: la función aún no existe. Permite publicar la app antes que la migración
+  // 20270101100000 (ADR-039); quitar cuando esté aplicada en todos los entornos.
+  if (error?.code === "PGRST202") return readRow(supabase, "slug", slug);
+  if (error) throw readError(error);
+  if (data?.ok) return toProfile(supabase, data.business);
+  if (data?.code === "not_found") return null;
+  throw readError({});
+}
+
 /**
  * Negocio de una página pública, una consulta por petición. Un slug inválido o que no
  * existe da 404. Un fallo de la base NO es un 404: se lanza y lo muestra `error.tsx`.
@@ -43,5 +70,5 @@ export const getCustomerBusiness = cache(async (slug: string): Promise<BusinessP
   if (!isValidBusinessSlug(slug)) notFound();
   const supabase = await createSupabaseServerClient();
   if (!supabase) return UNCONFIGURED_PROFILE;
-  return (await readBusinessProfile(supabase, { slug })) ?? notFound();
+  return (await readPublicBusiness(supabase, slug)) ?? notFound();
 });

@@ -73,6 +73,14 @@ describe("Google Wallet", () => {
     expect(buildLoyaltyObject(config, { ...card, customer_active: false }).state).toBe("INACTIVE");
   });
 
+  test("lo ya ganado conserva su texto aunque el negocio cambie la regla", () => {
+    const pending = ["Vieja", "Intermedia", "Tercera"].map((reward_description) => ({ reward_description }));
+    const modules = buildLoyaltyObject(config, { ...card, rewards_balance: 5, pending_rewards: pending }).textModulesData;
+    expect(modules[0]).toMatchObject({ id: "por-canjear", body: "1. Vieja\n2. Intermedia\n3. Tercera\nY 2 más." });
+    expect(modules[1]).toMatchObject({ id: "regla", header: "Tu próxima recompensa", body: "Al juntar 9 sellos: Una recompensa de cortesía." });
+    expect(buildLoyaltyObject(config, { ...card, rewards_balance: 0, pending_rewards: [] }).textModulesData.map((m) => m.id)).toEqual(["regla", "como-usar"]);
+  });
+
   test("la clase lleva la marca del negocio: programa, color y logotipo", () => {
     expect(buildLoyaltyClass(config, card)).toMatchObject({
       reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0b3d2e", issuerName: "Estudio Uno", programName: "Tarjeta de sellos",

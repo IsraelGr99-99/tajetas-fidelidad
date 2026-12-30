@@ -252,3 +252,47 @@ Atiende el hallazgo H-14. Sustituye la parte de subida de ADR-023 y ADR-025: own
 - **QR.** `qrcode` (ya instalado) genera en el servidor SVG y PNG de 1200 px con corrección Q y margen de 4 módulos, en negro sobre blanco. Contiene solo el enlace público. Lo comparten el panel y `/negocio/marca`, con un cartel para imprimir.
 - **Orden de despliegue:** primero la migración y después la app; luego nombrar al administrador (`docs/seguridad.md`). La versión anterior de la app funciona con la migración aplicada.
 - No hay cobros ni planes, y el panel no los menciona. No hay dependencias nuevas.
+
+## 2026-12-30 · ADR-039 Permisos de lectura por conjunto y fin de la lista pública de negocios
+Atiende los hallazgos B2, A4 y M1 de la auditoría del 30/12/2026.
+
+- **Problema.** Las políticas RLS llamaban `private.has_role(business_id, …)` u `owns_card(id)` en cada fila: abrir `/negocio/clientes` con 10 000 tarjetas tardaba 11 s y `/negocio` mostraba un error. Además `businesses` tenía una política `using (true)`: cualquiera podía descargar la cartera completa de clientes de la plataforma.
+- **Políticas por conjunto** (`20270101100000_rls_por_conjunto.sql`). Se compara la columna con un arreglo que PostgreSQL calcula una vez por consulta: `business_id = any (array(select private.staff_business_ids(…)))`. Es el patrón que recomienda Supabase. Se eligió `any (array(…))` y no `in (select …)` porque, dentro de un `or`, solo el primero puede usar índices.
+  - Cuatro funciones en `private` devuelven solo identificadores de quien consulta y no aceptan a otra persona como argumento: `staff_business_ids(roles)`, `operable_branch_ids(roles)`, `customer_business_ids(solo_activos)` y `active_customer_ids()`. Copian las reglas de `staff_role_in`, `can_operate_branch` y `owns_card`: **si cambia una regla, hay que cambiar ambas**. Las funciones por fila siguen porque las usan las RPC.
+  - Son `security definer`: leen `staff_members` y `customers` sin pasar por su RLS, así que las políticas de esas tablas pueden usarlas sin recursión.
+  - `purchase_items` no tiene columna de negocio; sigue consultando su compra por llave primaria, ya sin funciones por fila.
+- **Permisos iguales, salvo dos tablas.** `businesses` y `branches` ahora solo las lee el personal del negocio y sus clientes. Un owner/admin sin segundo paso tampoco las lee: la base lo trata como si no tuviera rol (ADR-032); su nombre de negocio le llega por `get_staff_context`.
+- **Página pública.** `get_public_business(slug)` devuelve un negocio por enlace exacto con las 13 columnas que muestra la página, sin identificador ni fecha de alta. Es la **única** función que ejecuta `anon`, y `anon` ya no lee ninguna tabla. Quien adivine un enlace puede abrirlo: es público por diseño; lo que se impide es listar.
+- **Lista de plataforma.** `platform_list_businesses` elige primero la página y luego cuenta. Misma respuesta.
+- **Índices**, solo los que usó `EXPLAIN` y mejoraron una consulta de la app: `loyalty_cards(business_id)`, `customers(business_id, status)` y `customers(auth_user_id)`. Descartados: con `created_at` (el plan no lo aprovecha y ocupa seis veces más), `staff_members(user_id)` (no se usó con 300 negocios) y `purchases(branch_id)` (la app no lee esa tabla directamente).
+- **Medidas** en Supabase local (PostgreSQL 17) con 300 negocios, 100 000 tarjetas y 280 000 movimientos; el negocio medido tiene 10 000 tarjetas y 100 000 movimientos:
+
+| Consulta | Antes | Después |
+|---|---:|---:|
+| Dueño: contar tarjetas | 1 474 ms | 1.5 ms |
+| Dueño: contar clientes | 1 193 ms | 1.3 ms |
+| Dueño: contar movimientos | 12 979 ms | 14 ms |
+| Cliente: tarjetas sin filtro | 6 668 ms | 0.4 ms |
+| Cliente: movimientos sin filtro | 23 842 ms | 0.7 ms |
+| Plataforma: última página | 2 794 ms | 10 ms |
+| Página `/negocio` | 8.1 s, con error | 0.5 s |
+| Página `/negocio/clientes` | 11.6 s | 0.5 s |
+
+- **Orden de despliegue:** app y después migración (`docs/despliegue.md`). La app nueva lee la tabla como antes si la función todavía no existe; ese puente se quita cuando la migración esté en todos los entornos.
+- Pruebas: `tests/db/rls-por-conjunto.test.ts` compara fila por fila lo que ven 19 tipos de persona antes y después en todas las tablas legibles, fija la matriz esperada y revisa con `EXPLAIN` que ninguna política vuelva a llamar funciones por fila. También `src/lib/customer/business.test.ts`. No hay dependencias nuevas.
+
+## 2026-12-30 · ADR-040 Sellos reales, recompensas ganadas y sondeo moderado
+Atiende los hallazgos A1, A2 y A3 de la auditoría SaaS. Sustituye el sondeo descrito en el flujo de barra (cada 3 s sin espaciar).
+
+- **Problemas.** Con el QR en pantalla, la tarjeta hacía 60 peticiones por minuto. La barra anunciaba siempre un sello, fuera cual fuera la regla. Si el negocio cambiaba la recompensa, cliente, personal y Wallet veían la nueva aunque la tarjeta tuviera otra ya ganada.
+- **Sondeo** (`src/domain/customer/card-polling.ts`). Cada 3 s; si pasan 30 s sin cambios, cada 5 s. Tras el escaneo se mantiene en 3 s, porque el resultado es inminente, hasta que vence el apartado (5 min). Cero con la pestaña oculta o el QR vencido. Al volver hace una consulta inmediata, incluso con el QR vencido, para no perder un sello dado con el teléfono bloqueado. Nunca hay dos a la vez; el tope de 20 en cualquier ventana de 60 s se comparte entre pantallas y sobrevive a la renovación del QR. Ante errores espera 6, 12, 24 y 30 s, y una consulta colgada se corta a los 10 s.
+- **Ruta ligera** (`POST /api/tarjeta/estado`) en lugar de una Server Action: no pasa por React ni hace cola con las demás acciones. Queda fuera del proxy, que repetía la verificación de sesión, así que cuesta una sola RPC. La autorización no cambia: `my_card_status` exige el JWT del dueño, y una tarjeta ajena responde igual que una inexistente. Es POST para no dejar la tarjeta ni el hash del código en los registros de URL. Se descartó Supabase Realtime: abriría el ledger o la tarjeta a suscripciones y agregaría conexiones permanentes.
+- **Base** (`20270101110000_recompensas_y_sellos_visibles.sql`). Solo agrega campos; no cambia firmas, permisos, ledger ni idempotencia, y no toca `record_earn`, `redeem_reward` ni `issue_rewards`.
+  - `private.pending_rewards()` contiene la consulta que ya usaba `next_available_reward()`, que ahora toma de ahí la primera. Lo que se lista y lo que se canjea salen de la misma definición y orden: la más antigua primero.
+  - `staff_claim_card` agrega `pending_rewards`, `earn_preview` (resultado para 1, 2… productos elegibles) y `earn_limit`. En un canje, `reward_description` pasa a ser la recompensa que se va a descontar.
+  - `get_my_card` agrega `pending_rewards`, la versión de la tarjeta y los datos de sellos por compra y máximo diario. `my_card_status` agrega `last_change`, `next_reward_description` y `stamps_required`, y su `last_event` ya no depende del azar cuando el sello y su recompensa comparten fecha. `wallet_card_snapshot` agrega `pending_rewards`.
+- **La vista previa es informativa.** `earn_preview` repite la cuenta de `record_earn` e `issue_rewards`; decide `record_earn`. Una prueba compara lo anunciado con lo registrado para que no se separen. Si la regla cambia o la espera termina con la tarjeta apartada, vale el resultado. Por eso un límite alcanzado se avisa, pero no bloquea el botón.
+- **Textos** en `src/domain/loyalty/stamps.ts` y `src/domain/customer/card-status.ts`. Una corrección o ajuste ya no se celebra como “¡Sello registrado!”. Se listan hasta 20 recompensas; si hay más, se dice cuántas.
+- **Wallet** tenía el mismo error. El pase separa “Por canjear” (hasta tres, en orden) de “Tu próxima recompensa”. Los pases existentes se corrigen con su siguiente movimiento: publicar una regla no cambia la versión de la tarjeta y, por lo tanto, no dispara un envío.
+- **Orden de despliegue:** primero la migración y después la app. La app anterior funciona con la migración aplicada. La app nueva sin la migración también abre, pero sin cantidades ni lista de recompensas.
+- No hay dependencias nuevas. Productos y folio no cambian; se revisan en la etapa siguiente.

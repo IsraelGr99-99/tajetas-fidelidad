@@ -2,6 +2,7 @@ import "server-only";
 import { createSign } from "node:crypto";
 import { z } from "zod";
 import { customerPaths } from "@/domain/customer/business-route";
+import { stampsText } from "@/domain/loyalty/stamps";
 import { serverEnv } from "@/lib/env";
 
 /**
@@ -116,7 +117,10 @@ export type CardSnapshot = {
   background_color: string;
   logo_path: string | null;
   stamps_required: number | null;
+  /** Regla vigente: lo que se gana con los sellos nuevos. */
   reward_description: string | null;
+  /** Recompensas ya ganadas, en orden de canje (20270101110000_recompensas_y_sellos_visibles.sql). */
+  pending_rewards?: { reward_description: string }[];
 };
 
 export const classIdFor = (config: GoogleWalletConfig, businessSlug: string) => `${config.issuerId}.${businessSlug}-fidelidad`;
@@ -139,8 +143,13 @@ export function buildLoyaltyClass(config: GoogleWalletConfig, card: CardSnapshot
   };
 }
 
+/** Recompensas que se listan en el pase; el resto se resume. */
+const WALLET_REWARDS = 3;
+
 export function buildLoyaltyObject(config: GoogleWalletConfig, card: CardSnapshot) {
   const required = card.stamps_required ?? 0;
+  const pending = card.pending_rewards ?? [];
+  const more = card.rewards_balance - pending.slice(0, WALLET_REWARDS).length;
   return {
     id: objectIdFor(config, card),
     classId: classIdFor(config, card.business_slug),
@@ -151,10 +160,18 @@ export function buildLoyaltyObject(config: GoogleWalletConfig, card: CardSnapsho
     loyaltyPoints: { label: "Sellos", balance: { string: required ? `${Math.min(card.stamps_balance, required)} de ${required}` : String(card.stamps_balance) } },
     secondaryLoyaltyPoints: { label: "Recompensas", balance: { int: card.rewards_balance } },
     textModulesData: [
+      // Lo ya ganado conserva el texto de su versión aunque el negocio cambie la regla.
+      ...(pending.length > 0
+        ? [{
+            id: "por-canjear",
+            header: "Por canjear",
+            body: [...pending.slice(0, WALLET_REWARDS).map((r, i) => `${i + 1}. ${r.reward_description}`), ...(more > 0 ? [`Y ${more} más.`] : [])].join("\n"),
+          }]
+        : []),
       {
         id: "regla",
-        header: "Tu recompensa",
-        body: required && card.reward_description ? `${required} compras elegibles = ${card.reward_description.toLowerCase()}.` : "Programa en pausa.",
+        header: "Tu próxima recompensa",
+        body: required && card.reward_description ? `Al juntar ${stampsText(required)}: ${card.reward_description}.` : "Programa en pausa.",
       },
       {
         id: "como-usar",

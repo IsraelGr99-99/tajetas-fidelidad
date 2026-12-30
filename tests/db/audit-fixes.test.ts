@@ -136,12 +136,12 @@ describe("I2/I3: lectura acotada de campañas y tarjetas", () => {
 });
 
 describe("I5: inventario de funciones ejecutables", () => {
-  test("anon no ejecuta ninguna función de public ni de private", async () => {
+  test("anon solo ejecuta la lectura de un negocio por enlace (ADR-039)", async () => {
     const rows = await db.admin<{ name: string }>(`
       select n.nspname || '.' || p.proname as name
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')`);
-    expect(rows).toEqual([]);
+    expect(rows).toEqual([{ name: "public.get_public_business" }]);
   });
 
   test("authenticated solo ejecuta la lista permitida", async () => {
@@ -161,6 +161,9 @@ describe("I5: inventario de funciones ejecutables", () => {
       "public.platform_reissue_owner_invitation", "public.platform_revoke_owner_invitation", "public.platform_set_enrollment",
       "public.platform_change_slug", "public.platform_clear_demo",
       "private.staff_role_in", "private.has_role", "private.can_operate_branch", "private.owns_card",
+      // ADR-039: lectura pública por enlace y conjuntos que usan las políticas RLS.
+      "public.get_public_business",
+      "private.staff_business_ids", "private.operable_branch_ids", "private.customer_business_ids", "private.active_customer_ids",
     ]);
     const rows = await db.admin<{ name: string }>(`
       select distinct n.nspname || '.' || p.proname as name

@@ -40,8 +40,8 @@ describe("textos y datos de privacidad por negocio", () => {
     expect(await db.rpc(admin.userId, "set_business_brand", args({
       name: "  Estudio Uno ", headline: "Vuelve y gana", terms: "Una por visita.\r\nNo acumulable.\n", email: "Datos@Estudio.test", cta: "  ",
     }))).toEqual({ ok: true });
-    const [row] = await db.as(null, `select ${COLUMNS} from public.businesses where id = $1`, [IDS.business]);
-    expect(row).toEqual({
+    // Lo que ve cualquiera en la página pública (ADR-039).
+    expect((await db.rpc(null, "get_public_business", ["negocio-ejemplo"])).business).toMatchObject({
       name: "Estudio Uno", brand_headline: "Vuelve y gana", brand_description: null, brand_cta: null,
       brand_terms: "Una por visita.\nNo acumulable.", privacy_responsible: null, privacy_address: null, privacy_email: "datos@estudio.test",
     });

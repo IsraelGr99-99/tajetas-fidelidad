@@ -45,5 +45,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)"],
+  // `api/tarjeta/estado` queda fuera: se consulta cada pocos segundos, comprueba la sesión por sí misma
+  // y pasar por aquí duplicaría la verificación.
+  matcher: ["/((?!api/tarjeta/estado$|_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)"],
 };
