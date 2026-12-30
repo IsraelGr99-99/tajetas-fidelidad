@@ -19,15 +19,19 @@ Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y 
 
 ## Poner en marcha un negocio
 
-1. Crea el negocio en `/negocio/nuevo`. Hoy nace marcado como DEMO y con el registro de clientes cerrado.
-2. Completa `/negocio/marca` y `/negocio/programa`, y agrega los productos o servicios que suman sello.
-3. Revisa `/c/<slug>` y `/c/<slug>/privacidad` en un celular.
-4. Un abogado revisa el aviso de privacidad con los datos reales del negocio.
-5. Abre el registro. Es una decisión legal, así que no hay botón: se hace en el SQL Editor de Supabase.
-   ```sql
-   update public.businesses set customer_enrollment_open = true where slug = '<slug>';
-   ```
-6. Comparte el enlace `https://<dominio>/c/<slug>` o un código QR con ese enlace.
+Lo hace el administrador de la plataforma en `/plataforma` (ADR-038). Cómo se nombra al primero: `docs/seguridad.md`.
+
+1. **Agregar negocio:** nombre, enlace, sucursal, sellos, recompensa y correo de la persona dueña. Nace como negocio real (no DEMO), sin productos y con el registro cerrado.
+2. **Avisar al dueño:** copia el mensaje del detalle y envíaselo. La app no manda ese correo. El dueño entra con «Código por correo» y activa su verificación en dos pasos. Si el correo estaba mal, crea una invitación nueva.
+3. El dueño completa `/negocio/marca` y `/negocio/programa`, y agrega los productos o servicios que suman sello. El detalle muestra qué falta.
+4. Revisa `/c/<slug>` y `/c/<slug>/privacidad` en un celular.
+5. Un abogado revisa el aviso de privacidad con los datos reales del negocio.
+6. **Abrir registro:** exige responsable, domicilio y correo de privacidad, y confirmar la revisión del abogado. La confirmación queda en la auditoría con quién y cuándo.
+7. **Código QR:** descárgalo en PNG o SVG, o imprime el cartel. También está en `/negocio/marca` para el owner y el admin del negocio.
+
+El enlace se puede cambiar mientras no haya ninguna tarjeta; después no, porque los códigos impresos y los pases dependen de él. Si lo cambias, vuelve a descargar el QR. El código usa `NEXT_PUBLIC_APP_URL`: imprímelo desde producción, con el dominio definitivo.
+
+`/negocio/nuevo` sigue creando negocios DEMO. Para convertir uno en real, usa «Quitar la marca de demostración» en su detalle; no borra datos de prueba.
 
 Mientras el registro está cerrado tampoco se muestra el formulario de acceso a quienes ya tenían tarjeta.
 
@@ -37,7 +41,7 @@ Mientras el registro está cerrado tampoco se muestra el formulario de acceso a 
 - **Avisos aprobados:** el texto del aviso es un borrador común. Falta la revisión legal y poder publicar una versión aprobada por negocio.
 - **Datos legales de iautomexa** en `/privacidad`.
 - **Recompensa vigente en la página pública:** las reglas solo se leen con sesión. Mientras tanto, escríbela en la descripción o en las condiciones.
-- **Cambiar el enlace (slug), quitar la marca DEMO y abrir el registro** desde la app.
-- **Generar el código QR del negocio** para imprimirlo.
+- **Avisar al dueño por correo desde la app.** Hoy el administrador copia el mensaje y lo envía.
+- **Archivar un negocio y transferirlo a otro dueño** desde el panel.
 - **Dominio propio, tipografía e idioma** por negocio.
 - **Apple Wallet.**
