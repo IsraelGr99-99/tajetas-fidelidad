@@ -73,7 +73,12 @@ export const membershipSchema = z.object({
 });
 
 export const staffContextSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), memberships: z.array(membershipSchema) }),
+  z.object({
+    ok: z.literal(true),
+    memberships: z.array(membershipSchema),
+    /** Hay invitaciones por aceptar, aunque la persona ya sea personal de otro negocio. */
+    pending_invitations: z.boolean().default(false),
+  }),
   z.object({ ok: z.literal(false), code: z.string() }),
 ]);
 

@@ -5,7 +5,8 @@ import { Notice } from "@/components/staff/OperationParts";
 import { MfaSetup } from "@/components/staff/Mfa";
 import { SignOutButton } from "@/components/staff/SignOutButton";
 import { ROLE_LABELS, capabilitiesOf } from "@/domain/staff/permissions";
-import { SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
+import { PLATFORM_PATH, SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
+import { isPlatformAdmin } from "@/lib/platform/session";
 import { requireStaff } from "@/lib/staff/session";
 
 export const metadata: Metadata = { title: "Cuenta" };
@@ -28,6 +29,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { membership, memberships, activeBranch, email } = await requireStaff({ allowPendingSecondFactor: true });
   const { error, siguiente } = await searchParams;
   const returnTo = safeNextPath(siguiente);
+  const platformAdmin = await isPlatformAdmin();
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -53,6 +55,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           ))}
         </ul>
       </section>
+
+      {platformAdmin ? <section aria-labelledby="plataforma" className="rounded-3xl bg-papel p-6">
+        <h2 id="plataforma" className="text-2xl text-tabaco">Administración de la plataforma</h2>
+        <p className="mt-2 text-sm leading-6 text-tabaco/75">Da de alta negocios y revisa qué les falta para abrir. No muestra datos de sus clientes.</p>
+        <Link href={PLATFORM_PATH} className="workspace-action-secondary mt-4">Abrir el panel de plataforma →</Link>
+      </section> : null}
 
       {memberships.length > 1 ? <section aria-labelledby="negocios" className="space-y-3">
         <h2 id="negocios" className="text-2xl text-tabaco">Tus negocios</h2>

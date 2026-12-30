@@ -79,13 +79,22 @@ test("sin sesión, la página de sin acceso manda al login", async ({ page }) =>
 });
 
 test.describe("las secciones de la consola requieren sesión", () => {
-  for (const path of ["/inicio", "/barra", "/movimientos", "/negocio", "/negocio/catalogo", "/negocio/clientes", "/cuenta"]) {
+  for (const path of ["/inicio", "/barra", "/movimientos", "/negocio", "/negocio/catalogo", "/negocio/clientes", "/cuenta", "/plataforma", "/plataforma/nuevo", "/plataforma/negocios/00000000-0000-4000-8000-000000000001"]) {
     test(`${path} redirige al login`, async ({ page }) => {
       await page.goto(path);
       const url = new URL(page.url());
       expect(url.pathname).toBe("/entrar");
       expect(url.searchParams.get("siguiente")).toBe(path);
     });
+  }
+});
+
+test("el panel de plataforma no muestra nada sin sesión", async ({ page }) => {
+  for (const path of ["/plataforma", "/plataforma/verificacion", "/plataforma/negocios/00000000-0000-4000-8000-000000000001/cartel"]) {
+    await page.goto(path);
+    expect(new URL(page.url()).pathname).toBe("/entrar");
+    await expect(page.getByRole("heading", { name: "Entra a Loyalty" })).toBeVisible();
+    await expect(page.getByText("Loyalty · Plataforma")).toHaveCount(0);
   }
 });
 
