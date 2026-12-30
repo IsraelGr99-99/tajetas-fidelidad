@@ -36,8 +36,8 @@ describe("catálogo", () => {
     const r = parseProducts(PRODUCT_TEMPLATE);
     expect(r.errors).toEqual([]);
     expect(r.rows).toHaveLength(4);
-    expect(r.rows[0]).toMatchObject({ name: "Americano", priceCents: 5000, eligible: true, active: true });
-    expect(r.rows[3]).toMatchObject({ name: "Taller de cata", eligible: false });
+    expect(r.rows[0]).toMatchObject({ name: "Servicio básico", priceCents: 15000, eligible: true, active: true });
+    expect(r.rows[3]).toMatchObject({ name: "Servicio especial", eligible: false });
   });
 
   test("encabezados alternativos y errores por renglón", () => {
