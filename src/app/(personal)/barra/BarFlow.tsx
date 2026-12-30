@@ -223,8 +223,7 @@ export function BarFlow({
                 </svg>
               ) : (
                 <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
-                  <path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3" />
+                  <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-4 0-5-4-2.5-4S12 7 12 7Zm0 0c4 0 5-4 2.5-4S12 7 12 7Z" />
                 </svg>
               )}
             </span>
@@ -313,8 +312,8 @@ export function BarFlow({
         <h2 id="productos-visita" className="text-lg font-bold text-slate-950">Productos del ticket</h2>
         <p className="mt-1 text-sm text-slate-600">Selecciona lo que el cliente compró. Solo los productos elegibles pagados suman sello.</p>
         <label className="mt-4 block text-sm font-medium text-slate-800">Buscar producto<input type="search" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} placeholder="Nombre del producto" className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-950 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-          {visibleProducts.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="min-w-0 text-sm text-slate-900"><strong className="block truncate">{p.name}</strong><span className="text-xs text-slate-500">{formatMxn(p.priceCents)} · {p.eligible ? "Elegible" : "No suma sello"}</span></span><span className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => add(p.id, -1)} disabled={!lines[p.id]} aria-label={`Quitar ${p.name}`} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 text-slate-800 disabled:opacity-40">−</button><span className="w-5 text-center font-semibold tabular-nums">{lines[p.id]?.quantity ?? 0}</span><button type="button" onClick={() => add(p.id, 1)} disabled={(lines[p.id]?.quantity ?? 0) >= 20} aria-label={`Agregar ${p.name}`} className="grid h-9 w-9 place-items-center rounded-lg bg-slate-900 text-white disabled:opacity-40">+</button></span></li>)}
+        <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {visibleProducts.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="min-w-0 text-sm text-slate-900"><strong className="block truncate">{p.name}</strong><span className="text-xs text-slate-500">{formatMxn(p.priceCents)} · {p.eligible ? "Elegible" : "No suma sello"}</span></span><span className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => add(p.id, -1)} disabled={!lines[p.id]} aria-label={`Quitar ${p.name}`} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-300 text-slate-800 disabled:opacity-40">−</button><span className="w-5 text-center font-semibold tabular-nums">{lines[p.id]?.quantity ?? 0}</span><button type="button" onClick={() => add(p.id, 1)} disabled={(lines[p.id]?.quantity ?? 0) >= 20} aria-label={`Agregar ${p.name}`} className="grid h-11 w-11 place-items-center rounded-lg bg-slate-900 text-white disabled:opacity-40">+</button></span></li>)}
         </ul>
         {visibleProducts.length === 0 && <p className="mt-4 text-sm text-slate-600">No hay productos que coincidan con tu búsqueda.</p>}
       </section>
@@ -349,7 +348,7 @@ export function BarFlow({
       ) : null}
 
       {/* Confirmación visible y fija antes de acreditar */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[17.5rem]">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:left-[17.5rem] lg:pb-3">
         <div className="mx-auto max-w-2xl space-y-2">
           {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
           {holdExpired ? <Notice tone="error" title="El apartado venció. Escanea de nuevo el código del cliente." /> : null}

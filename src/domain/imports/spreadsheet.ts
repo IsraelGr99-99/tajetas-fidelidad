@@ -71,10 +71,10 @@ export type ProductRow = { name: string; variantLabel: string | null; category: 
 
 export const PRODUCT_TEMPLATE = [
   ["Nombre", "Tamaño o medida", "Categoría", "Precio", "Suma sello", "Activo"],
-  ["Americano", "Chico", "Bebidas", "50.00", "Sí", "Sí"],
-  ["Capuchino", "Grande", "Bebidas", "65.00", "Sí", "Sí"],
-  ["Concha artesanal", "", "Panadería", "35.00", "No", "Sí"],
-  ["Taller de cata", "", "Servicios", "350.00", "No", "Sí"],
+  ["Servicio básico", "", "Servicios", "150.00", "Sí", "Sí"],
+  ["Producto de ejemplo", "Grande", "Productos", "65.00", "Sí", "Sí"],
+  ["Accesorio de ejemplo", "", "Productos", "35.00", "No", "Sí"],
+  ["Servicio especial", "", "Servicios", "350.00", "No", "Sí"],
 ];
 
 export function parseProducts(matrix: Cell[][]): ParseResult<ProductRow> {

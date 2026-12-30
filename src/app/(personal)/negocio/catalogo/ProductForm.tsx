@@ -36,7 +36,7 @@ export function ProductForm({ product, categories }: { product: ProductValues | 
           <label htmlFor={`${uid}-base-name`} className={labelClass}>
             Nombre del producto
           </label>
-          <input id={`${uid}-base-name`} name="baseName" defaultValue={p.baseName} required maxLength={60} placeholder="Americano" className={inputClass} />
+          <input id={`${uid}-base-name`} name="baseName" defaultValue={p.baseName} required maxLength={60} placeholder="Corte de cabello" className={inputClass} />
           {err.baseName ? <p className={errorTextClass}>{err.baseName}</p> : null}
         </div>
         <div>
