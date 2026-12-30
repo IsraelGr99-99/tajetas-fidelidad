@@ -65,7 +65,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
 
       <SectionNav label="Secciones del programa" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-campana", label: "Cambiar regla" }, { href: "#historial-campana", label: "Historial" }]} />
 
-      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="El diseño de tarjeta aún no está disponible. Aplica la migración de identidad visual." /> : <CardThemeForm key={theme.logoUrl ?? "no-logo"} initial={theme} />}</div>
+      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="El diseño de tarjeta aún no está disponible. Aplica la migración de identidad visual." /> : <CardThemeForm initial={theme} />}</div>
 
       {!current ? (
         <Notice tone="error" title="No hay una campaña activa configurada." />
