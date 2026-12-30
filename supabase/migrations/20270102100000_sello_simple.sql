@@ -197,6 +197,10 @@ begin
     return private.reject(v_branch.business_id, 'ledger.earn', 'token_invalid');
   end if;
 
+  -- Mismo orden que la baja de la cuenta (cliente, tarjeta, código): sin esto se interbloquean, porque
+  -- el historial también toma este candado sobre el cliente al insertarse.
+  perform 1 from public.customers
+    where id = (select customer_id from public.loyalty_cards where id = v_hold.card_id) for key share;
   -- Desde aquí todo lo que toca esta tarjeta espera su turno.
   select * into v_card from public.loyalty_cards where id = v_hold.card_id for update;
   -- Hora posterior al bloqueo: el orden del historial es el orden real en que se sumó.
@@ -391,6 +395,10 @@ begin
     return private.reject(v_branch.business_id, 'ledger.redeem', 'rate_limited');
   end if;
 
+  -- Primero el cliente, como en `add_stamp`, para no interbloquearse con la baja de la cuenta.
+  perform 1 from public.customers where id = (
+    select c.customer_id from public.scan_tokens t join public.loyalty_cards c on c.id = t.card_id
+    where t.token_hash = p_scan_token_hash and t.business_id = v_branch.business_id) for key share;
   update public.scan_tokens
     set consumed_at = now(), consumed_by_staff_id = v_staff.id
     where token_hash = p_scan_token_hash and business_id = v_branch.business_id and purpose = 'redeem'
