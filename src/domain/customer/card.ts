@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+/**
+ * Recompensas ganadas y sin canjear, en el orden en que se descuentan. Los campos con valor por
+ * omisión llegan con la migración 20270101110000; sin ella la página sigue funcionando.
+ */
+export const pendingRewardsSchema = z
+  .array(z.object({ reward_description: z.string(), earned_at: z.string() }).transform((r) => ({ description: r.reward_description, earnedAt: r.earned_at })))
+  .default([]);
+
 /** Contrato de `get_my_card()`: se valida la respuesta del servidor antes de usarla. */
 export const historyEntrySchema = z.object({
   id: z.uuid(),
@@ -19,6 +27,7 @@ export const myCardSchema = z.discriminatedUnion("ok", [
       public_serial: z.string(),
       stamps_balance: z.number().int().nonnegative(),
       rewards_balance: z.number().int().nonnegative(),
+      version: z.number().int().nullable().default(null),
     }),
     customer: z.object({
       display_name: z.string().nullable(),
@@ -33,8 +42,11 @@ export const myCardSchema = z.discriminatedUnion("ok", [
         reward_description: z.string(),
         reward_cap_kind: z.enum(["min_eligible_item_in_completing_ticket", "fixed"]),
         reward_cap_max_cents: z.number().int().nullable(),
+        stamps_per_purchase: z.number().int().positive().nullable().default(null),
+        max_earns_per_day: z.number().int().positive().nullable().default(null),
       })
       .nullable(),
+    pending_rewards: pendingRewardsSchema,
     history: z.array(historyEntrySchema),
   }),
   z.object({ ok: z.literal(false), code: z.string() }),
@@ -56,7 +68,7 @@ export function describeHistoryEntry(e: HistoryEntry): { title: string; detail: 
       return { title: "Movimiento corregido", detail: "Se anuló un registro anterior", tone: "neutral" };
     case "manual_adjustment":
       return {
-        title: e.stamps_delta > 0 ? `Ajuste: +${e.stamps_delta} sellos` : `Ajuste: ${e.stamps_delta} sellos`,
+        title: `Ajuste: ${e.stamps_delta > 0 ? "+" : ""}${e.stamps_delta} ${Math.abs(e.stamps_delta) === 1 ? "sello" : "sellos"}`,
         detail: "Realizado por el negocio",
         tone: e.stamps_delta > 0 ? "positive" : "neutral",
       };

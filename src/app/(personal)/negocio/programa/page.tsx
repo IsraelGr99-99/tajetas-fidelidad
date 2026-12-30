@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Notice } from "@/components/staff/OperationParts";
 import { SectionNav } from "@/components/staff/SectionNav";
 import { DEFAULT_CARD_THEME } from "@/domain/loyalty/branding";
+import { describeStampRule, stampsText } from "@/domain/loyalty/stamps";
 import { readBusinessProfile } from "@/lib/customer/business";
 import { formatDateTime, formatMxn } from "@/lib/format";
 import { requireCapability } from "@/lib/staff/session";
@@ -77,8 +78,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
               {current.name}
             </h2>
             <p className="mt-2 leading-7 text-crema/85">
-              {current.stamps_required} compras elegibles = {current.reward_description.toLowerCase()}. {current.stamps_per_purchase} sello(s) por
-              compra, espera de {Math.round(current.min_seconds_between_earns / 60)} min, máximo {current.max_earns_per_day} al día. Tope:{" "}
+              Al juntar {stampsText(current.stamps_required)}: {current.reward_description}. {describeStampRule(current.stamps_per_purchase)}. Espera de {Math.round(current.min_seconds_between_earns / 60)} min, máximo {current.max_earns_per_day} al día. Tope:{" "}
               {current.reward_cap_kind === "fixed"
                 ? formatMxn(current.reward_cap_max_cents ?? 0)
                 : `producto elegible más barato del ticket${current.reward_cap_max_cents ? `, máximo ${formatMxn(current.reward_cap_max_cents)}` : ""}`}
