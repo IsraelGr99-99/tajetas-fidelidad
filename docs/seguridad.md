@@ -56,6 +56,18 @@ Hallazgos H-07 (parte técnica), H-19 y H-20 de la auditoría del 18/12/2026:
 
 Pruebas: `tests/db/enrollment-closed.test.ts`, `src/lib/security/deployment.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts`.
 
+## Imágenes y Storage (2026-12-30, ADR-037)
+
+**H-14 · Subida directa a Storage.** Owner/admin podía subir a `business-logos` y `product-photos` con su sesión, sin pasar por la validación de la app, y se guardaba el archivo original con sus metadatos. Ahora:
+
+- La app rehace cada imagen con `sharp`: sale un PNG (logotipo) o WebP (foto) nuevo, sin EXIF, GPS ni datos añadidos. Rechaza SVG, animadas, archivos dañados, más de 2 MB y más de 25 megapíxeles.
+- Solo `service_role` escribe en esos buckets, tras verificar rol, `aal2` y pertenencia con la sesión del usuario. Políticas restrictivas niegan la escritura a `anon` y `authenticated` aunque se agregue otra política permisiva.
+- **El hueco se cierra al aplicar `20261231100000_storage_solo_servidor.sql`**, no solo con publicar la app.
+- Las imágenes subidas antes conservan sus metadatos hasta que se vuelvan a subir.
+- `sharp` es código nativo que procesa archivos no confiables: actualízalo cuando publique un aviso de seguridad.
+
+Pruebas: `src/lib/images/sanitize.test.ts`, `src/actions/image-upload.test.ts`, `tests/db/storage.test.ts`.
+
 ## Controles vigentes
 
 | Amenaza | Control | Verificación |
@@ -70,6 +82,7 @@ Pruebas: `tests/db/enrollment-closed.test.ts`, `src/lib/security/deployment.test
 | Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile en Supabase Auth (activar), exigido en el build con `REQUIRE_CAPTCHA=true`; límite por dispositivo que falla cerrado sin IP de confianza | `staff-login.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts` |
 | Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna solo modificable por `service_role` | `enrollment-closed.test.ts` |
 | XSS | CSP con nonce y `strict-dynamic`; sin HTML de usuarios; el QR es SVG generado en el servidor | `landing.spec.ts` (sin violaciones de CSP) |
+| Archivos maliciosos o con datos personales en imágenes | Imagen rehecha en el servidor; escritura en Storage solo con `service_role`; tipos permitidos por bucket | `sanitize.test.ts`, `image-upload.test.ts`, `storage.test.ts` |
 | Clickjacking y sniffing | `frame-ancestors 'none'`, `nosniff`, HSTS | `landing.spec.ts` |
 | Alteración del historial | Triggers append-only (ledger, auditoría, versiones de campaña) para los roles de la app | `security.test.ts` |
 | Fuga de PII | El barista ve contacto enmascarado; la auditoría no guarda tokens ni búsquedas; Google no recibe contacto | `security.test.ts`, `wallet.test.ts` |

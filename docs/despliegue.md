@@ -17,7 +17,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `NEXT_PUBLIC_PHONE_AUTH_ENABLED` | `false` | no |
 | `NEXT_PUBLIC_SUPABASE_URL` | la de tu proyecto | no |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | no |
-| `SUPABASE_SECRET_KEY` | `sb_secret_…` | **sí** |
+| `SUPABASE_SECRET_KEY` | `sb_secret_…`. Sin ella no se pueden subir ni quitar logotipos y fotos (ADR-037) | **sí** |
 | `PURCHASE_REFERENCE_PEPPER` | genera uno **nuevo** y no lo cambies después | **sí** |
 | `GOOGLE_WALLET_ISSUER_ID` | el de tu emisor | no |
 | `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64` | solo si ya tienes una cuenta de servicio configurada; de lo contrario, deja Wallet como no configurado | **sí** |
@@ -53,6 +53,11 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   7. Pruebas automáticas (Playwright): Cloudflare recomienda sus llaves de prueba (`1x00000000000000000000AA` y el secreto `1x0000000000000000000000000000000AA`) en un proyecto de Supabase de pruebas, no en el de producción.
 - **Authentication → Multi-Factor:** confirma que TOTP está habilitado. Después, en `/cuenta`, activa tu verificación en dos pasos como propietario.
 - **MFA obligatoria (`20261218100000_mfa_obligatoria.sql`, ADR-032):** antes de aplicar esta migración en producción, **cada owner/admin real debe tener su TOTP inscrito** (en `/cuenta` → *Verificación en dos pasos*). Quien no lo tenga no queda bloqueado, pero en su siguiente ingreso será redirigido a `/cuenta/verificacion` para inscribirlo y no podrá usar la consola (ni barra ni caja) hasta terminar. Revisa en Authentication → Users que cada owner/admin tenga un factor verificado. La inscripción en el primer ingreso es el punto débil: si alguien ya tuviera la contraseña de una cuenta sin factor, podría inscribir el suyo. Manager y barista no cambian.
+- **Imágenes solo desde el servidor (`20261231100000_storage_solo_servidor.sql`, ADR-037):** aquí el orden es **primero la app y después la migración**. La app nueva sube con `SUPABASE_SECRET_KEY` y funciona con las políticas anteriores; la app anterior sube con la sesión del usuario y dejaría de poder hacerlo.
+  1. Confirma que `SUPABASE_SECRET_KEY` está definida y publica la app.
+  2. Sube un logotipo y una foto de prueba. Esto también comprueba que `sharp` funciona en el hosting. Si aparece “El servidor no puede procesar imágenes”, falta su binario: instala con `npm ci` en el propio servidor, sin `--omit=optional`.
+  3. Aplica la migración tras un respaldo y repite la prueba. No la dejes pendiente: hasta aplicarla, un owner/admin todavía puede subir directo a Storage.
+  4. Para volver a la versión anterior de la app, revierte antes la migración (pasos en su encabezado).
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo; `db push` no ejecuta el seed. Para el proyecto de pruebas actual, aplica `20261030120000_demo_catalog.sql` solo tras un respaldo nuevo de esquema y datos y la revisión del `dry-run` como indica [demo pública](demo-publica.md). No uses `db reset` remoto ni sustituyas datos existentes. El negocio debe seguir marcado `is_demo = true` mientras se muestren estos datos.
@@ -72,6 +77,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - [ ] Registro de cliente con código por correo; el QR aparece en `/c/<slug>/tarjeta`.
 - [ ] Migración `20261218110000_alta_clientes_por_negocio.sql` aplicada tras un respaldo. No abre ningún negocio: ábrelo a mano cuando su aviso de privacidad esté aprobado ([personalizar un negocio](personalizar-negocio.md)).
 - [ ] Migración `20261222110000_marca_por_negocio.sql` aplicada **antes** de publicar esta versión de la app: las páginas `/c/<slug>` leen sus columnas y sin ellas muestran un error.
+- [ ] Migración `20261231100000_storage_solo_servidor.sql` aplicada **después** de publicar esta versión de la app, con un logotipo y una foto subidos antes y después.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.

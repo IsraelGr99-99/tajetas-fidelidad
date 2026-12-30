@@ -88,9 +88,10 @@ describe.each(["owner", "admin"] as const)("%s sin aal2 no administra", (role) =
 
     await db.enrollMfa(staff.userId);
     expect((await db.as(staff.userId, others, [IDS.business, staff.userId], "aal2")).length).toBeGreaterThan(0);
+    // Con aal2 tampoco: desde ADR-037 solo el servidor escribe imágenes.
     await expect(
       db.as(staff.userId, "insert into storage.objects (bucket_id, name) values ('business-logos', $1)", [`${IDS.business}/mfa.png`], "aal2"),
-    ).resolves.toEqual([]);
+    ).rejects.toThrow(/row-level security/);
   });
 
   test("get_staff_context indica si falta inscribir el factor o solo confirmar el código", async () => {

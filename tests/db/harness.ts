@@ -64,9 +64,9 @@ create function storage.foldername(p_name text) returns text[] language sql immu
   select string_to_array(regexp_replace(p_name, '/[^/]*$', ''), '/')
 $$;
 alter table storage.objects enable row level security;
-grant usage on schema storage to authenticated;
-grant select, insert, delete on storage.objects to authenticated;
-grant execute on function storage.foldername(text) to authenticated;
+grant usage on schema storage to anon, authenticated, service_role;
+grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 `;
 
 export const IDS = {
