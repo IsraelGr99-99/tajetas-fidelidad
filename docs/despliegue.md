@@ -71,6 +71,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
      create policy branches_public_read on public.branches for select to anon, authenticated using (active);
      ```
      Para deshacer también las políticas por conjunto, sigue el encabezado de la migración.
+- **Recompensas y sellos visibles (`20270101110000_recompensas_y_sellos_visibles.sql`, ADR-040):** se aplica junto con la anterior, después de publicar la app. Sin ella, la app nueva da sellos y canjes con normalidad, pero no anuncia cantidades ni lista las recompensas ganadas (comprobado en Supabase local).
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo; `db push` no ejecuta el seed. Para el proyecto de pruebas actual, aplica `20261030120000_demo_catalog.sql` solo tras un respaldo nuevo de esquema y datos y la revisión del `dry-run` como indica [demo pública](demo-publica.md). No uses `db reset` remoto ni sustituyas datos existentes. El negocio debe seguir marcado `is_demo = true` mientras se muestren estos datos.
