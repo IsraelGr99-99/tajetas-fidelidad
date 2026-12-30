@@ -48,7 +48,8 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   // invitaciones (correo verificado) y recarga.
   if (context.memberships.length === 0 || context.pending_invitations) {
     const { data: claim } = await supabase.rpc("claim_staff_invitations");
-    if (claim?.ok && Number(claim.claimed) > 0) context = await fetchContext();
+    // Aunque `claimed` sea 0: otra petición simultánea pudo aceptarlas primero.
+    if (claim?.ok) context = await fetchContext();
     if (!context.ok) return { status: "anonymous" };
   }
 
