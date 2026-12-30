@@ -239,3 +239,16 @@ Atiende el hallazgo H-14. Sustituye la parte de subida de ADR-023 y ADR-025: own
 - **Orden de despliegue:** primero la app y luego la migración. La app nueva funciona con las políticas anteriores; la app anterior no puede subir ni borrar con las nuevas. El hueco queda cerrado al aplicar la migración, no al publicar la app.
 - **Límite conocido:** las imágenes subidas antes no se rehacen. Para quitar sus metadatos hay que volver a subirlas.
 - Pruebas: `src/lib/images/sanitize.test.ts`, `src/actions/image-upload.test.ts` y `tests/db/storage.test.ts`.
+
+## 2026-12-31 · ADR-038 Panel de plataforma para poner en marcha negocios sin SQL
+- **Problema.** Crear un negocio real, invitar a su dueño, abrir su registro o cambiar su enlace exigía SQL. Israel (iautomexa) necesita hacerlo desde la app sin entrar a los datos de cada negocio.
+- **Identidad.** `private.platform_admins` (`20261231110000_panel_plataforma.sql`), sin permisos para ningún rol de la app; se llena solo por SQL. Se descartó un rol en `staff_members` (lo volvería miembro y RLS le abriría los clientes) y un dato en `user_metadata` (lo edita el usuario) o el correo (cambia de dueño). `private.is_platform_admin()` reutiliza `private.mfa_satisfied()`: `aal2` y factor verificado.
+- **Alcance.** Nueve RPC `security definer` con `search_path = ''`, solo para `authenticated`, con límite de uso y auditoría. Devuelven conteos, nunca clientes, tarjetas, movimientos ni personal. No se cambió ninguna política RLS.
+- **Dueño.** Se reutilizan `staff_invitations` y `claim_staff_invitations`. `invite_staff` no cambia: el admin de un negocio sigue sin poder invitar owners. El panel solo gestiona la invitación mientras no hay dueño activo, y no permite invitar a un administrador de plataforma. «Reenviar» es revocar y crear otra: la app no manda el correo, y la pantalla lo dice.
+- **Registro.** Sustituye la parte de ADR-033 que lo dejaba solo en SQL. Abrir exige responsable, domicilio y correo de privacidad, y una confirmación explícita de revisión por un abogado, que queda en `audit_log`. Cerrar no pide nada más.
+- **Enlace.** Cambia solo sin tarjetas (de cualquier estado). No hay redirección desde el enlace anterior.
+- **App.** `requirePlatformAdmin()` protege el layout, cada página y cada acción: sin sesión, al acceso; quien no administra, 404; sin segundo paso, a `/plataforma/verificacion`, que reutiliza `MfaSetup` y `MfaChallenge`. Esa ruta existe porque `/cuenta/verificacion` exige ser personal. `/entrar`, `/sin-acceso` y `requireStaff()` llevan al panel a un administrador sin membresía. Si `get_platform_context` falla, el personal entra igual y el panel muestra un error.
+- **Invitaciones a quien ya es personal.** Antes solo se reclamaban sin ninguna membresía; `get_staff_context()` avisa ahora si hay una pendiente.
+- **QR.** `qrcode` (ya instalado) genera en el servidor SVG y PNG de 1200 px con corrección Q y margen de 4 módulos, en negro sobre blanco. Contiene solo el enlace público. Lo comparten el panel y `/negocio/marca`, con un cartel para imprimir.
+- **Orden de despliegue:** primero la migración y después la app; luego nombrar al administrador (`docs/seguridad.md`). La versión anterior de la app funciona con la migración aplicada.
+- No hay cobros ni planes, y el panel no los menciona. No hay dependencias nuevas.

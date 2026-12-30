@@ -1,0 +1,99 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { ActionState } from "@/actions/management";
+import { createBusinessSchema, ownerSchema, platformErrorMessage, slugSchema } from "@/domain/platform/business";
+import { PLATFORM_PATH } from "@/domain/staff/routes";
+import { requirePlatformAdmin } from "@/lib/platform/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/**
+ * Acciones del panel de plataforma. Aceptan POST directo, así que cada una vuelve a
+ * exigir al administrador con segundo paso, y la RPC decide otra vez sobre el negocio.
+ */
+type Result = { ok: true; data: Record<string, unknown> } | { ok: false; state: ActionState };
+
+const fail = (message: string, fieldErrors?: Record<string, string>): ActionState => ({ ok: false, message, fieldErrors });
+
+function fromZod(error: z.ZodError): ActionState {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of error.issues) fieldErrors[String(issue.path[0] ?? "form")] ??= issue.message;
+  return fail("Revisa los campos marcados.", fieldErrors);
+}
+
+async function call(fn: string, args: Record<string, unknown>): Promise<Result> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, state: fail("El servicio no está configurado.") };
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) return { ok: false, state: fail("No se pudo contactar al servidor. Intenta de nuevo.") };
+  if (!data?.ok) return { ok: false, state: { ...fail(platformErrorMessage(data?.code)), fieldErrors: data?.code === "slug_taken" ? { slug: platformErrorMessage("slug_taken") } : undefined } };
+  return { ok: true, data };
+}
+
+async function change(fn: string, args: Record<string, unknown>, success: string): Promise<ActionState> {
+  const result = await call(fn, args);
+  // También tras un rechazo: suele significar que la página mostraba un estado viejo.
+  revalidatePath(PLATFORM_PATH, "layout");
+  return result.ok ? { ok: true, message: success } : result.state;
+}
+
+const businessId = (formData: FormData) => z.uuid().safeParse(formData.get("businessId"));
+const INVALID = fail("Solicitud inválida. Actualiza la página.");
+
+export async function createBusinessAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const parsed = createBusinessSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return fromZod(parsed.error);
+  const d = parsed.data;
+  const result = await call("platform_create_business", {
+    p_name: d.name, p_slug: d.slug, p_branch_name: d.branchName, p_stamps_required: d.stampsRequired,
+    p_reward_description: d.rewardDescription, p_owner_name: d.ownerName, p_owner_email: d.ownerEmail,
+  });
+  if (!result.ok) return result.state;
+  revalidatePath(PLATFORM_PATH, "layout");
+  redirect(`${PLATFORM_PATH}/negocios/${z.uuid().parse(result.data.business_id)}?nuevo=1`);
+}
+
+export async function reissueOwnerInvitationAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  if (!id.success) return INVALID;
+  const parsed = ownerSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return fromZod(parsed.error);
+  return change("platform_reissue_owner_invitation", { p_business_id: id.data, p_owner_name: parsed.data.ownerName, p_owner_email: parsed.data.ownerEmail },
+    `Invitación vigente para ${parsed.data.ownerEmail}. Envíale el mensaje con las instrucciones.`);
+}
+
+export async function revokeOwnerInvitationAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  if (!id.success) return INVALID;
+  return change("platform_revoke_owner_invitation", { p_business_id: id.data }, "Invitación revocada. Ese correo ya no puede entrar a este negocio.");
+}
+
+export async function setEnrollmentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  const open = z.enum(["true", "false"]).safeParse(formData.get("open"));
+  if (!id.success || !open.success) return INVALID;
+  return change("platform_set_enrollment", { p_business_id: id.data, p_open: open.data === "true", p_legal_reviewed: formData.get("legalReviewed") === "on" },
+    open.data === "true" ? "Registro abierto. Tu confirmación quedó en la auditoría." : "Registro cerrado. Las tarjetas existentes no se borran.");
+}
+
+export async function changeSlugAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  if (!id.success) return INVALID;
+  const slug = slugSchema.safeParse(formData.get("slug") ?? "");
+  if (!slug.success) return fail("Revisa el enlace.", { slug: slug.error.issues[0].message });
+  return change("platform_change_slug", { p_business_id: id.data, p_slug: slug.data }, "Enlace actualizado. Descarga otra vez el código QR: el anterior ya no funciona.");
+}
+
+export async function clearDemoAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  if (!id.success) return INVALID;
+  return change("platform_clear_demo", { p_business_id: id.data }, "Listo: este negocio ya no se muestra como demostración.");
+}

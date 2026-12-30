@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { safeNextPath } from "@/domain/staff/routes";
+import { PLATFORM_PATH, isPlatformPath, safeNextPath } from "@/domain/staff/routes";
+import { isPlatformAdmin } from "@/lib/platform/session";
 import { getStaffSession } from "@/lib/staff/session";
 import { ProductScreen } from "@/components/marketing/ProductScreen";
 import { LoginForm } from "./LoginForm";
@@ -15,8 +16,11 @@ const CONTACT = "https://iautomexa.com/contacto/";
 export default async function StaffLoginPage({ searchParams }: { searchParams: Promise<{ siguiente?: string; salida?: string }> }) {
   const params = await searchParams;
   const next = safeNextPath(params.siguiente);
+  // Antes que la sesión de personal: esa puede pedir elegir negocio, y el panel no lo necesita.
+  if (isPlatformPath(next.split(/[?#]/)[0]) && (await isPlatformAdmin())) redirect(next);
   const session = await getStaffSession();
   if (session.status === "staff") redirect(next);
+  if (session.status === "no_access" && (await isPlatformAdmin())) redirect(PLATFORM_PATH);
 
   return <div className={`${styles.page} console-shell`}>
     <div className={styles.aurora} aria-hidden="true"><i /><i /><i /></div>

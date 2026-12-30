@@ -33,6 +33,7 @@ Decisión clave: las reglas viven en PostgreSQL porque acreditar/canjear exige *
 | `ledger_events` | `earn`, `reward_issued`, `redeem`, `reverse`, `manual_adjustment` | **append-only** |
 | `scan_tokens` | Hash de códigos QR temporales (≤10 min, un uso) | consumo atómico |
 | `nfc_devices` | Identificador público del sello físico → sucursal | editable por admin |
+| `private.platform_admins` | Quién administra la plataforma (ADR-038) | solo por SQL directo |
 | `audit_log` | Accesos, rechazos y cambios administrativos | **append-only** |
 
 Saldos: `stamps_balance = Σ stamps_delta` y `rewards_balance = Σ rewards_delta`. `private.verify_card_projection(card_id)` comprueba que la proyección coincide con el ledger.
@@ -65,6 +66,24 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 | `my_card_status(card, token_hash?)` | dueño de la tarjeta | — | versión, saldos, estado del QR, último movimiento |
 | `staff_catalog(business)` | personal | — | catálogo por popularidad (sin costos) |
 | `admin_catalog` / `upsert_product_variant` / `bulk_upsert_product_variants` | admin, owner | hasta 1000 renglones | catálogo de administración; el costo guardado ya no se edita ni se muestra |
+
+### Panel de plataforma (ADR-038)
+
+Solo para quien está activo en `private.platform_admins`, con `aal2` y factor verificado. Rechazos comunes: `not_authenticated`, `mfa_required`, `forbidden`, `rate_limited`, `not_found`, `invalid_request`.
+
+| Función | Éxito | Rechazos propios |
+|---|---|---|
+| `get_platform_context()` (cualquier sesión) | `is_admin`, `mfa_pending`, `mfa_enrolled` | — |
+| `platform_list_businesses(search?, limit, offset)` | `total` y negocios con conteos; máximo 50 por página | — |
+| `platform_get_business(business)` | configuración, programa, invitación y conteos | — |
+| `platform_create_business(name, slug, branch, stamps, reward, owner_name, owner_email)` | `business_id`, `slug`; crea negocio, sucursal, programa e invitación en una transacción | `slug_taken`, `owner_is_platform_admin` |
+| `platform_reissue_owner_invitation(business, name, email)` | invitación nueva; revoca la anterior | `owner_exists`, `owner_is_platform_admin`, `staff_exists`, `invitation_exists` |
+| `platform_revoke_owner_invitation(business)` | — | `owner_exists`, `invitation_closed` |
+| `platform_set_enrollment(business, open, legal_reviewed)` | — | `privacy_incomplete`, `legal_review_required` |
+| `platform_change_slug(business, slug)` | `slug`, `previous_slug` | `has_cards`, `slug_taken` |
+| `platform_clear_demo(business)` | — | — |
+
+`get_staff_context()` agrega `pending_invitations: true` si la persona ya es personal de un negocio y la invitaron a otro; la app reclama entonces la invitación.
 
 ### Módulos retirados (ADR-035)
 

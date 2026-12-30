@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MfaGate } from "@/components/staff/MfaGate";
 import { safeNextPath } from "@/domain/staff/routes";
 import { requireStaff } from "@/lib/staff/session";
-import { MfaGate } from "./MfaGate";
 
 export const metadata: Metadata = { title: "Verificación en dos pasos" };
 

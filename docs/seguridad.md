@@ -50,7 +50,7 @@ El auditor volvió a revisar los commits de corrección:
 
 Hallazgos H-07 (parte técnica), H-19 y H-20 de la auditoría del 18/12/2026:
 
-- **H-07 · Alta de clientes por negocio.** La decide `businesses.customer_enrollment_open` (falso por defecto) dentro de las RPC `enroll_customer`, `enroll_customer_with_birthday` y `reactivate_my_customer_account`, que responden `enrollment_closed` si está cerrada. Llamarlas directo con la llave publicable ya no salta el cierre. Solo `service_role` o una migración pueden abrirla. La UI lo traduce como “Este negocio todavía no acepta registros de clientes”. Pendiente: aviso de privacidad versionado por negocio.
+- **H-07 · Alta de clientes por negocio.** La decide `businesses.customer_enrollment_open` (falso por defecto) dentro de las RPC `enroll_customer`, `enroll_customer_with_birthday` y `reactivate_my_customer_account`, que responden `enrollment_closed` si está cerrada. Llamarlas directo con la llave publicable ya no salta el cierre. Solo `service_role`, una migración o, desde ADR-038, el administrador de la plataforma pueden abrirla. La UI lo traduce como “Este negocio todavía no acepta registros de clientes”. Pendiente: aviso de privacidad versionado por negocio.
 - **H-19 · IP de confianza.** En producción estricta (`NODE_ENV=production` sin `CI` ni `E2E`), si `TRUSTED_IP_HEADER` falta o la cabecera no llega, `checkStaffCodeAction` rechaza la solicitud con un mensaje genérico. Ya no agrupa a todos en el cubo `desconocido`. El nombre de la cabecera se valida con zod en `src/lib/env.ts`. **Nunca** definas `CI` ni `E2E` en el hosting: desactivan esta regla. Elige una cabecera que el proxy del hosting **reescriba** siempre; una que el navegador pueda enviar (`x-forwarded-for` sin proxy que la limpie) es falsificable.
 - **H-20 · CAPTCHA obligatorio.** Con `REQUIRE_CAPTCHA=true`, `next build` y el arranque del servidor fallan si falta `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. El control real es el CAPTCHA activado en **Supabase Auth** (Attack Protection), que valida el token en cada petición de Auth. El filtro `checkStaffCodeAction` es **experiencia de uso, no una barrera**: con la llave publicable cualquiera puede llamar `signInWithOtp({shouldCreateUser:true})` directo, y solo el CAPTCHA de Supabase y sus límites lo frenan.
 
@@ -68,6 +68,37 @@ Pruebas: `tests/db/enrollment-closed.test.ts`, `src/lib/security/deployment.test
 
 Pruebas: `src/lib/images/sanitize.test.ts`, `src/actions/image-upload.test.ts`, `tests/db/storage.test.ts`.
 
+## Administrador de la plataforma (2026-12-31, ADR-038)
+
+Quien opera Loyalty (iautomexa) da de alta negocios en `/plataforma`. No es el rol `admin` de un negocio ni pertenece a ninguno.
+
+**Nombrar al primero.** La persona debe tener ya su cuenta en Supabase (Authentication → Users) con el correo confirmado. En el SQL Editor:
+
+```sql
+insert into private.platform_admins (user_id)
+select id from auth.users
+where lower(email) = lower('<correo>') and email_confirmed_at is not null
+on conflict (user_id) do update set active = true
+returning user_id;
+```
+
+Debe devolver **exactamente una fila**; si no devuelve ninguna, la cuenta no existe o no confirmó su correo. Después entra a `/plataforma`, que le pedirá activar la verificación en dos pasos: hazlo de inmediato, porque hasta entonces quien tenga acceso a ese correo podría inscribir su propio teléfono.
+
+Para retirarlo (surte efecto en la siguiente petición):
+
+```sql
+update private.platform_admins set active = false where user_id = '<uuid>';
+```
+
+- La tabla vive en `private`, sin permisos para `anon`, `authenticated` ni `service_role`. El permiso no sale del correo ni de `user_metadata`. Altas, bajas y cambios quedan en `audit_log` (`platform.admin_change`).
+- Cada RPC exige estar en la tabla, activo, con sesión `aal2` y factor verificado, y tiene límite de uso. La app lo comprueba otra vez en cada página y acción; `proxy.ts` solo redirige a quien no tiene sesión. Los demás reciben 404.
+- **No ve datos de clientes.** Las RPC devuelven conteos y la configuración del negocio. Sí ve el correo de la invitación que él mismo creó y los datos de privacidad, que son públicos. Por RLS no lee clientes, tarjetas, movimientos ni personal.
+- No puede invitarse a sí mismo como dueño (`owner_is_platform_admin`). Usa para esto una cuenta distinta de la de cualquier negocio.
+- Este límite es de la app: quien además tenga acceso al SQL Editor de Supabase puede leer todo.
+- Después de abrir el registro, el dueño todavía puede vaciar sus datos de privacidad. El panel lo avisa, pero no cierra el registro solo.
+
+Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tests/e2e/staff-auth.spec.ts`.
+
 ## Controles vigentes
 
 | Amenaza | Control | Verificación |
@@ -80,7 +111,8 @@ Pruebas: `src/lib/images/sanitize.test.ts`, `src/actions/image-upload.test.ts`, 
 | Fraude interno | Sin auto-acreditación; acreditar sin QR exige gerente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
 | Robo de credenciales de administración | MFA TOTP obligatoria: owner/admin sin `aal2` + factor verificado no tienen rol en la base (RPC, RLS, Storage, barra y caja) | `mfa.test.ts`, `audit-fixes.test.ts` |
 | Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile en Supabase Auth (activar), exigido en el build con `REQUIRE_CAPTCHA=true`; límite por dispositivo que falla cerrado sin IP de confianza | `staff-login.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts` |
-| Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna solo modificable por `service_role` | `enrollment-closed.test.ts` |
+| Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna modificable solo por `service_role` o `platform_set_enrollment`, que exige datos de privacidad y confirmación legal auditada | `enrollment-closed.test.ts`, `plataforma.test.ts` |
+| Abuso del panel de plataforma | Tabla privada, `aal2` + factor, 404 para los demás, solo conteos, límites y auditoría de cada cambio | `plataforma.test.ts`, `session.test.ts` |
 | XSS | CSP con nonce y `strict-dynamic`; sin HTML de usuarios; el QR es SVG generado en el servidor | `landing.spec.ts` (sin violaciones de CSP) |
 | Archivos maliciosos o con datos personales en imágenes | Imagen rehecha en el servidor; escritura en Storage solo con `service_role`; tipos permitidos por bucket | `sanitize.test.ts`, `image-upload.test.ts`, `storage.test.ts` |
 | Clickjacking y sniffing | `frame-ancestors 'none'`, `nosniff`, HSTS | `landing.spec.ts` |
