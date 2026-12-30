@@ -28,9 +28,10 @@ describe("acceso anónimo", () => {
     },
   );
 
-  test("anon solo ve datos públicos del negocio", async () => {
-    const rows = await db.as<{ slug: string }>(null, "select slug from public.businesses order by slug");
-    expect(rows.map((r) => r.slug)).toContain("negocio-ejemplo");
+  test("anon obtiene un negocio por enlace exacto, pero no lee la tabla (ADR-039)", async () => {
+    expect(await db.rpc(null, "get_public_business", ["negocio-ejemplo"])).toMatchObject({ ok: true });
+    await expect(db.as(null, "select slug from public.businesses")).rejects.toThrow(/permission denied/);
+    await expect(db.as(null, "select name from public.branches")).rejects.toThrow(/permission denied/);
   });
 
   test.each(["record_earn", "redeem_reward", "get_my_card", "adjust_stamps", "create_demo_business"])("anon no puede ejecutar %s", async (fn) => {

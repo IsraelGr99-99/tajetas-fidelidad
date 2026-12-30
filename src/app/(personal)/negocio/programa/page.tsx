@@ -34,7 +34,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
   const requestedPage = typeof rawPage === "string" && /^[1-9]\d{0,3}$/.test(rawPage) ? Number(rawPage) : 1;
   const { membership } = await requireCapability("manage_campaigns");
   const supabase = await createSupabaseServerClient();
-  const profile = supabase ? await readBusinessProfile(supabase, { id: membership.business_id }).catch(() => null) : null;
+  const profile = supabase ? await readBusinessProfile(supabase, membership.business_id).catch(() => null) : null;
   const theme = profile?.theme ?? { ...DEFAULT_CARD_THEME, businessName: membership.business_name };
   const campaign = await supabase?.from("campaigns").select("id, name").eq("business_id", membership.business_id).eq("is_active", true).maybeSingle();
   const versions = campaign?.data

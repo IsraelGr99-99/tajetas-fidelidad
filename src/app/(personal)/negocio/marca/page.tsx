@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Marca y textos" };
 export default async function BrandPage() {
   const { membership } = await requireCapability("manage_campaigns");
   const supabase = await createSupabaseServerClient();
-  const profile = supabase ? await readBusinessProfile(supabase, { id: membership.business_id }).catch(() => null) : null;
+  const profile = supabase ? await readBusinessProfile(supabase, membership.business_id).catch(() => null) : null;
   const paths = customerPaths(membership.business_slug);
 
   return (
