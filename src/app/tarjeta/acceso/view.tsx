@@ -14,16 +14,20 @@ import styles from "./page.module.css";
 
 export async function CustomerAccessView({ businessSlug, searchParams }: { businessSlug: string; searchParams: Promise<{ salida?: string; eliminada?: string; desactivada?: string }> }) {
   const { salida, eliminada, desactivada } = await searchParams;
-  const [session, { theme, enrollmentOpen }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
+  const [session, { theme, enrollmentOpen, program }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
   const paths = customerPaths(businessSlug);
   if (session.status === "enrolled") redirect(paths.card);
 
   const completing = session.status === "not_enrolled";
   const disabled = session.status === "disabled";
+  // Sin altas nuevas, pero quien ya tiene tarjeta siempre puede entrar a verla.
+  const noSignups = program !== "open" && !disabled;
 
-  const title = disabled ? "Tu tarjeta está desactivada" : completing ? "Completa tu tarjeta" : "Entra o crea tu tarjeta";
+  const title = disabled ? "Tu tarjeta está desactivada" : noSignups ? (completing ? "Todavía no tienes tarjeta aquí" : "Entra a tu tarjeta") : completing ? "Completa tu tarjeta" : "Entra o crea tu tarjeta";
   const description = disabled
     ? "Puedes volver a activarla. Tus sellos y recompensas siguen guardados."
+    : noSignups
+      ? completing ? "Por ahora este programa no acepta tarjetas nuevas." : "Por ahora no hay tarjetas nuevas. Si ya tienes la tuya, entra con el código que te enviaremos."
     : completing
       ? "Ya verificamos tu contacto. Confirma tus preferencias para terminar."
       : "El mismo acceso sirve para crear tu tarjeta o volver a entrar. Solo necesitas un código; no hay contraseñas.";
@@ -66,7 +70,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
           <div className={styles.formCard}>
             <div className={styles.formTop}>
               <span className={styles.formIcon} aria-hidden="true">✦</span>
-              <p>{disabled ? "REACTIVAR TARJETA" : completing ? "UN ÚLTIMO PASO" : "ACCESO CON CÓDIGO"}</p>
+              <p>{disabled ? "REACTIVAR TARJETA" : completing && !noSignups ? "UN ÚLTIMO PASO" : "ACCESO CON CÓDIGO"}</p>
             </div>
             <h1 id="access-title">{title}</h1>
             <p className={styles.description}>{description}</p>
@@ -82,7 +86,8 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
                 <p role="status" className={styles.unavailable}><strong>Registro cerrado.</strong> Este negocio todavía no abre su programa a clientes. Vuelve a intentarlo más adelante o pregunta al personal.</p>
               ) : disabled ? <ReactivateAccount businessSlug={businessSlug} /> : completing ? (
                 <>
-                  <ProfileForm contactLabel={session.contact} businessSlug={businessSlug} businessName={theme.businessName} />
+                  {noSignups ? <p role="status" className={styles.unavailable}>Verificamos {session.contact ?? "tu contacto"} y no tiene una tarjeta de {theme.businessName}. Si usaste otro correo, entra con ese.</p>
+                    : <ProfileForm contactLabel={session.contact} businessSlug={businessSlug} businessName={theme.businessName} />}
                   <form action={customerSignOutAction.bind(null, businessSlug)} className={styles.changeContact}>
                     <button type="submit">No soy yo · usar otro correo</button>
                   </form>
@@ -90,7 +95,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               ) : <AccessFlow phoneEnabled={PHONE_AUTH_ENABLED} />}
             </div>
             {!disabled && !completing && session.status !== "not_configured" ? (
-              <p className={styles.formFoot}>Al continuar, podrás revisar el <Link href={paths.privacy}>aviso de privacidad</Link> antes de crear tu tarjeta.</p>
+              <p className={styles.formFoot}>Al continuar, podrás revisar el <Link href={paths.privacy}>aviso de privacidad</Link> {noSignups ? "" : " antes de crear tu tarjeta"}.</p>
             ) : null}
           </div>
           <div className={styles.belowForm}>

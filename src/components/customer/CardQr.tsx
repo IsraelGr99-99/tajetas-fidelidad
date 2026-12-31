@@ -6,6 +6,7 @@ import { type QrResult, issueQrAction } from "@/app/tarjeta/actions";
 import { PassportCard } from "@/components/loyalty/PassportCard";
 import { browserPage, createPollMemory, startCardPoller } from "@/domain/customer/card-polling";
 import { type CardStatus, describeCardChange } from "@/domain/customer/card-status";
+import { type ProgramState, customerNotice } from "@/domain/subscription/subscription";
 import type { CardTheme } from "@/domain/loyalty/branding";
 
 type Purpose = "identify" | "redeem";
@@ -16,6 +17,8 @@ type View =
   | { state: "celebrate"; message: string; detail: string; before: number; after: number; required: number; rewards: number; nextReward: string | null; reward: boolean }
   | { state: "paused"; purpose: Purpose }
   | { state: "confirm_redeem" }
+  /** No se suman sellos: sin código de visita; si hay recompensas y se permite, se ofrece canjear. */
+  | { state: "resting" }
   | { state: "error"; message: string };
 
 /** Renovaciones automáticas seguidas (~10 min) antes de pausar, para no agotar el límite de códigos. */
@@ -36,6 +39,7 @@ export function CardQr({
   stampsRequired,
   nextReward,
   theme,
+  program = "open",
 }: {
   cardId: string;
   /** Versión de la tarjeta con la que se dibujó la página. */
@@ -46,9 +50,10 @@ export function CardQr({
   /** Recompensa ganada que se canjea primero. */
   nextReward: string | null;
   theme: CardTheme;
+  program?: ProgramState;
 }) {
   const router = useRouter();
-  const [view, setView] = useState<View>({ state: "loading", purpose: "identify" });
+  const [view, setView] = useState<View>(program === "open" ? { state: "loading", purpose: "identify" } : { state: "resting" });
   const refreshes = useRef(0);
   // Última versión vista de la tarjeta; un cambio posterior significa un movimiento nuevo.
   const version = useRef<number | null>(cardVersion);
@@ -79,6 +84,7 @@ export function CardQr({
 
   // Al abrir: QR listo sin tocar nada (el estado inicial ya es "cargando").
   useEffect(() => {
+    if (program !== "open") return;
     let cancelled = false;
     issueQrAction({ cardId, purpose: "identify" })
       .then((r) => {
@@ -90,7 +96,7 @@ export function CardQr({
     return () => {
       cancelled = true;
     };
-  }, [cardId]);
+  }, [cardId, program]);
 
   // Sondeo del estado (ver `card-polling.ts`), cuenta regresiva y renovación.
   useEffect(() => {
@@ -163,6 +169,9 @@ export function CardQr({
     };
   }, [view, cardId, request, router, stampsRequired]);
 
+  /** Punto de partida: el código de visita, o el aviso si por ahora no se suman sellos. */
+  const goHome = () => (program === "open" ? void request("identify") : setView({ state: "resting" }));
+  const notice = customerNotice(program, rewardsAvailable);
   const isRedeem = (view.state === "ready" || view.state === "loading" || view.state === "scanned") && view.purpose === "redeem";
 
   return (
@@ -175,7 +184,7 @@ export function CardQr({
       <span aria-hidden="true" className="absolute -right-3 top-24 h-6 w-6 rounded-full bg-crema" />
       <div className="flex items-center justify-between gap-3">
         <h2 id="qr-titulo" className="text-2xl">
-          {isRedeem ? "Código para canjear" : "Muestra este código al pagar"}
+          {isRedeem ? "Código para canjear" : notice ? "Tu tarjeta" : "Muestra este código al pagar"}
         </h2>
         {view.state === "ready" ? (
           <span className="shrink-0 rounded-full bg-crema/10 px-3 py-1 text-xs font-semibold tabular-nums" aria-live="off">
@@ -205,8 +214,8 @@ export function CardQr({
             {isRedeem ? "Muéstralo cuando vayas a recibir tu recompensa." : "Cambia cada 2 minutos y solo sirve una vez."}
           </p>
           {isRedeem ? (
-            <button type="button" onClick={() => request("identify")} className="mx-auto mt-3 block text-sm text-crema/85 underline underline-offset-4">
-              Volver al código normal
+            <button type="button" onClick={goHome} className="mx-auto mt-3 block text-sm text-crema/85 underline underline-offset-4">
+              {program === "open" ? "Volver al código normal" : "Volver"}
             </button>
           ) : rewardsAvailable > 0 ? (
             <button type="button" onClick={() => setView({ state: "confirm_redeem" })} className="btn btn-primario mt-5 w-full">
@@ -220,7 +229,7 @@ export function CardQr({
         <div role="status" className="mt-5 rounded-3xl bg-crema/10 p-6 text-center">
           <p className="font-display text-2xl">Código escaneado</p>
           <p className="mt-2 text-crema/80">{view.purpose === "redeem" ? "El personal está preparando tu recompensa…" : "El personal está registrando tu visita…"}</p>
-          <button type="button" onClick={() => request("identify")} className="mt-3 min-h-11 px-3 text-sm underline underline-offset-4">
+          <button type="button" onClick={goHome} className="mt-3 min-h-11 px-3 text-sm underline underline-offset-4">
             ¿No se registró? Mostrar un código nuevo
           </button>
         </div>
@@ -241,7 +250,7 @@ export function CardQr({
             highlightFrom={view.after > view.before ? view.before : view.after}
             highlightReward={view.reward}
           />
-          <button type="button" onClick={() => request("identify")} className="btn btn-primario w-full">
+          <button type="button" onClick={goHome} className="btn btn-primario w-full">
             Listo
           </button>
         </div>
@@ -259,10 +268,22 @@ export function CardQr({
             <button type="button" onClick={() => request("redeem")} className="btn btn-primario">
               Sí, canjear
             </button>
-            <button type="button" onClick={() => request("identify")} className="btn btn-contorno">
+            <button type="button" onClick={goHome} className="btn btn-contorno">
               Ahora no
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {view.state === "resting" && notice ? (
+        <div className="mt-5">
+          <p className="font-semibold">{notice.title}</p>
+          <p className="mt-1 leading-7 text-crema/80">{notice.detail}</p>
+          {program === "redeem_only" && rewardsAvailable > 0 ? (
+            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} className="btn btn-primario mt-5 w-full">
+              Canjear mi recompensa
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -280,7 +301,7 @@ export function CardQr({
           <p role="alert" className="rounded-xl bg-crema px-4 py-3 text-sm text-alerta">
             {view.message}
           </p>
-          <button type="button" onClick={() => request("identify")} className="btn btn-contorno mt-4 w-full">
+          <button type="button" onClick={goHome} className="btn btn-contorno mt-4 w-full">
             Reintentar
           </button>
         </div>

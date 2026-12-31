@@ -22,7 +22,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
   const paths = customerPaths(businessSlug);
   if (session.status !== "enrolled") redirect(paths.access);
 
-  const { card, customer, campaign, history, pending_rewards: pendingRewards } = session.card;
+  const { card, customer, campaign, history, program, pending_rewards: pendingRewards } = session.card;
   // Lo ya ganado conserva el texto de su versión; la regla vigente solo describe lo que viene.
   const nextReward = card.rewards_balance > 0 ? (pendingRewards[0]?.description ?? null) : null;
   const wallet = await walletStatusForCard(card.id);
@@ -50,7 +50,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
       <main id="contenido" className="mx-auto max-w-3xl space-y-6 px-5 py-8 pb-16">
         {bienvenida ? (
           <p role="status" className="rounded-2xl border border-exito/30 bg-exito/5 px-5 py-4 text-exito">
-            ¡Bienvenido! Tu tarjeta está lista. Muestra tu código en tu próxima visita.
+            ¡Bienvenido! Tu tarjeta está lista.{program === "open" ? " Muestra tu código en tu próxima visita." : ""}
           </p>
         ) : null}
         {reactivada ? <p role="status" className="rounded-2xl border border-exito/30 bg-exito/5 px-5 py-4 text-exito">Tu tarjeta volvió a estar activa. Conservas tus sellos y recompensas.</p> : null}
@@ -58,11 +58,13 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
         <section aria-labelledby="saludo" className="rounded-[2rem] border border-white bg-white/85 p-6 shadow-[0_16px_45px_rgba(40,66,110,.07)] sm:p-8">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Tu espacio de fidelidad</p>
           <h1 id="saludo" className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{greeting}</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">Muestra tu código al pagar para registrar tu visita. Tus sellos y recompensas se actualizan aquí.</p>
+          <p className="mt-2 text-sm leading-6 text-slate-600">{program === "open" ? "Muestra tu código al pagar para registrar tu visita. Tus sellos y recompensas se actualizan aquí." : "Aquí siguen guardados tus sellos y recompensas."}</p>
           <div className="mt-5 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">{campaign ? `${card.stamps_balance} de ${stampsText(campaign.stamps_required)}` : stampsText(card.stamps_balance)}</span><span className="rounded-full bg-amber-50 px-3 py-1.5 font-semibold text-amber-900">{countOf(card.rewards_balance, "recompensa disponible", "recompensas disponibles")}</span></div>
         </section>
 
         <CardQr
+          key={program}
+          program={program}
           cardId={card.id}
           cardVersion={card.version}
           rewardsAvailable={card.rewards_balance}
