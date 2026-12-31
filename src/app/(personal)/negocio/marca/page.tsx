@@ -6,7 +6,9 @@ import { customerPaths } from "@/domain/customer/business-route";
 import { readBusinessProfile } from "@/lib/customer/business";
 import { requireCapability } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isPaused } from "@/domain/subscription/subscription";
 import { BrandForm } from "./BrandForm";
+import { EnrollmentSection } from "./EnrollmentSection";
 
 export const metadata: Metadata = { title: "Marca y textos" };
 
@@ -29,7 +31,7 @@ export default async function BrandPage() {
           <Link href={paths.privacy} target="_blank" className="inline-flex min-h-11 items-center">Ver mi aviso de privacidad ↗</Link>
         </p>
       </div>
-      {profile ? <><BrandForm profile={profile} /><BusinessQrPanel slug={membership.business_slug} name={profile.theme.businessName} enrollmentOpen={profile.enrollmentOpen} posterHref="/negocio/marca/cartel" /></> : <Notice tone="error" title="No se pudo leer la marca del negocio. Verifica la conexión y que la migración de marca esté aplicada." />}
+      {profile ? <><BrandForm profile={profile} /><EnrollmentSection profile={profile} isOwner={membership.role === "owner"} paused={isPaused(membership.access)} privacyHref={paths.privacy} /><BusinessQrPanel slug={membership.business_slug} name={profile.theme.businessName} enrollmentOpen={profile.enrollmentOpen} posterHref="/negocio/marca/cartel" /></> : <Notice tone="error" title="No se pudo leer la marca del negocio. Verifica la conexión y que la migración de marca esté aplicada." />}
     </div>
   );
 }

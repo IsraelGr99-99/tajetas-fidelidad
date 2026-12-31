@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { businessBrandSchema } from "@/domain/customer/business-profile";
+import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { customerPaths } from "@/domain/customer/business-route";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -29,6 +30,8 @@ export async function saveBusinessBrand(_previous: BrandState, formData: FormDat
     p_privacy_responsible: b.privacyResponsible, p_privacy_address: b.privacyAddress, p_privacy_email: b.privacyEmail,
   });
   if (!error && data?.code === "forbidden") return { ok: false, message: "Completa tu verificación en dos pasos para cambiar la marca." };
+  if (!error && data?.code === "subscription_required") return { ok: false, message: rpcErrorMessage(data.code) };
+  if (!error && data?.code === "privacy_incomplete") return { ok: false, message: "Mientras el registro de clientes esté abierto no puedes dejar vacíos el responsable, el domicilio ni el correo de privacidad." };
   if (!error && data?.code === "invalid_request") return { ok: false, message: "La base rechazó un texto. Revisa longitudes y signos." };
   if (error || !data?.ok) return { ok: false, message: "No se pudo guardar. Verifica que la migración de marca esté aplicada." };
   revalidatePath("/negocio", "layout");

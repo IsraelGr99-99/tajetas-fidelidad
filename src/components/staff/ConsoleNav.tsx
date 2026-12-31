@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-export type NavIcon = "home" | "loyalty" | "activity" | "chart" | "customers" | "campaign" | "brand" | "team" | "account" | "menu";
+export type NavIcon = "home" | "loyalty" | "activity" | "chart" | "customers" | "campaign" | "brand" | "team" | "account" | "plan" | "menu";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { label: string; items: NavItem[] };
 
@@ -18,6 +18,7 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   brand: <><path d="M4 20l4-1L19 8l-3-3L5 16l-1 4ZM14 7l3 3" /></>,
   team: <><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9" r="2" /><path d="M2 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 7 5" /></>,
   account: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  plan: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>,
   menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
 };
 
