@@ -131,7 +131,26 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 - **Permisos.** Registrarse solo agrega una membresía `owner` en el negocio nuevo; no toca las que la persona ya tenga. Un administrador de plataforma no puede registrar negocios con esa cuenta.
 - **Quién ve qué.** El owner con segundo paso ve estado y fechas; el resto del personal, solo si el programa está en pausa. El cliente nunca ve asuntos de pago. La bitácora de suscripción no aparece en la del negocio y el motivo de una suspensión tampoco se le muestra.
 - **Desactivar personal nunca depende del pago.** Tampoco que un cliente pause su cuenta o elimine sus datos.
-- **Riesgo aceptado.** En solo canje no se editan marca ni datos de privacidad: si hay que corregir el aviso, el administrador puede dar cortesía o extender la prueba.
+- En solo canje y cerrado no se edita la marca, pero el dueño sí corrige sus datos de privacidad (ADR-044).
+
+## Cobro con Stripe (2026-12-30, ADR-044)
+| Abuso | Defensa |
+|---|---|
+| Aviso falso, alterado o repetido días después | Firma sobre el cuerpo crudo, tolerancia de 5 minutos y 256 KB como máximo. Sin firma válida no se toca la base |
+| Aviso auténtico repetido, desordenado o tardío | Se registra una vez; el estado se consulta a Stripe y una respuesta vieja se descarta |
+| Abrir la confirmación sin haber pagado | No activa nada |
+| Pagar o administrar otro negocio | El negocio sale de la sesión; la base exige owner con `aal2` |
+| Cambiar precio, regreso o cliente desde el navegador | Los fija el servidor; una suscripción con otro precio no se aplica |
+| Dos suscripciones | Número de intento único, llave de idempotencia y cierre de páginas anteriores |
+| Pagar con tarjeta de prueba en producción | Avisos del otro modo se rechazan; las llaves de prueba solo sirven a los negocios anotados |
+| Activar el simulador en producción | Impide arrancar, aunque `CI` o `E2E` estén definidas |
+| Llamar a la conciliación | Secreto propio de 32 caracteres o más, comparado en tiempo constante |
+| Saturar Stripe desde la pantalla | Por negocio: 20 permisos por hora para pagar o abrir el portal, 60 consultas cada 10 minutos |
+
+- **No se guarda** número de tarjeta, correo de cobro, montos ni el contenido de los avisos. Los registros llevan solo códigos e identificadores.
+- **Llave restringida** en lugar de la secreta completa. Quien la obtenga podría cancelar suscripciones o crear páginas de pago, no ver tarjetas.
+- **El secreto de la conciliación queda visible en hPanel.** Con él solo se puede pedir una revisión, no cambiar un estado.
+- Pruebas: `cobro.test.ts`, `config.test.ts`.
 
 ## Lectura de negocios (2026-12-30, ADR-039)
 - La tabla `businesses` y sus sucursales solo las leen el personal del negocio y sus clientes. Antes, cualquiera con la llave publicable podía descargar la lista completa.

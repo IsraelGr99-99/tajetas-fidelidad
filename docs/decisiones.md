@@ -362,3 +362,65 @@ Primer paso para cobrar el servicio: cada negocio tiene una suscripción y puede
 - **Costos.** Una lectura más por escritura. En solo canje no se corrigen marca ni aviso de privacidad sin que el administrador dé cortesía o extienda la prueba.
 - **Orden de despliegue:** primero la migración y después la app. Ver `docs/despliegue.md`.
 - Pruebas: `tests/db/suscripciones.test.ts`, `tests/db/registro.test.ts`, `src/domain/subscription/subscription.test.ts`, `src/lib/signup.test.ts`, `tests/subscription-screens.test.ts` y `tests/e2e/signup.spec.ts`. No hay dependencias nuevas.
+
+## 2026-12-30 · ADR-044 Cobro de la suscripción con Stripe
+Conecta el cobro que ADR-043 dejó pendiente. Los pasos para el dueño del SaaS están en `docs/cobros.md`. **No hay cuenta de Stripe**: todo se probó contra un simulador propio, escrito a partir de la documentación.
+
+- **Decisiones del dueño.** Stripe, solo tarjeta, un plan mensual, 14 días de prueba sin tarjeta. El precio no está definido: sale del Price configurado. Sin configuración, la pantalla dice «Aún no disponible».
+- **Paquete oficial `stripe` 23.4.0, versión exacta.** MIT, sin dependencias ni scripts de instalación, 0 vulnerabilidades en `npm audit`, mantenido por Stripe. Pesa 19.6 MB en disco y solo se usa en el servidor. Se descartó `fetch` propio: obligaría a mantener la verificación de firma, los reintentos con llave de idempotencia y los tipos, justo donde un error cuesta dinero.
+- **Versión de API fija:** `2026-12-16.endive`, la que trae el paquete; una prueba comprueba que coincidan. [Versiones](https://docs.stripe.com/api/versioning), [cambios](https://docs.stripe.com/changelog/endive).
+- **La tarjeta nunca pasa por la app.** Checkout y portal son páginas de Stripe. La app envía a Stripe el nombre del negocio y su identificador; el correo para recibos lo pide Stripe. [Checkout](https://docs.stripe.com/api/checkout/sessions/create), [portal](https://docs.stripe.com/customer-management/integrate-customer-portal), [autenticación reforzada](https://docs.stripe.com/strong-customer-authentication).
+- **Todo lo fija el servidor.** El negocio sale de la sesión con segundo paso; el navegador solo dice cuál tenía a la vista, para detenerse si cambió en otra pestaña.
+- **Volver de Stripe no activa nada.** La confirmación hace que el servidor consulte a Stripe durante unos 45 segundos y termina en «Listo» o en «Todavía no vemos tu pago», que pide no pagar dos veces. [Entrega](https://docs.stripe.com/checkout/fulfillment).
+
+**Prueba y primer cobro.** Quien contrata durante la prueba conserva sus días: el primer cobro es el día en que termina. Stripe exige un mínimo de 48 horas; si quedan menos de 50, el primer cobro se recorre a favor del negocio. Con la prueba vencida se cobra al confirmar. La pantalla dice cuál es el caso antes de pagar; si cambió desde que se mostró, no abre la página (`charge_changed`). [Pruebas](https://docs.stripe.com/billing/subscriptions/trials/free-trials), [avisos obligatorios](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance).
+
+**Una sola suscripción por negocio.**
+1. La base da un número de intento por negocio, el mismo para clics, pestañas y dueños simultáneos. Es la llave de idempotencia: Stripe devuelve la misma página. [Idempotencia](https://docs.stripe.com/api/idempotent_requests).
+2. Antes de crearla se pregunta a Stripe si ya hay una viva y se cierran las páginas de intentos anteriores. [Caducar una sesión](https://docs.stripe.com/api/checkout/sessions/expire).
+3. Si aun así aparecieran dos, queda un pendiente en el panel. No se cancela ni reembolsa sola: es dinero y lo decide una persona.
+
+**Webhook.** Firma sobre el cuerpo crudo, tolerancia de 5 minutos, máximo 256 KB. Del contenido solo se usan identificadores: el estado se consulta a Stripe. Un aviso atendido no se repite; si falla a medias responde 500 y Stripe lo reintenta hasta tres días. No se guarda el contenido. [Webhooks](https://docs.stripe.com/webhooks).
+
+**Orden.** Stripe no lo garantiza. Cada consulta toma un número en la base **antes** de preguntar; al aplicar, una con número menor al último aplicado se descarta. Todo cambio en Stripe genera un aviso, y ese aviso toma un número posterior al cambio: la última consulta siempre lo ve. Se descartó ordenar por la fecha del aviso, que tiene precisión de un segundo.
+
+| Estado en Stripe | Aquí | Por qué |
+|---|---|---|
+| `trialing` | activa | Contrató y conserva sus días |
+| `active` | activa | Al corriente |
+| `past_due` | pago vencido | 7 días de gracia desde la factura que falló, aunque el aviso llegue tarde |
+| `unpaid` | pago vencido | Stripe dejó de reintentar; la gracia no se reinicia |
+| `paused` | pago vencido | Es una pausa sin cobro: dejarla activa regalaría el servicio |
+| `canceled` | cancelada | Solo canje desde que terminó |
+| `incomplete` | sin cambio | El primer pago no se confirma: no da acceso ni quita el que hubiera |
+| `incomplete_expired` | sin cambio | Nunca se cobró |
+
+  La cancelación programada sigue activa hasta la fecha. [Estados](https://docs.stripe.com/billing/subscriptions/overview), [avisos](https://docs.stripe.com/billing/subscriptions/webhooks).
+
+**Qué se rechaza.** Avisos de otro modo; suscripciones con un precio que no está en la lista o marcadas para otro negocio. Las que siguen vivas quedan como pendiente.
+
+**Reembolsos y contracargos.** Solo avisan en el panel. El servicio no se corta solo.
+
+**La plataforma y el cobro no se contradicen.**
+- **Suspender** corta el acceso y anula en Stripe las mensualidades nuevas (`pause_collection: void`); reactivar las reanuda. Las facturas anteriores pueden seguir intentándose. Una pausa puesta a mano en Stripe no se toca: queda como pendiente. [Pausar el cobro](https://docs.stripe.com/billing/subscriptions/pause-payment).
+- **Cortesía o prueba** no se dan mientras haya una suscripción viva (`billing_managed`): seguiría pagando algo gratis. Una cancelación que llegue después no quita la cortesía.
+- **Suspender o dar cortesía** cierra las páginas de pago abiertas.
+- **Eliminar** un negocio que sigue pagando lo impide la base (`PL001`).
+- Si Stripe no responde en ese momento, el cambio local queda hecho, el panel lo avisa y la conciliación termina el trabajo.
+
+**Un fallo de sincronización nunca cambia el acceso.** Se prefiere dar servicio de más por un día que cortar a quien sí pagó.
+
+**Conciliación.** `POST /api/stripe/conciliar` con secreto propio, por lotes. Una tarea del hosting y no `pg_cron`: necesita la llave de Stripe, que solo tiene la app.
+
+**Modo real protegido.** Con llaves reales no cobra sin `STRIPE_LIVE_AUTHORIZED=true`. Llaves de modos distintos impiden arrancar. Con llaves de prueba en producción solo cobran los negocios anotados. El simulador vive en `tests/`; la variable que apunta a él se rechaza en producción, con llaves reales, fuera de este equipo o si la app tiene una dirección pública.
+
+**Correcciones de ADR-043.**
+- El dueño corrige sus datos de privacidad en cualquier estado con `set_business_privacy`, que no toca nada más.
+- Quien llegó por invitación acepta términos y aviso antes de pagar. Queda en `private.legal_acceptances`, por persona, negocio y versión.
+- `/registro` avisa que la prueba ya se usó en cuanto se confirma el correo. Solo habla de esa cuenta y no dice con qué negocio, salvo que sea el suyo.
+
+**Costos.** Cada aviso cuesta una consulta a Stripe. La página de Suscripción lee el precio, con memoria de 5 minutos. Los recibos de Stripe no son CFDI.
+
+**Encontrado al probar en Supabase real.** Su API rechaza un `UPDATE` sin `WHERE`, cosa que PGlite permite: la conciliación habría fallado siempre. Ahora una prueba revisa todas las funciones.
+
+Orden de despliegue: primero la migración y después la app. Pruebas: `tests/db/cobro.test.ts` (servidor real, PostgreSQL y simulador), `src/domain/billing/config.test.ts`, `tests/subscription-screens.test.ts`, `src/lib/signup.test.ts`.

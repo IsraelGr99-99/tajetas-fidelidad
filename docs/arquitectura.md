@@ -35,6 +35,10 @@ Decisión clave: las reglas viven en PostgreSQL porque acreditar/canjear exige *
 | `private.subscriptions` | Una por negocio: prueba, cortesía, activa, pago vencido o cancelada, suspensión y los dos identificadores externos del cobro (ADR-043) | solo vía RPC de plataforma o de servidor |
 | `private.platform_settings` | Interruptor global del registro de negocios, cerrado por defecto | solo `platform_set_signups` |
 | `private.business_signups` | Quién usó su prueba y qué versión de términos y aviso aceptó, con fecha | solo `signup_create_business` |
+| `private.billing_accounts` | Una por negocio que abrió un pago: cliente de Stripe, intento de contratación, número de la última consulta y error (ADR-044) | solo RPC `billing_*` |
+| `private.billing_events` | Avisos de Stripe por identificador, sin su contenido. Se borran a los 120 días | solo RPC `billing_*` |
+| `private.billing_notices`, `private.billing_reconciliation` | Pendientes para la plataforma y última conciliación | solo RPC |
+| `private.legal_acceptances` | Versión y fecha de términos y aviso que aceptó cada dueño antes de pagar | solo `accept_platform_terms` |
 | `audit_log` | Accesos, rechazos y cambios administrativos | **append-only** |
 
 Saldos: `stamps_balance = Σ stamps_delta` y `rewards_balance = Σ rewards_delta`. `private.verify_card_projection(card_id)` comprueba que la proyección coincide con el ledger.
@@ -101,6 +105,7 @@ El acceso de cada negocio se calcula al consultar, en `private.business_access(b
 | Pausar la cuenta y `delete_my_customer_data` | sí | sí | sí |
 | Reactivar la cuenta del cliente | sí | sí | `program_paused` |
 | `get_my_card`, `my_card_status` | sí | sí | sí |
+| `set_business_privacy`, `accept_platform_terms`, `get_billing_status`, `authorize_billing` | sí | sí | sí |
 | `invite_staff`, `upsert_branch`, `publish_campaign_version`, `set_business_brand`, `set_business_card_theme` | sí | `subscription_required` | `subscription_required` |
 | `update_staff_member`: desactivar o cambiar rol; `revoke_staff_invitation` | sí | sí | sí |
 | `update_staff_member`: reactivar | sí | `subscription_required` | `subscription_required` |
@@ -117,9 +122,39 @@ El acceso de cada negocio se calcula al consultar, en `private.business_access(b
 | `request_signup_code(email, client_hash)` | **solo servidor** | — | `invalid_request`, `signup_closed`, `rate_limited` |
 | `signup_create_business(owner_name, name, slug, branch, stamps, reward, terms_version, privacy_version)` | correo verificado y `aal2` | `business_id`, `slug`, `replayed` | `not_authenticated`, `email_unverified`, `mfa_required`, `rate_limited`, `signup_closed`, `owner_is_platform_admin`, `trial_used`, `invalid_request`, `slug_reserved`, `slug_taken` |
 | `set_customer_enrollment(business, open, legal_reviewed)` | owner con `aal2` | — | `forbidden`, `rate_limited`, `subscription_required`, `privacy_incomplete`, `legal_review_required`, `invalid_request` |
-| `billing_sync_subscription(business, external_customer_id, external_subscription_id, status, current_period_end, cancel_at_period_end?, past_due_since?, ended_at?)` | **solo servidor**; todavía nadie la llama | `changed` | `invalid_request`, `not_found`, `external_id_conflict` |
+| `billing_sync_subscription(business, external_customer_id, external_subscription_id, status, current_period_end, cancel_at_period_end?, past_due_since?, ended_at?)` | **solo servidor**; la llama `billing_apply_sync` | `changed` | `invalid_request`, `not_found`, `external_id_conflict` |
 
 `get_staff_context()` agrega `access` a cada negocio y `subscription` (estado y fechas) solo para el owner con `aal2`. `get_my_card` y `get_public_business` agregan `program`: `open`, `redeem_only` o `closed`.
+
+### Cobro con Stripe (ADR-044)
+
+```
+Dueño ──> startCheckoutAction ──> página de Stripe ──> /negocio/suscripcion/confirmacion
+                                        │                         │ (pregunta, no activa)
+Stripe ──> /api/stripe/webhook ─────────┴──> syncBusiness <───────┘
+Cron ────> /api/stripe/conciliar ──────────> syncBusiness <── «Consultar Stripe ahora»
+                                                  │ 1. toma número  2. consulta a Stripe  3. aplica si es el más nuevo
+                                                  └──> billing_apply_sync ──> billing_sync_subscription
+```
+
+`syncBusiness` (`src/lib/billing/sync.ts`) es el único camino que cambia el estado de pago. Orden de candados: `billing_accounts` y después `subscriptions`.
+
+| Función | Quién | Éxito | Rechazos |
+|---|---|---|---|
+| `get_billing_status(business, terms, privacy)` | owner con `aal2` | aceptación, estado, fecha del primer cobro y bloqueo | `forbidden` |
+| `authorize_billing(business, action, terms, privacy)` | owner con `aal2` | permiso para `checkout`, `portal` o `refresh` | `forbidden`, `rate_limited`, `terms_required`, `invalid_request` |
+| `accept_platform_terms(business, terms, privacy)` | owner con `aal2` | — | `forbidden`, `rate_limited`, `invalid_request` |
+| `set_business_privacy(business, responsible, address, email)` | owner con `aal2`, en cualquier estado | — | `forbidden`, `rate_limited`, `privacy_incomplete`, `invalid_request` |
+| `get_my_signup_eligibility()` | correo verificado | `trial_used` | `not_authenticated`, `email_unverified` |
+| `platform_billing_overview()` | plataforma | conciliación, negocios por revisar y huérfanas | los comunes del panel |
+| `platform_authorize_billing_sync(business)` | plataforma | — | `billing_none` |
+| `platform_resolve_billing_notice(id)` | plataforma | — | `not_found` |
+| `billing_begin_checkout`, `billing_set_customer`, `billing_record_checkout`, `billing_close_checkout` | **solo servidor** | intento de contratación | `not_found`, `mode_mismatch`, `already_subscribed`, `suspended`, `courtesy`, `charge_changed`, `stale_attempt` |
+| `billing_begin_sync`, `billing_apply_sync`, `billing_fail_sync` | **solo servidor** | número, `changed` y `stale` | `not_found`, `invalid_request`, `external_id_conflict` |
+| `billing_receive_event`, `billing_finish_event`, `billing_add_notice` | **solo servidor** | `process` | — |
+| `billing_reconcile_batch`, `billing_check_remote`, `billing_finish_reconcile` | **solo servidor** | lote y avance | — |
+
+**Toda función nueva que escriba debe llevar `WHERE`**, aunque la tabla tenga una sola fila: la API de Supabase rechaza un `UPDATE` o `DELETE` sin él.
 
 ### Panel de plataforma (ADR-038)
 
