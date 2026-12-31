@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionState } from "@/actions/management";
 import { createBusinessSchema, ownerSchema, platformErrorMessage, signupSwitchSchema, slugSchema, subscriptionActionSchema } from "@/domain/platform/business";
+import { syncErrorMessage } from "@/domain/billing/status";
 import { PLATFORM_PATH } from "@/domain/staff/routes";
+import { closeOpenCheckouts } from "@/lib/billing/checkout";
+import { billingDeps } from "@/lib/billing/deps";
+import { syncBusiness } from "@/lib/billing/sync";
 import { requirePlatformAdmin } from "@/lib/platform/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -125,5 +129,45 @@ export async function setSubscriptionAction(_prev: ActionState, formData: FormDa
   const parsed = subscriptionActionSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return firstIssue(parsed.error);
   const d = parsed.data;
-  return change("platform_set_subscription", { p_business_id: d.businessId, p_action: d.action, p_reason: d.reason, p_version: d.version, p_days: d.days ?? null }, SUBSCRIPTION_DONE[d.action]);
+  const result = await change("platform_set_subscription", { p_business_id: d.businessId, p_action: d.action, p_reason: d.reason, p_version: d.version, p_days: d.days ?? null }, SUBSCRIPTION_DONE[d.action]);
+  if (!result.ok) return result;
+  // El acceso ya cambió en la base. Ahora Stripe: cerrar páginas de pago abiertas y pausar o reanudar mensualidades.
+  const problem = await followUpInStripe(d.businessId);
+  revalidatePath(PLATFORM_PATH, "layout");
+  return problem ? { ok: true, message: `${result.message} No se pudo avisar a Stripe: usa «Consultar Stripe ahora». La conciliación diaria también lo intenta.` } : result;
+}
+
+/** Verdadero si algo quedó sin avisar a Stripe. */
+async function followUpInStripe(id: string): Promise<boolean> {
+  const deps = billingDeps();
+  if (!deps) return false;
+  try {
+    await closeOpenCheckouts(deps, id);
+    const synced = await syncBusiness(deps, id, "platform");
+    return !synced.ok && synced.code !== "not_found" && synced.code !== "billing_none";
+  } catch {
+    return true;
+  }
+}
+
+/** Vuelve a preguntar a Stripe por un negocio. No cambia nada en Stripe salvo la pausa que toque por suspensión. */
+export async function refreshBusinessBillingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  if (!id.success) return INVALID;
+  const allowed = await call("platform_authorize_billing_sync", { p_business_id: id.data });
+  if (!allowed.ok) return allowed.state;
+  const deps = billingDeps();
+  if (!deps) return fail("El cobro no está configurado en este entorno (docs/cobros.md).");
+  const result = await syncBusiness(deps, id.data, "platform").catch(() => ({ ok: false as const, code: "unknown" }));
+  revalidatePath(PLATFORM_PATH, "layout");
+  if (!result.ok) return fail(syncErrorMessage(result.code));
+  return { ok: true, message: result.changed ? "Stripe tenía datos más nuevos: el estado quedó corregido." : "Todo coincide con Stripe." };
+}
+
+export async function resolveBillingNoticeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = z.string().regex(/^\d{1,15}$/).safeParse(formData.get("noticeId"));
+  if (!id.success) return INVALID;
+  return change("platform_resolve_billing_notice", { p_notice_id: Number(id.data) }, "Pendiente marcado como revisado.");
 }

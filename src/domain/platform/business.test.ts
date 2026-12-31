@@ -31,7 +31,7 @@ const business: PlatformBusiness = {
   id: "00000000-0000-4000-8000-000000000001", slug: "sol", name: "Sol", is_demo: false, enrollment_open: false, created_at: "2026-12-31T00:00:00Z",
   has_logo: false, brand_headline: null, brand_description: null, privacy_responsible: null, privacy_address: null, privacy_email: null,
   program: { version: 1, stamps_required: 10, reward_description: GENERIC_REWARD, stamp_conditions: null }, has_owner: false, owner_invitation: null,
-  counts: { branches: 1, staff: 0, customers: 0, cards: 0 }, subscription: null,
+  counts: { branches: 1, staff: 0, customers: 0, cards: 0 }, subscription: null, billing: null,
 };
 const pending = (b: PlatformBusiness) => launchChecklist(b).filter((s) => !s.done).map((s) => s.id);
 

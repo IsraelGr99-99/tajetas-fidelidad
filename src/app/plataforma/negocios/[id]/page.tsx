@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { clearDemoAction, setEnrollmentAction } from "@/actions/platform";
 import { BusinessQrPanel } from "@/components/business/BusinessQr";
+import { BillingPanel } from "@/components/platform/BillingPanel";
 import { Chip } from "@/components/platform/Chip";
 import { ConfirmAction } from "@/components/platform/ConfirmAction";
 import { FeedbackProvider } from "@/components/platform/Feedback";
@@ -87,6 +88,10 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
 
         <Section id="suscripcion" title="Suscripción">
           {b.subscription ? <SubscriptionPanel businessId={b.id} subscription={b.subscription} /> : <p className="leading-7 text-slate-700">No se pudo consultar. Verifica que la migración de suscripciones esté aplicada.</p>}
+        </Section>
+
+        <Section id="cobro-negocio" title="Cobro">
+          <BillingPanel businessId={b.id} billing={b.billing} suspended={b.subscription?.suspended_at != null} />
         </Section>
 
         <Section id="registro" title="Registro de clientes">

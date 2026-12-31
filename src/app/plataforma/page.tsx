@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BillingOverviewCard } from "@/components/platform/BillingPanel";
 import { Chip } from "@/components/platform/Chip";
 import { FeedbackProvider } from "@/components/platform/Feedback";
 import { SignupSwitch } from "@/components/platform/SignupSwitch";
 import { Notice } from "@/components/staff/OperationParts";
 import { inputClass, labelClass } from "@/components/ui/form";
+import { billingOverviewSchema } from "@/domain/billing/status";
 import { PLATFORM_PAGE_SIZE, platformErrorMessage, platformListSchema } from "@/domain/platform/business";
 import { PLATFORM_PATH } from "@/domain/staff/routes";
 import { STATE_LABELS, STATE_TONES, SUBSCRIPTION_STATES } from "@/domain/subscription/subscription";
+import { billingConfig } from "@/lib/billing/stripe";
 import { formatDate } from "@/lib/format";
 import { requirePlatformAdmin } from "@/lib/platform/session";
 import { getSignupStatus } from "@/lib/signup";
@@ -24,10 +27,12 @@ export default async function PlatformHomePage({ searchParams }: { searchParams:
   const page = typeof params.pagina === "string" && /^[1-9]\d{0,3}$/.test(params.pagina) ? Number(params.pagina) : 1;
 
   const supabase = await createSupabaseServerClient();
-  const [result, signups] = await Promise.all([
+  const [result, signups, billing] = await Promise.all([
     supabase?.rpc("platform_list_businesses", { p_search: query || null, p_limit: PLATFORM_PAGE_SIZE, p_offset: (page - 1) * PLATFORM_PAGE_SIZE, ...(state ? { p_state: state } : {}) }),
     getSignupStatus(),
+    supabase?.rpc("platform_billing_overview"),
   ]);
+  const overview = billingOverviewSchema.safeParse(billing?.data);
   const parsed = platformListSchema.safeParse(result?.data);
   const list = parsed.success ? parsed.data : null;
   const pages = list ? Math.max(1, Math.ceil(list.total / PLATFORM_PAGE_SIZE)) : 1;
@@ -104,8 +109,12 @@ export default async function PlatformHomePage({ searchParams }: { searchParams:
         </section>
       )}
 
+      <BillingOverviewCard overview={overview.success ? overview.data : null} mode={billingConfig()?.mode ?? "off"} now={requestTime()} />
+
       <SignupSwitch status={signups} />
     </div>
     </FeedbackProvider>
   );
 }
+
+const requestTime = () => Date.now();

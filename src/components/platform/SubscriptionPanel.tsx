@@ -22,7 +22,7 @@ export function SubscriptionPanel({ businessId, subscription: s }: { businessId:
       </dl> : <p className="text-sm leading-6 text-slate-700">Acceso completo, sin fecha de vencimiento.</p>}
       {suspended && s.status === "courtesy" ? <p className="text-sm leading-6 text-slate-700">Debajo de la suspensión está en cortesía.</p> : null}
 
-      {s.billing_managed ? <p className="text-sm leading-6 text-slate-700">Tiene un cobro activo: la prueba y la cortesía se cambian primero en el proveedor de pagos.</p> : null}
+      {s.billing_managed ? <p className="text-sm leading-6 text-slate-700">Tiene una suscripción viva en Stripe. Para darle prueba o cortesía, cancélala primero en Stripe: si no, seguiría pagando por algo que ya es gratis.</p> : null}
       {!s.billing_managed && (s.status === "trial" || s.status === "courtesy") ? (
         <ConfirmAction key="extend" action={setSubscriptionAction} fields={fields("extend_trial")} trigger={s.status === "trial" ? "Extender prueba" : "Pasar a prueba"} title={s.status === "trial" ? "¿Extender la prueba?" : "¿Cambiar la cortesía por una prueba?"} confirm={s.status === "trial" ? "Sí, extender" : "Sí, pasar a prueba"}>
           <p>{s.status === "trial" ? "Los días se suman al final de la prueba. Si ya terminó, cuentan desde ahora." : "Dejará de tener acceso sin vencimiento: la prueba cuenta desde ahora."}{suspended ? " No quita la suspensión." : ""}</p>
@@ -37,12 +37,13 @@ export function SubscriptionPanel({ businessId, subscription: s }: { businessId:
       ) : null}
       {suspended ? (
         <ConfirmAction key="resume" action={setSubscriptionAction} fields={fields("resume")} trigger="Reactivar" title="¿Reactivar el negocio?" confirm="Sí, reactivar">
-          <p>Vuelve al estado que le corresponde por sus fechas. Si su prueba ya venció, extiéndela también.</p>
+          <p>Vuelve al estado que le corresponde por sus fechas. Si su prueba ya venció, extiéndela también.{s.billing_managed ? " Sus mensualidades se reanudan en la siguiente fecha de cobro." : ""}</p>
           <ReasonField hint={HINT} />
         </ConfirmAction>
       ) : (
         <ConfirmAction key="suspend" action={setSubscriptionAction} fields={fields("suspend")} trigger="Suspender" title="¿Suspender el negocio?" confirm="Sí, suspender" danger>
           <p>De inmediato deja de sumar sellos, registrar clientes y cambiar su configuración. Sus clientes podrán canjear lo ya ganado durante {REDEEM_ONLY_DAYS} días; después se cierra.</p>
+          {s.billing_managed ? <p>También se detienen sus mensualidades nuevas en Stripe. No se cancela la suscripción ni se reembolsa lo pagado.</p> : null}
           <p>No se borra nada y puedes reactivarlo.</p>
           <ReasonField hint={HINT} />
         </ConfirmAction>
