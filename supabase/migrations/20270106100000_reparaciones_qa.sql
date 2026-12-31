@@ -10,6 +10,7 @@
 --   5. Cumpleaños: aviso «cumple este mes», solo de quien aceptó el texto nuevo. El día y el mes dejan de leerse por la API.
 --   6. Límite de visitas: agrega desde cuándo se puede volver a sumar.
 --   7. Panel: encuentra un negocio por el correo de su dueño.
+--   8. Tarjeta: cada anulación dice qué movimiento anuló y de cuándo era (QA-15).
 --
 -- Orden: primero esta migración y después la app (docs/despliegue.md). No borra ni cambia filas existentes.
 -- Reversión: docs/despliegue.md.
@@ -322,6 +323,13 @@ begin
      $a$    'month', v_customer.birth_month,$a$,
      $a$    'needs_renewal', v_customer.birthday_offer_consented_at is not null and v_customer.birthday_offer_consent_version <> '2026-12-31',
 @@$a$),
+    -- El original se busca en la misma tarjeta. Sin motivo ni personal: eso es interno del negocio.
+    ('public.get_my_card(text)',
+     $a$               e.reward_value_cap_cents
+        from public.ledger_events e$a$,
+     $a$               e.reward_value_cap_cents, o.event_type as reversed_type, o.occurred_at as reversed_at
+        from public.ledger_events e
+        left join public.ledger_events o on e.event_type = 'reverse' and o.id = e.related_event_id and o.card_id = e.card_id$a$),
     ('public.staff_claim_card(uuid,text,text)',
      $a$    'earn_limit', private.earn_limit(v_card, v_cv)$a$,
      $a$@@,

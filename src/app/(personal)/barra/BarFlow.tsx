@@ -70,7 +70,7 @@ export function BarFlow({
     try {
       r = await claimCardAction({ payload });
     } catch {
-      return setPhase({ name: "scan", error: "Sin conexión con el servidor. Vuelve a escanear." });
+      return setPhase({ name: "scan", error: "Sin conexión a internet. Vuelve a escanear." });
     }
     if (!r.ok) return setPhase({ name: "scan", error: r.error });
     const receivedAt = Date.now();
@@ -108,7 +108,7 @@ export function BarFlow({
       setNow(at);
       setPhase({ name: "visit", claim: { ...claim, earnLimit }, key, quantity, blockedUntil: until });
     } else {
-      const error = r.code === "network" ? { ...r, error: "No hubo respuesta del servidor. Reintenta: si ya se registró, no se duplicará." } : r;
+      const error = r.code === "network" ? { ...r, error: "No hubo respuesta. Revisa tu conexión y reintenta: si ya se registró, no se duplicará." } : r;
       setPhase({ name: "visit", claim, key, quantity, blockedUntil: null, error });
     }
   }
@@ -184,8 +184,8 @@ export function BarFlow({
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-crema/15" aria-hidden="true">
           <div className="h-full rounded-full bg-mostaza" style={{ width: `${Math.min(100, (claim.stampsBalance / claim.stampsRequired) * 100)}%` }} />
         </div>
-        <p className="shrink-0 text-sm font-semibold">
-          {claim.stampsBalance} de {claim.stampsRequired}
+        <p className="text-sm font-semibold">
+          {progress(claim.stampsBalance, claim.stampsRequired)}
           {claim.rewardsBalance > 0 ? ` · ${claim.rewardsBalance} recompensa${claim.rewardsBalance === 1 ? "" : "s"}` : ""}
         </p>
       </div>
@@ -222,7 +222,7 @@ export function BarFlow({
           </p>
           <p className="mt-1 text-crema/90">
             {claim.displayName ?? "Cliente"} ·{" "}
-            {earn ? `${earn.stampsBalance} de ${stampsText(earn.stampsRequired)}` : redeem?.rewardsBalance === 1 ? "le queda 1 recompensa" : `le quedan ${redeem?.rewardsBalance ?? 0} recompensas`}
+            {earn ? progress(earn.stampsBalance, earn.stampsRequired) : redeem?.rewardsBalance === 1 ? "le queda 1 recompensa" : `le quedan ${redeem?.rewardsBalance ?? 0} recompensas`}
           </p>
           {earn?.replayed ? <p className="mt-2 text-sm">Ya había quedado registrado en el primer intento. No se duplicó.</p> : null}
         </div>
@@ -371,6 +371,8 @@ function blockedUntil(claim: Claim, receivedAt: number): number | null {
   return seconds === null ? Number.POSITIVE_INFINITY : receivedAt + seconds * 1000;
 }
 const isBlocked = (until: number | null, now: number) => until !== null && now < until;
+/** Si la regla bajó de sellos, el saldo puede pasar de lo que se pide: nunca «4 de 3». */
+const progress = (balance: number, required: number) => balance < required ? `${balance} de ${stampsText(required)}` : "Completa: su premio sale en su próxima visita";
 const maxPerVisit = (claim: Claim) => Math.max(1, claim.earnPreview.length);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

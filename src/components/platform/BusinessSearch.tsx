@@ -22,7 +22,7 @@ export function BusinessSearch({ query, state, children }: { query: string; stat
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    setFound(await findBusinessByOwnerAction(data).catch(() => ({ ok: false as const, message: "No se pudo contactar al servidor. Intenta de nuevo." })));
+    setFound(await findBusinessByOwnerAction(data).catch(() => ({ ok: false as const, message: "No hay conexión. Revisa tu internet e intenta de nuevo." })));
     setBusy(false);
   }
 

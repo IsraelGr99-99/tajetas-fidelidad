@@ -36,7 +36,7 @@ export function ProgramIntro({ profile, accessHref, preview }: {
         {preview ? (
           <span className={button} style={buttonStyle}>{texts.cta}</span>
         ) : !profile.configured ? (
-          <p role="status" className="mt-9 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950"><strong>Integración no configurada.</strong> Este entorno no tiene conexión con el servicio de tarjetas.</p>
+          <p role="status" className="mt-9 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950"><strong>Tarjetas no disponibles.</strong> Este sitio todavía no está configurado para entregarlas.</p>
         ) : profile.enrollmentOpen && accessHref && (profile.program ?? "open") !== "open" ? (
           <>
             <p role="status" className="mt-9 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">Por ahora no hay tarjetas nuevas. Si ya tienes la tuya, tus sellos y recompensas siguen guardados.</p>

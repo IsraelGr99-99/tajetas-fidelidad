@@ -22,6 +22,9 @@ vi.mock("@/lib/billing/deps", () => ({}));
 vi.mock("@/lib/billing/sync", () => ({}));
 vi.mock("@/lib/business-qr", () => ({ businessQr: async () => ({ url: "https://ejemplo.test/c/x", svg: "data:,", png: "data:,", local: false }) }));
 
+const kept = vi.hoisted(() => vi.fn(() => ({})));
+vi.mock("@/components/ui/useKeptForm", () => ({ useKeptForm: kept }));
+
 const { removeDeviceAction } = await import("@/actions/devices");
 const { findBusinessByOwnerAction, resetSecondFactorAction } = await import("@/actions/platform");
 const { BarFlow } = await import("@/app/(personal)/barra/BarFlow");
@@ -184,8 +187,11 @@ describe("QA-09: cumpleaños", () => {
 });
 
 describe("QA-10 y QA-19", () => {
-  test("el ajuste no usa `action`, que vacía lo escrito tras un error", () => {
-    expect(html(createElement(AdjustForm, { cardId: A }))).not.toContain("action=");
+  test("ajuste y cumpleaños envían con `useKeptForm`: un error no vacía lo escrito", () => {
+    kept.mockClear();
+    html(createElement(AdjustForm, { cardId: A }));
+    html(createElement(BirthdayOfferPreferences, { optedIn: true, month: 3, day: 14, businessSlug: "x" }));
+    expect(kept).toHaveBeenCalledTimes(2);
   });
   test("el correo del dueño se busca por POST; uno incompleto no llega a la base", async () => {
     const seen: unknown[] = [];
@@ -215,6 +221,13 @@ describe("QA-17: espera y máximo en la barra", () => {
     expect(disabled(bar({ earnLimit: { ...limit, blocked: "daily_limit" } }))).toBe(true);
     // Cumplida la espera se habilita.
     expect(disabled(bar({ earnLimit: { ...limit, blocked: "too_soon", availableInSeconds: 0 } }))).toBe(false);
+  });
+
+  test("con una regla que bajó de sellos nunca dice «4 de 3»", () => {
+    const page = bar({ stampsBalance: 4, stampsRequired: 3 });
+    expect(page).toContain("Completa: su premio sale en su próxima visita");
+    expect(page).not.toMatch(/4 de 3/);
+    expect(bar({})).toContain("2 de 9 sellos");
   });
 
   test("el canje sigue disponible aunque no pueda sumar", () => {

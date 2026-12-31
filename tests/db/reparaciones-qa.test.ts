@@ -347,3 +347,31 @@ describe("buscar un negocio por el correo de su dueño", () => {
     expect(await find("pendiente@correo.test")).toEqual([id]);
   });
 });
+
+describe("QA-15: qué se anuló, en la tarjeta del cliente", () => {
+  test("cada anulación trae tipo y fecha del original, de la propia tarjeta y sin motivo ni personal", async () => {
+    const { userId, staffId } = await db.createStaff("manager");
+    const c = await db.createCustomer();
+    const other = await db.createCustomer();
+    const customerOf = async (cardId: string) => (await db.admin<{ customer_id: string }>("select customer_id from public.loyalty_cards where id = $1", [cardId]))[0].customer_id;
+    const [customerId, otherCustomerId] = [await customerOf(c.cardId), await customerOf(other.cardId)];
+    const history = async () => ((await db.rpc(c.userId, "get_my_card", [SLUG])).history as Json[]);
+    const [earn] = await db.admin<{ id: string; occurred_at: Date }>(
+      `insert into public.ledger_events (business_id, card_id, customer_id, event_type, stamps_delta, reason, idempotency_key, source, actor_staff_id, occurred_at)
+       values ($1, $2, $3, 'manual_adjustment', 1, 'Motivo interno A', $4, 'admin_console', $5, now() - interval '2 days') returning id, occurred_at`, [IDS.business, c.cardId, customerId, idemKey(), staffId]);
+    const [foreign] = await db.admin<{ id: string }>(
+      `insert into public.ledger_events (business_id, card_id, customer_id, event_type, stamps_delta, reason, idempotency_key, source, actor_staff_id)
+       values ($1, $2, $3, 'manual_adjustment', 1, 'De otra tarjeta', $4, 'admin_console', $5) returning id`, [IDS.business, other.cardId, otherCustomerId, idemKey(), staffId]);
+    for (const [related, reason] of [[earn.id, "Motivo interno B"], [foreign.id, "Motivo interno C"]]) {
+      await db.admin(`insert into public.ledger_events (business_id, card_id, customer_id, event_type, stamps_delta, reason, related_event_id, idempotency_key, source, actor_staff_id)
+        values ($1, $2, $3, 'reverse', -1, $4, $5, $6, 'admin_console', $7)`, [IDS.business, c.cardId, customerId, reason, related, idemKey(), staffId]);
+    }
+    const all = await history();
+    const reverses = all.filter((h) => h.event_type === "reverse");
+    expect(reverses.map((h) => h.reversed_type).sort()).toEqual(["manual_adjustment", null].sort());
+    expect(new Date(reverses.find((h) => h.reversed_type)?.reversed_at as string).toISOString()).toBe(new Date(earn.occurred_at).toISOString());
+    expect(all.find((h) => h.id === earn.id)).toMatchObject({ reversed_type: null, reversed_at: null });
+    expect(JSON.stringify(all)).not.toMatch(/Motivo|reason|staff|related/);
+    expect(JSON.stringify(all)).not.toContain(userId);
+  });
+});
