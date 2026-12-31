@@ -47,7 +47,7 @@ export default async function BusinessPrivacyPage({ params }: Props) {
           <li>Un solo medio de contacto que tú eliges: correo electrónico o teléfono celular.</li>
           <li>Un nombre corto opcional para saludarte.</li>
           <li>El historial de tus sellos y recompensas (fecha y sucursal).</li>
-          <li>Solo si lo aceptas por separado: día y mes de cumpleaños para una futura promoción; no pedimos el año.</li>
+          <li>Solo si lo aceptas por separado: día y mes de cumpleaños; no pedimos el año.</li>
         </ul>
         <p>No pedimos datos financieros ni de domicilio. La preferencia de cumpleaños no es necesaria para usar la tarjeta.</p>
       </section>
@@ -55,7 +55,7 @@ export default async function BusinessPrivacyPage({ params }: Props) {
         <h2>Para qué</h2>
         <p>
           Para operar tu tarjeta de fidelidad: identificarte, registrar tus visitas, entregar tus recompensas, enviarte los códigos de acceso y prevenir fraudes.
-          La promoción de cumpleaños es una finalidad opcional y separada: solo se usará si aceptas guardar día y mes. Aún no hay envíos ni descuentos automáticos configurados.
+          El cumpleaños es una finalidad opcional y separada: felicitarte u ofrecerte un beneficio. Si la aceptas, el personal ve «Cumple años este mes» al escanear tu tarjeta y la administración del negocio puede ver quiénes cumplen en el mes. Nadie del negocio ve la fecha, y no hay envíos ni descuentos automáticos.
           No vendemos ni compartimos tus datos con terceros para publicidad.
         </p>
       </section>
@@ -68,7 +68,7 @@ export default async function BusinessPrivacyPage({ params }: Props) {
         <p className="break-words">
           Puedes acceder, rectificar, cancelar u oponerte al uso de tus datos, y revocar tu consentimiento, escribiendo a:{" "}
           {brand.privacyEmail ? <a href={`mailto:${brand.privacyEmail}`} className="font-semibold underline underline-offset-4">{brand.privacyEmail}</a> : `correo de contacto ${PENDING}`}.
-          La preferencia de cumpleaños se puede modificar o retirar desde tu tarjeta; al retirarla se borra el día y mes. Si eliminas tu tarjeta, borramos tu contacto, nombre y
+          La preferencia de cumpleaños se puede modificar o retirar desde tu tarjeta; al retirarla se borran el día y el mes, y el negocio deja de verlo de inmediato. Si eliminas tu tarjeta, borramos tu contacto, nombre y
           preferencia de cumpleaños; el historial queda sin datos que te identifiquen.
         </p>
       </section>

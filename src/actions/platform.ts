@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionState } from "@/actions/management";
-import { createBusinessSchema, ownerSchema, platformErrorMessage, secondFactorResetSchema, signupSwitchSchema, slugSchema, subscriptionActionSchema } from "@/domain/platform/business";
+import { createBusinessSchema, ownerSchema, platformErrorMessage, secondFactorResetSchema, signupSwitchSchema, slugSchema, subscriptionActionSchema, PLATFORM_PAGE_SIZE, platformListSchema } from "@/domain/platform/business";
 import { syncErrorMessage } from "@/domain/billing/status";
 import { PLATFORM_PATH } from "@/domain/staff/routes";
+import { SUBSCRIPTION_STATES } from "@/domain/subscription/subscription";
+import type { PlatformBusinessRow } from "@/components/platform/BusinessList";
 import { closeOpenCheckouts } from "@/lib/billing/checkout";
 import { billingDeps } from "@/lib/billing/deps";
 import { syncBusiness } from "@/lib/billing/sync";
@@ -194,4 +196,18 @@ export async function resetSecondFactorAction(_prev: ActionState, formData: Form
   return { ok: true, message: result.recorded
     ? "Segundo paso quitado y sesiones cerradas. Pídele que entre ahora con el código por correo e inscriba su app."
     : "Segundo paso quitado y sesiones cerradas, pero no se pudo anotar el resultado. Repítelo para que conste." };
+}
+
+export type OwnerSearchResult = { ok: true; total: number; businesses: PlatformBusinessRow[] } | { ok: false; message: string };
+
+/** Busca por el correo del dueño. Por POST: el correo no queda en la URL ni en la bitácora (la base solo anota la consulta). */
+export async function findBusinessByOwnerAction(formData: FormData): Promise<OwnerSearchResult> {
+  await requirePlatformAdmin();
+  const email = z.string().trim().max(120).regex(/^[^@\s]{3,}@[^@\s]*$/).safeParse(formData.get("q"));
+  if (!email.success) return { ok: false, message: "Escribe el correo completo, o al menos hasta la arroba (mínimo 3 letras antes)." };
+  const state = SUBSCRIPTION_STATES.find((value) => value === formData.get("estado"));
+  const result = await call("platform_list_businesses", { p_search: email.data, p_limit: PLATFORM_PAGE_SIZE, p_offset: 0, ...(state ? { p_state: state } : {}) });
+  if (!result.ok) return { ok: false, message: result.state.message ?? "No se pudo buscar." };
+  const parsed = platformListSchema.safeParse(result.data);
+  return parsed.success ? { ok: true, total: parsed.data.total, businesses: parsed.data.businesses } : { ok: false, message: "No se pudo interpretar la respuesta. Actualiza la página." };
 }

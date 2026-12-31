@@ -52,7 +52,7 @@ describe("tarjeta del cliente", () => {
 
 test("página pública en pausa: sin altas, con acceso para quien ya tiene tarjeta y sin motivo", () => {
   const page = (program: "open" | "redeem_only") => html(createElement(ProgramIntro, {
-    accessHref: "/c/sol/tarjeta/acceso", profile: { theme: DEFAULT_CARD_THEME, enrollmentOpen: true, configured: true, program, brand: { headline: null, description: null, cta: null, terms: null } },
+    accessHref: "/c/sol/tarjeta/acceso", profile: { theme: DEFAULT_CARD_THEME, enrollmentOpen: true, configured: true, rule: null, program, brand: { headline: null, description: null, cta: null, terms: null } },
   }));
   expect(page("open")).toContain("Entrar o crear mi tarjeta");
   expect(page("redeem_only")).toContain("Entrar a mi tarjeta");

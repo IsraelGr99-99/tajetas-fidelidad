@@ -28,7 +28,7 @@ export async function enrollAction(businessSlug: string, _prev: FormState, formD
   if (formData.get("privacy") !== "on") return { error: "Para crear tu tarjeta necesitas aceptar el aviso de privacidad." };
   const birthdayConsent = formData.get("birthdayOffer") === "on";
   const birthday = birthdayConsent ? parseBirthday(formData.get("birthMonth"), formData.get("birthDay")) : null;
-  if (birthdayConsent && !birthday) return { error: "Revisa el día y mes de cumpleaños, o deja desactivada la opción promocional." };
+  if (birthdayConsent && !birthday) return { error: "Revisa el día y mes de cumpleaños, o deja la casilla sin marcar." };
 
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { error: "El servicio no está configurado en este entorno." };
@@ -67,7 +67,7 @@ export async function updateBirthdayOfferAction(businessSlug: string, _prev: Bir
   });
   if (error || !data?.ok) return { error: error ? "No se pudo guardar la preferencia." : rpcErrorMessage(data?.code), success: null };
   revalidatePath(customerPaths(businessSlug).card);
-  return { error: null, success: consent ? "Preferencia de cumpleaños guardada. Aún no hay envíos automáticos configurados." : "Consentimiento retirado y fecha eliminada." };
+  return { error: null, success: consent ? "Preferencia de cumpleaños guardada." : "Consentimiento retirado y fecha eliminada." };
 }
 
 const qrRequestSchema = z.object({ cardId: z.uuid(), purpose: z.enum(["identify", "redeem"]) });

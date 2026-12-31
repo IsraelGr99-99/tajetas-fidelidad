@@ -4,12 +4,13 @@ import { useActionState, useState } from "react";
 import { type BrandState, saveBusinessBrand } from "@/actions/business-brand";
 import { ProgramIntro } from "@/components/customer/ProgramIntro";
 import { hintClass, inputClass, labelClass } from "@/components/ui/form";
+import type { PublicRule } from "@/domain/customer/public-rule";
 import { BRAND_LIMITS, type BusinessProfile, publicTexts } from "@/domain/customer/business-profile";
 
 const initialState: BrandState = { ok: false, message: "" };
 type Field = keyof typeof BRAND_LIMITS;
 
-export function BrandForm({ profile }: { profile: BusinessProfile }) {
+export function BrandForm({ profile, rule }: { profile: BusinessProfile; rule: PublicRule | null }) {
   const [state, action, pending] = useActionState(saveBusinessBrand, initialState);
   const [values, setValues] = useState<Record<Field, string>>({
     name: profile.theme.businessName,
@@ -63,7 +64,7 @@ export function BrandForm({ profile }: { profile: BusinessProfile }) {
       <section aria-labelledby="vista-previa" className="min-w-0 rounded-[1.5rem] border border-slate-200 bg-[#f3f6fb] p-5 sm:p-7">
         <h2 id="vista-previa" className="workspace-kicker">Vista previa</h2>
         <div className="mt-5">
-          <ProgramIntro preview profile={{ theme: { ...profile.theme, businessName: name }, brand: values, enrollmentOpen: true, configured: true }} />
+          <ProgramIntro preview profile={{ theme: { ...profile.theme, businessName: name }, brand: values, rule, enrollmentOpen: true, configured: true }} />
         </div>
       </section>
     </div>

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PassportCard } from "@/components/loyalty/PassportCard";
+import { SampleCard } from "@/components/customer/SampleCard";
 import { customerPaths } from "@/domain/customer/business-route";
 import { PHONE_AUTH_ENABLED } from "@/lib/business";
 import { getCustomerBusiness } from "@/lib/customer/business";
@@ -14,7 +14,7 @@ import styles from "./page.module.css";
 
 export async function CustomerAccessView({ businessSlug, searchParams }: { businessSlug: string; searchParams: Promise<{ salida?: string; eliminada?: string; desactivada?: string }> }) {
   const { salida, eliminada, desactivada } = await searchParams;
-  const [session, { theme, enrollmentOpen, program }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
+  const [session, { theme, enrollmentOpen, program, rule }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
   const paths = customerPaths(businessSlug);
   if (session.status === "enrolled") redirect(paths.card);
 
@@ -53,14 +53,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               <li><span>03</span> Revisa tu avance cuando quieras</li>
             </ol>
             <div className={styles.storyCard}>
-              <PassportCard
-                sample
-                stampsBalance={4}
-                stampsRequired={5}
-                rewardsAvailable={0}
-                rewardDescription="Tu recompensa"
-                theme={theme}
-              />
+              <SampleCard theme={theme} rule={rule} />
             </div>
             <p className={styles.storyNote}>Vista de ejemplo. Tus sellos reales aparecen después de entrar.</p>
           </div>

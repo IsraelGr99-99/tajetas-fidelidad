@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { type ActionState, type CustomerRow, adjustStampsAction, findCustomersAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { errorTextClass, hintClass, inputClass, labelClass } from "@/components/ui/form";
@@ -91,13 +91,20 @@ export function CustomerSearch() {
   );
 }
 
-function AdjustForm({ cardId }: { cardId: string }) {
+export function AdjustForm({ cardId }: { cardId: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(adjustStampsAction, { ok: false, message: null });
   // Una llave por formulario: reintentos tras un corte de red no duplican el ajuste.
   const [key] = useState(() => `adj-${crypto.randomUUID()}`);
   const err = state.fieldErrors ?? {};
+  // Con `action` React vacía el formulario al terminar: tras un error se perderían los sellos y el motivo escritos.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || state.ok) return;
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  }
   return (
-    <form action={action} className="mt-4 space-y-3">
+    <form onSubmit={submit} className="mt-4 space-y-3">
       <input type="hidden" name="cardId" value={cardId} />
       <input type="hidden" name="idempotencyKey" value={key} />
       <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">

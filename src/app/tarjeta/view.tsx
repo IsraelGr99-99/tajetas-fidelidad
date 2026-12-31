@@ -96,7 +96,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
 
         <WalletSection {...wallet} businessSlug={businessSlug} />
 
-        {birthday ? <BirthdayOfferPreferences optedIn={Boolean(birthday.opted_in)} month={birthday.month ?? null} day={birthday.day ?? null} businessSlug={businessSlug} />
+        {birthday ? <BirthdayOfferPreferences optedIn={Boolean(birthday.opted_in)} needsRenewal={birthday.needs_renewal === true} month={birthday.month ?? null} day={birthday.day ?? null} businessSlug={businessSlug} />
           : <p className="rounded-2xl bg-papel p-5 text-sm text-tabaco/75">Las preferencias de cumpleaños no están disponibles en este momento.</p>}
 
         <section aria-labelledby="historial-titulo" className="rounded-[2rem] bg-papel p-6">
