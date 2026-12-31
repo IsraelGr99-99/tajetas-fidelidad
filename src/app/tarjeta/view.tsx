@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CardQr } from "@/components/customer/CardQr";
@@ -7,6 +8,7 @@ import { WalletSection } from "@/components/customer/WalletSection";
 import { PassportCard } from "@/components/loyalty/PassportCard";
 import { PendingRewards, RewardTerms } from "@/components/loyalty/PendingRewards";
 import { describeHistoryEntry } from "@/domain/customer/card";
+import { isAppleMobile } from "@/domain/wallet/device";
 import { customerPaths } from "@/domain/customer/business-route";
 import { countOf, describeBalance, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
 import { formatDateTime } from "@/lib/format";
@@ -25,7 +27,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
   const { card, customer, campaign, history, program, pending_rewards: pendingRewards } = session.card;
   // Lo ya ganado conserva el texto de su versión; la regla vigente solo describe lo que viene.
   const nextReward = card.rewards_balance > 0 ? (pendingRewards[0]?.description ?? null) : null;
-  const wallet = await walletStatusForCard(card.id);
+  const wallet = await walletStatusForCard(card.id, businessSlug);
   const supabase = await createSupabaseServerClient();
   const birthdayResult = await supabase?.rpc("get_my_birthday_offer", { p_business_slug: businessSlug });
   const birthday = birthdayResult?.data?.ok ? birthdayResult.data : null;
@@ -95,7 +97,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
           <p className="rounded-2xl bg-papel p-5 text-tabaco">El programa de fidelidad está en pausa. Tus sellos siguen guardados.</p>
         )}
 
-        <WalletSection {...wallet} businessSlug={businessSlug} />
+        {wallet.offered || wallet.hasGooglePass ? <WalletSection {...wallet} apple={isAppleMobile((await headers()).get("user-agent"))} businessSlug={businessSlug} /> : null}
 
         {birthday ? <BirthdayOfferPreferences optedIn={Boolean(birthday.opted_in)} needsRenewal={birthday.needs_renewal === true} month={birthday.month ?? null} day={birthday.day ?? null} businessSlug={businessSlug} />
           : <p className="rounded-2xl bg-papel p-5 text-sm text-tabaco/75">Las preferencias de cumpleaños no están disponibles en este momento.</p>}

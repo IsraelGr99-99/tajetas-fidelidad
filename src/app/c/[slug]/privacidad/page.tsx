@@ -76,7 +76,8 @@ export default async function BusinessPrivacyPage({ params }: Props) {
         <h2>Proveedores</h2>
         <p>
           Usamos Supabase (base de datos y autenticación) y un proveedor de envío de correo para mandarte tus códigos. Si decides agregar tu tarjeta a Google Wallet, Google recibe tu
-          nombre corto (si lo diste), el número corto de tu tarjeta y tus sellos; nunca tu correo ni tu teléfono. Solo reciben lo necesario para prestar ese servicio.
+          nombre (si lo diste), el número de tu tarjeta, si sigue activa, tus sellos y tus recompensas; nunca tu correo, tu teléfono ni tu cumpleaños. Si después desactivas o eliminas
+          tu tarjeta, le pedimos a Google que la marque como inactiva y quite tu nombre; la copia que guardaste en tu teléfono la borras tú desde Google Wallet. Solo reciben lo necesario para prestar ese servicio.
         </p>
       </section>
     </PrivacyDocument>

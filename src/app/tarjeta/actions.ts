@@ -9,8 +9,9 @@ import { BIRTHDAY_CONSENT_VERSION, parseBirthday } from "@/domain/customer/birth
 import { customerPaths, isValidBusinessSlug } from "@/domain/customer/business-route";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { generateScanToken } from "@/lib/scan-token";
+import { walletAppliesTo } from "@/domain/wallet/config";
 import { googleWalletConfig, saveUrl } from "@/lib/wallet/google";
-import { createGoogleWalletPass, syncGoogleWallet } from "@/lib/wallet/sync";
+import { createGoogleWalletPass, syncWalletAfterResponse } from "@/lib/wallet/sync";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -134,7 +135,8 @@ export async function disableMyAccountAction(businessSlug: string, _prev: FormSt
     p_business_slug: businessSlug, p_category: category.data, p_reason: reason.data,
   });
   if (error || !data?.ok) return { error: "No pudimos desactivar tu tarjeta. Inténtalo de nuevo." };
-  if (cardId) await syncGoogleWallet(cardId, { force: true }).catch(() => undefined);
+  // El pase queda inactivo y sin nombre después de responder: si Google falla, la baja ya quedó hecha y el envío se repite.
+  syncWalletAfterResponse(cardId);
   await supabase.auth.signOut({ scope: "local" });
   redirect(`${customerPaths(businessSlug).access}?desactivada=1`);
 }
@@ -183,7 +185,7 @@ export async function deleteMyDataAction(businessSlug: string, _prev: FormState,
   if (!data?.ok) return { error: rpcErrorMessage(data?.code) };
 
   // El pase de Google Wallet queda inactivo y sin nombre (si falla, se reintenta con los pases atrasados).
-  if (cardId) await syncGoogleWallet(cardId, { force: true }).catch(() => undefined);
+  syncWalletAfterResponse(cardId);
 
   // Una cuenta de Auth puede pertenecer a otras empresas: borrarla aquí dejaría
   // inaccesibles sus tarjetas restantes. Ante un fallo de consulta, no se borra.
@@ -207,7 +209,7 @@ export type WalletResult = { ok: true; url: string } | { ok: false; error: strin
 export async function addToGoogleWalletAction(businessSlug: string): Promise<WalletResult> {
   if (!isValidBusinessSlug(businessSlug)) return { ok: false, error: "Negocio inválido." };
   const config = googleWalletConfig();
-  if (!config) return { ok: false, error: "Google Wallet todavía no está habilitado para este negocio." };
+  if (!config || !walletAppliesTo(config, businessSlug)) return { ok: false, error: "Google Wallet todavía no está habilitado para este negocio." };
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { ok: false, error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const { data } = await supabase.rpc("get_my_card", { p_business_slug: businessSlug });
@@ -215,11 +217,14 @@ export async function addToGoogleWalletAction(businessSlug: string): Promise<Wal
   if (!cardId) return { ok: false, error: rpcErrorMessage(data?.code ?? "not_enrolled") };
   if (!rateLimitWallet(cardId)) return { ok: false, error: "Espera un momento antes de volver a intentarlo." };
   try {
-    const objectId = await createGoogleWalletPass(cardId);
-    return { ok: true, url: saveUrl(config, objectId) };
+    const pass = await createGoogleWalletPass(cardId);
+    if (pass.ok) return { ok: true, url: saveUrl(config, pass.objectId) };
+    if (pass.code === "busy") return { ok: false, error: "Estamos actualizando tu tarjeta. Espera unos segundos e inténtalo de nuevo." };
+    if (pass.code === "program_closed") return { ok: false, error: "Este programa no está sumando sellos por ahora, así que no se puede agregar a Google Wallet." };
   } catch {
-    return { ok: false, error: "No pudimos preparar tu pase de Google Wallet. Inténtalo más tarde." };
+    // Sin respuesta de la base: mismo mensaje.
   }
+  return { ok: false, error: "Google Wallet no respondió. Tu tarjeta sigue funcionando aquí; inténtalo más tarde." };
 }
 
 // Freno simple por instancia (el pase se puede regenerar sin riesgo; solo evita ráfagas).
