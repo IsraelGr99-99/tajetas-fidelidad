@@ -46,6 +46,8 @@ export async function BusinessPoster({ slug, profile, backHref }: { slug: string
   const name = theme.businessName;
   const { headline } = publicTexts(name, profile.brand);
   const ink = inkOnPaper(theme);
+  // Con textos largos o muchos sellos se cede espacio del código y del logotipo para no pasar de una hoja.
+  const tight = name.length > 28 || (rule?.reward.length ?? 0) > 70 || (rule?.stampsRequired ?? 0) > 24;
   const stamps = rule?.stampsRequired ?? 0;
   const circle = stamps <= 10 ? "h-10 w-10 border-[3px]" : stamps <= 24 ? "h-7 w-7 border-2" : "h-5 w-5 border-2";
   return (
@@ -59,10 +61,10 @@ export async function BusinessPoster({ slug, profile, backHref }: { slug: string
         <PrintButton />
         <p className="text-sm leading-6 text-slate-600">Antes de imprimir muchos, haz una prueba y escanéala con tu teléfono. {rule ? "Si después cambias la regla del programa, vuelve a imprimirlo." : ""}</p>
       </div>
-      <section aria-label="Vista previa del cartel" style={{ borderColor: ink }} className="mx-auto flex max-w-2xl break-inside-avoid flex-col items-center gap-5 rounded-3xl border-[10px] bg-white px-5 py-8 text-center text-black print:max-w-none print:gap-4 print:py-6">
+      <section aria-label="Vista previa del cartel" style={{ borderColor: ink }} className={`mx-auto flex max-w-2xl break-inside-avoid flex-col items-center gap-5 rounded-3xl border-[10px] bg-white px-5 py-8 text-center text-black print:max-w-none ${tight ? "print:gap-2.5 print:py-4" : "print:gap-4 print:py-6"}`}>
         <div className="flex max-w-full flex-col items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {theme.logoUrl ? <img src={theme.logoUrl} alt="" width={96} height={96} className="h-24 w-24 object-contain" /> : null}
+          {theme.logoUrl ? <img src={theme.logoUrl} alt="" width={96} height={96} className={`h-24 w-24 object-contain ${tight ? "print:h-16 print:w-16" : ""}`} /> : null}
           <p style={{ color: ink }} className={`max-w-full break-words font-bold leading-tight [overflow-wrap:anywhere] ${size(name, "text-4xl sm:text-5xl print:text-5xl", "text-3xl", "text-2xl")}`}>{name}</p>
         </div>
         {rule ? (
@@ -75,7 +77,7 @@ export async function BusinessPoster({ slug, profile, backHref }: { slug: string
         ) : null}
         {!rule || profile.brand.headline ? <p className="max-w-lg break-words text-lg leading-7 [overflow-wrap:anywhere]">{headline}</p> : null}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={qr.svg} alt={`Código QR que abre la página de ${name}`} width={384} height={384} className="aspect-square w-full max-w-80 print:w-[78mm]" />
+        <img src={qr.svg} alt={`Código QR que abre la página de ${name}`} width={384} height={384} className={`aspect-square w-full max-w-80 ${tight ? "print:w-[66mm]" : "print:w-[84mm]"}`} />
         <p className="text-2xl font-bold">{rule ? "Escanea y guarda tu tarjeta de sellos" : "Escanea y conoce nuestra página"}</p>
         <p className="max-w-lg text-lg leading-7">Abre la cámara de tu teléfono, apunta al código y toca el enlace.</p>
         <p className="max-w-full break-all text-sm">{qr.url}</p>

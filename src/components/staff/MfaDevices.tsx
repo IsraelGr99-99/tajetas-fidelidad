@@ -110,7 +110,7 @@ export function MfaDevices() {
 
       {step.kind === "remove" ? <form onSubmit={remove} noValidate className="mt-5 space-y-4 rounded-2xl border border-rose-300 bg-rose-50 p-4">
         <h3 className="break-words text-lg font-bold text-slate-950">¿Quitar «{step.device.name}»?</h3>
-        <p className="text-sm leading-6 text-slate-800">Ya no servirá para entrar y se cerrará lo que esté abierto con él. Escribe un código del dispositivo que conservas para comprobar que funciona.</p>
+        <p className="text-sm leading-6 text-slate-800">Ya no servirá para entrar y se cerrarán tus sesiones en los demás equipos. Escribe un código del dispositivo que conservas para comprobar que funciona.</p>
         <input type="hidden" name="deviceId" value={step.device.id} />
         <CodeField id="quitar-codigo" label="Código del dispositivo que conservas" autoFocus />
         <MfaError>{error}</MfaError>

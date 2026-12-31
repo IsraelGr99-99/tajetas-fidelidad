@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CODE_ERRORS, PLATFORM_CONTACT, codeResult, sixDigits, verifyAnyDevice } from "@/domain/auth/devices";
+import { LOGIN_PATH } from "@/domain/staff/routes";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const fieldClass =
@@ -12,7 +13,16 @@ const challengeFieldClass =
   "mt-2 block min-h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 text-center font-mono text-2xl tracking-[0.3em] text-slate-950 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-600/15";
 
 export function MfaError({ children }: { children: string | null }) {
-  return <div aria-live="polite">{children ? <p role="alert" className="mt-3 rounded-xl border border-alerta/30 bg-alerta/5 px-4 py-3 text-sm leading-6 text-alerta">{children}</p> : null}</div>;
+  return <div aria-live="polite">{children ? <div role="alert" className="mt-3 rounded-xl border border-alerta/30 bg-alerta/5 px-4 py-3 text-sm leading-6 text-alerta">
+    <p>{children}</p>
+    {children === CODE_ERRORS.session_ended ? <button type="button" onClick={signInAgain} className="mt-1 min-h-11 font-bold underline underline-offset-4">Entrar de nuevo</button> : null}
+  </div> : null}</div>;
+}
+
+/** La sesión ya no existe en Auth, pero su cookie sí: sin borrarla, `/entrar` devolvería a la consola. */
+async function signInAgain() {
+  await createSupabaseBrowserClient()?.auth.signOut({ scope: "local" }).catch(() => undefined);
+  window.location.assign(LOGIN_PATH);
 }
 
 /** ¿La sesión necesita completar el segundo paso (aal1 → aal2)? */
@@ -64,8 +74,8 @@ export function MfaChallenge({ onDone }: { onDone: () => void }) {
 
 function LostPhone() {
   return (
-    <details className="rounded-2xl border border-slate-200 bg-slate-50 text-sm leading-6 text-slate-700">
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 font-bold text-slate-900">Perdí mi teléfono</summary>
+    <details className="group rounded-2xl border border-slate-200 bg-slate-50 text-sm leading-6 text-slate-700">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-bold text-slate-900 [&::-webkit-details-marker]:hidden">Perdí mi teléfono<span aria-hidden="true" className="transition group-open:rotate-180">▾</span></summary>
       <div className="space-y-3 px-4 pb-4">
         <p><strong>1. Prueba con tu otro dispositivo.</strong> Si registraste uno de respaldo (otro teléfono o una tableta), escribe aquí el código que muestra. Si cambiaste de teléfono y tu app guarda copia en tu cuenta de Google o Microsoft, instálala y revisa si tus códigos volvieron.</p>
         <p><strong>2. Si no tienes otro, escríbenos.</strong> Podemos quitar el segundo paso de tu cuenta después de comprobar que eres tú. Ten a la mano:</p>
@@ -154,6 +164,7 @@ export function EnrollDevice({ name, trigger, onEnrolled }: { name: string; trig
           <div className="min-w-0 rounded-2xl border border-tabaco/15 p-4">
             <p className="font-semibold text-tabaco">Si usas este mismo teléfono</p>
             <a href={setup.uri} className="btn btn-oscuro mt-3 hidden w-full pointer-coarse:inline-flex">Abrir en mi app</a>
+            <p className="mt-3 hidden text-sm font-semibold text-tabaco pointer-coarse:block">Si no se abre, hazlo a mano:</p>
             <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-tabaco/80">
               <li>Copia esta clave.</li>
               <li>En la app toca + y «Ingresar clave de configuración».</li>
@@ -185,12 +196,12 @@ export function EnrollDevice({ name, trigger, onEnrolled }: { name: string; trig
  */
 export function MfaSetup({ onEnabled }: { onEnabled?: () => void } = {}) {
   const router = useRouter();
-  const [state, setState] = useState<"loading" | "off" | "on">("loading");
+  const [state, setState] = useState<"loading" | "off" | "on" | "ended">("loading");
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
-    void supabase.auth.mfa.listFactors().then(({ data }) => setState(data?.totp?.length ? "on" : "off"));
+    void supabase.auth.mfa.listFactors().then(({ data, error }) => setState(error && codeResult(error) === "session_ended" ? "ended" : data?.totp?.length ? "on" : "off"));
   }, []);
 
   return (
@@ -199,6 +210,7 @@ export function MfaSetup({ onEnabled }: { onEnabled?: () => void } = {}) {
         Verificación en dos pasos
       </h2>
       {state === "loading" ? <p className="mt-2 text-tabaco/75">Revisando…</p> : null}
+      {state === "ended" ? <MfaError>{CODE_ERRORS.session_ended}</MfaError> : null}
       {state === "on" ? <p className="mt-2 leading-7 text-tabaco/80">Activada. Cada vez que inicies sesión te pediremos el código de tu app además de la contraseña o el código por correo.</p> : null}
       {state === "off" ? (
         <>

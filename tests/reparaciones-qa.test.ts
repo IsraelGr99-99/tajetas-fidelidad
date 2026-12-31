@@ -45,7 +45,7 @@ describe("QA-01: dispositivos", () => {
       listFactors: async () => ({ data: { totp: ids.map((id) => ({ id })) }, error: null }),
       challengeAndVerify: async ({ factorId, code }: { factorId: string; code: string }) => { calls.push(`verifica ${factorId}`); return { error: accepts[factorId] === code ? null : { code: "mfa_verification_failed", status: 422 } }; },
       unenroll: async ({ factorId }: { factorId: string }) => { calls.push(`quita ${factorId}`); return { error: null }; },
-    } } };
+    }, signOut: async ({ scope }: { scope: string }) => { calls.push(`cierra ${scope}`); return { error: null }; } } };
   };
 
   test("en el reto sirve cualquiera de los dispositivos", async () => {
@@ -77,7 +77,7 @@ describe("QA-01: dispositivos", () => {
     for (const c of [one, low, own]) expect(c.calls.some((call) => call.startsWith("quita"))).toBe(false);
     const good = client([A, B], { [B]: "123456" });
     expect(await run(good)).toMatchObject({ ok: true });
-    expect(good.calls).toEqual([`verifica ${B}`, `quita ${A}`]);
+    expect(good.calls).toEqual([`verifica ${B}`, `quita ${A}`, "cierra others"]);
   });
 });
 
@@ -227,7 +227,7 @@ describe("QA-17: espera y máximo en la barra", () => {
     expect(describeAvailable(now + 60_000, now)).toMatch(/^desde las 2:02/);
     expect(describeAvailable(Date.parse("2027-01-06T06:00:00Z"), now)).toMatch(/^desde mañana a las 12:00/);
     expect(describeAvailable(Date.parse("2027-01-08T19:00:00Z"), now)).toMatch(/viernes.*8 de enero a la 1:00/);
-    expect(describeEarnLimit({ ...limit, blocked: "daily_limit", availableAt: "2027-01-06T06:00:00Z" }, now)).toContain("máximo de 3 visitas con sello por día. Podrá sumar otra vez desde mañana");
+    expect(describeEarnLimit({ ...limit, blocked: "daily_limit", availableAt: "2027-01-06T06:00:00Z" }, now)).toMatch(/máximo de 3 visitas con sello por día\. Podrá sumar otra vez desde mañana a las 12:00.a\.m\.$/);
   });
 
   test("el aviso de cumpleaños sale solo si la base lo dice", () => {

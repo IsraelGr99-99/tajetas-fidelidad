@@ -51,7 +51,7 @@ export function describeAvailable(at: number, now: number): string {
 
 /** Por qué la base rechazaría ahora el sello, o si esta es la última visita del día. */
 export function describeEarnLimit(limit: EarnLimit, now = Date.now()): string | null {
-  const from = limit.blocked && limit.availableAt ? ` Podrá sumar otra vez ${describeAvailable(Date.parse(limit.availableAt), now)}.` : "";
+  const from = limit.blocked && limit.availableAt ? ` Podrá sumar otra vez ${describeAvailable(Date.parse(limit.availableAt), now)}`.replace(/\.?$/, ".") : "";
   if (limit.blocked === "daily_limit") return `Hoy ya no suma: llegó al máximo de ${countOf(limit.maxPerDay, "visita", "visitas")} con sello por día.${from}`;
   if (limit.blocked === "too_soon") return from ? `Acaba de sumar.${from}` : describeWait(limit.retryAfterSeconds);
   return limit.earnedToday + 1 === limit.maxPerDay && limit.maxPerDay > 1 ? "Con esta visita llega al máximo de hoy." : null;

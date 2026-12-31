@@ -31,6 +31,11 @@ export async function removeDeviceAction(_prev: ActionState, formData: FormData)
   if (verified !== "ok") return fail(CODE_ERRORS[verified]);
   const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: id.data });
   if (removeError) return fail("No se pudo quitar. Actualiza la página e intenta de nuevo.");
+  // El teléfono perdido pudo quedar con una sesión confirmada por el otro dispositivo (p. ej. si desde él se registró el
+  // respaldo): Auth solo degrada las del factor borrado, así que se cierran todas menos esta.
+  const { error: sessionsError } = await supabase.auth.signOut({ scope: "others" });
   revalidatePath("/cuenta");
-  return { ok: true, message: "Dispositivo quitado. Lo que tuviera abierto ya no puede administrar tu cuenta." };
+  return { ok: true, message: sessionsError
+    ? "Dispositivo quitado, pero no pudimos cerrar tus otras sesiones. Cierra sesión y vuelve a entrar."
+    : "Dispositivo quitado. Cerramos tus sesiones en los demás equipos." };
 }
