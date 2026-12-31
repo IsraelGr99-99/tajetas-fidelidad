@@ -74,13 +74,14 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
 
             <div className={styles.formBody}>
               {session.status === "not_configured" ? (
-                <p role="alert" className={styles.unavailable}><strong>Integración no configurada.</strong> Este entorno no tiene conexión con el servicio de tarjetas.</p>
+                <p role="alert" className={styles.unavailable}><strong>Tarjetas no disponibles.</strong> Este sitio todavía no está configurado para entregarlas.</p>
               ) : !enrollmentOpen && !disabled ? (
                 <p role="status" className={styles.unavailable}><strong>Registro cerrado.</strong> Este negocio todavía no abre su programa a clientes. Vuelve a intentarlo más adelante o pregunta al personal.</p>
               ) : disabled ? <ReactivateAccount businessSlug={businessSlug} /> : completing ? (
                 <>
                   {noSignups ? <p role="status" className={styles.unavailable}>Verificamos {session.contact ?? "tu contacto"} y no tiene una tarjeta de {theme.businessName}. Si usaste otro correo, entra con ese.</p>
                     : <ProfileForm contactLabel={session.contact} businessSlug={businessSlug} businessName={theme.businessName} />}
+                  {noSignups ? null : <p className="mt-5 text-sm leading-6 text-tabaco/80"><strong className="font-semibold text-tabaco">¿Ya tenías tarjeta?</strong> Vas a crear una nueva, sin sellos. Si ya tenías tarjeta, prueba con tu otro correo.</p>}
                   <form action={customerSignOutAction.bind(null, businessSlug)} className={styles.changeContact}>
                     <button type="submit">No soy yo · usar otro correo</button>
                   </form>

@@ -27,7 +27,7 @@ async function operatorContext() {
   if (session.status !== "staff") return { error: { ok: false, error: rpcErrorMessage("not_authenticated"), code: "not_authenticated" } as Failure };
   if (!session.activeBranch) return { error: { ok: false, error: "Elige una sucursal antes de operar.", code: "no_branch" } as Failure };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: { ok: false, error: "El servicio no está configurado.", code: "not_configured" } as Failure };
+  if (!supabase) return { error: { ok: false, error: "El servicio no está disponible en este momento. Inténtalo más tarde.", code: "not_configured" } as Failure };
   return { session, branchId: session.activeBranch.id, supabase };
 }
 

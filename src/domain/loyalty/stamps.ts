@@ -19,6 +19,12 @@ export type EarnLimit = { maxPerDay: number; earnedToday: number; blocked: "too_
 export const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const stampsText = (n: number) => countOf(n, "sello", "sellos");
 
+/** Avance de la tarjeta. Con una regla que bajó de sellos el saldo puede pasar de lo que se pide: nunca «4 de 3». */
+export function describeBalance(balance: number, required: number, earning = true): string {
+  if (balance < required) return `${balance} de ${stampsText(required)}`;
+  return earning ? "Completa: tu premio sale en tu próxima visita" : "Completa";
+}
+
 /** Sellos que quedan después de completar una tarjeta. */
 export function describeLeftover(balance: number, required: number): string {
   if (balance === 0) return "empieza una tarjeta nueva";

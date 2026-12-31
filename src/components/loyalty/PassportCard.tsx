@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { describeProgress } from "@/domain/loyalty/campaign";
+import type { ProgramState } from "@/domain/subscription/subscription";
 import { type CardTheme, readableTextOn } from "@/domain/loyalty/branding";
 
 /**
@@ -26,6 +27,8 @@ type Props = {
   /** Al montar, anima la casilla de recompensa (tarjeta recién completada). */
   highlightReward?: boolean;
   className?: string;
+  /** Fuera de «open» no se prometen visitas; cerrado, las recompensas están guardadas y no disponibles. */
+  program?: ProgramState;
   theme: CardTheme;
 };
 
@@ -38,9 +41,13 @@ export function PassportCard({
   highlightFrom,
   highlightReward,
   className,
+  program = "open",
   theme,
 }: Props) {
   const progress = describeProgress({ stampsBalance, stampsRequired, rewardsAvailable });
+  const closed = program === "closed";
+  const complete = !progress.hasReward && progress.remaining === 0;
+  const saved = rewardsAvailable === 1 ? "1 recompensa guardada" : `${rewardsAvailable} recompensas guardadas`;
   const onSecondary = readableTextOn(theme.secondary);
 
   // Sellos que deben animarse: los nuevos respecto al render anterior
@@ -59,7 +66,7 @@ export function PassportCard({
 
   return (
     <figure
-      aria-label={`Tarjeta de fidelidad${sample ? " de ejemplo" : ""} de ${theme.businessName}: ${progress.label}`}
+      aria-label={`Tarjeta de fidelidad${sample ? " de ejemplo" : ""} de ${theme.businessName}: ${closed && progress.hasReward ? saved : complete ? "completa" : progress.label}`}
       className={`relative overflow-hidden rounded-[2rem] border p-6 shadow-[0_25px_55px_-25px_rgba(15,23,42,.5)] sm:p-8 ${className ?? ""}`}
       style={{ backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` }}
     >
@@ -99,16 +106,16 @@ export function PassportCard({
       </div>
       <figcaption className="mt-7 flex flex-wrap items-end justify-between gap-3 border-t pt-5" style={{ borderColor: `${theme.text}55` }}>
         <span className="min-w-0">
-          <strong className="block text-xl">{progress.hasReward ? "¡Recompensa disponible!" : `${progress.filled} de ${stampsRequired} sellos`}</strong>
+          <strong className="block text-xl">{progress.hasReward ? (closed ? "Recompensa guardada" : "¡Recompensa disponible!") : complete ? "Tarjeta completa" : `${progress.filled} de ${stampsRequired} sellos`}</strong>
           <span className="mt-1 block break-words text-sm">
-            {progress.hasReward ? rewardDescription : progress.remaining === 0 ? "Tu recompensa sale en tu próxima visita con sello" : progress.remaining === 1 ? "Te falta 1 sello" : `Faltan ${progress.remaining} sellos`}
+            {progress.hasReward ? rewardDescription : complete ? (program === "open" ? "Tu premio sale en tu próxima visita" : "Tu premio saldrá cuando se vuelvan a sumar sellos") : progress.remaining === 1 ? "Te falta 1 sello" : `Faltan ${progress.remaining} sellos`}
           </span>
         </span>
         <span
           className="rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide"
           style={{ backgroundColor: theme.secondary, color: onSecondary, animation: fresh.reward ? "sello-cae 700ms cubic-bezier(.2,.9,.3,1.2) both" : undefined, ["--giro" as string]: "0deg" }}
         >
-          {rewardsAvailable > 0 ? `${rewardsAvailable} por canjear` : "Sigue sumando"}
+          {rewardsAvailable > 0 ? `${rewardsAvailable} ${closed ? "en tu tarjeta" : "por canjear"}` : complete ? "Completa" : program === "open" ? "Sigue sumando" : "En pausa"}
         </span>
       </figcaption>
     </figure>

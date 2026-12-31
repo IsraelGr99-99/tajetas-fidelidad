@@ -6,7 +6,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const BUCKET = "business-logos";
 export type UploadResult = { ok: true; path: string } | { ok: false; message: string };
 
-export const STORAGE_NOT_CONFIGURED = "Falta la llave secreta de Supabase en el servidor (SUPABASE_SECRET_KEY), así que no se pueden guardar ni borrar imágenes. Avisa al administrador.";
+export const STORAGE_NOT_CONFIGURED = "Por ahora no podemos guardar ni quitar imágenes. Tus colores sí se pueden cambiar. Avísanos para corregirlo.";
 
 /**
  * Escritura de logotipos públicos con la llave secreta, que OMITE RLS (ADR-037).
@@ -18,7 +18,10 @@ export const STORAGE_NOT_CONFIGURED = "Falta la llave secreta de Supabase en el 
  */
 export function createLogoStorage(businessId: string) {
   const admin = createSupabaseAdminClient();
-  if (!admin) return null;
+  if (!admin) {
+    console.error("Falta SUPABASE_SECRET_KEY: no se pueden guardar ni borrar imágenes.");
+    return null;
+  }
   const objects = admin.storage.from(BUCKET);
   return {
     async upload(image: SafeImage): Promise<UploadResult> {
@@ -29,8 +32,8 @@ export function createLogoStorage(businessId: string) {
       return {
         ok: false,
         message: Number(error.statusCode) === 404 || error.message.toLowerCase().includes("bucket not found")
-          ? "No existe el espacio de imágenes en Storage. Avisa al administrador."
-          : "Storage no pudo guardar la imagen. Intenta de nuevo; si continúa, avisa al administrador.",
+          ? "Por ahora no podemos guardar imágenes. Avísanos para corregirlo."
+          : "No se pudo guardar la imagen. Inténtalo de nuevo; si sigue igual, escríbenos.",
       };
     },
     /** Un fallo aquí solo deja un objeto huérfano: se registra y no cambia el resultado de la acción. */

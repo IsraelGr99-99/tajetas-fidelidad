@@ -21,13 +21,14 @@ test("un destino externo en ?siguiente se ignora", async ({ page }) => {
 test("sin Supabase, el acceso del personal muestra el estado no configurado y ningún formulario", async ({ page }) => {
   test.skip(supabaseConfigured, "Solo aplica sin configuración pública de Supabase");
   await page.goto("/entrar");
-  await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toContainText("no tiene conexión con Supabase");
+  await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toContainText("todavía no está configurado");
   await expect(page.getByRole("button", { name: "Iniciar sesión" })).toHaveCount(0);
 });
 
 test("validación local: campos vacíos", async ({ page }) => {
   test.skip(!supabaseConfigured, NOT_CONFIGURED_REASON);
   await page.goto("/entrar");
+  await page.getByRole("button", { name: "Contraseña" }).click();
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   // Next agrega su propio anunciador de rutas con role="alert"; se busca dentro del formulario.
   await expect(page.locator("form").getByRole("alert")).toHaveText("Escribe tu correo y tu contraseña.");
@@ -37,8 +38,8 @@ test("el acceso identifica Loyalty, distingue personal de clientes y cabe en mó
   await page.goto("/entrar");
   await expect(page.getByRole("heading", { name: "Entra a Loyalty" })).toBeVisible();
   if (supabaseConfigured) {
-    await expect(page.getByRole("button", { name: "Contraseña" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "Código por correo" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Código por correo" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Contraseña" })).toBeVisible();
   } else {
     await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toBeVisible();
   }
@@ -51,8 +52,9 @@ test("credenciales inválidas muestran un mensaje genérico", async ({ page }) =
   test.skip(!process.env.NEXT_PUBLIC_SUPABASE_URL, "Requiere Supabase configurado");
   test.skip(Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY), "CAPTCHA real activo; usar llaves de prueba para CI");
   await page.goto("/entrar");
-  await page.getByLabel("Correo").fill("no-existe@ejemplo.test");
-  await page.getByLabel("Contraseña").fill("ContrasenaIncorrecta123");
+  await page.getByRole("button", { name: "Contraseña" }).click();
+  await page.getByLabel("Correo", { exact: true }).fill("no-existe@ejemplo.test");
+  await page.getByLabel("Contraseña", { exact: true }).fill("ContrasenaIncorrecta123");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.locator("form").getByRole("alert")).toHaveText(/Correo o contraseña incorrectos\.|Demasiados intentos/, {
     timeout: 20_000, // viaja a Supabase Auth real
@@ -68,7 +70,7 @@ test("código por correo: misma respuesta para correos no autorizados (no revela
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Código por correo" }).click();
   // Correo distinto por corrida: el servidor limita a 5 solicitudes por correo y hora.
-  await page.getByLabel("Correo con el que te invitaron").fill(`nadie-${Date.now()}-${Math.floor(Math.random() * 1e6)}@ejemplo.test`);
+  await page.getByLabel("Tu correo en Loyalty").fill(`nadie-${Date.now()}-${Math.floor(Math.random() * 1e6)}@ejemplo.test`);
   await page.getByRole("button", { name: "Enviarme el código" }).click();
   await expect(page.getByText(/está autorizado para el personal, te llegará un código/)).toBeVisible({ timeout: 20_000 });
 });

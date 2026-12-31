@@ -74,7 +74,7 @@ test("la página de un negocio presenta su programa y marca la tarjeta como ejem
   await expect(page).toHaveTitle(/Programa de fidelidad de /);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Mi tarjeta" })).toHaveAttribute("href", `${BUSINESS_PATH}/tarjeta/acceso`);
+  await expect(page.getByRole("link", { name: "Mi tarjeta", exact: true })).toHaveAttribute("href", `${BUSINESS_PATH}/tarjeta/acceso`);
   await expect(page.getByRole("link", { name: "Aviso de privacidad" })).toHaveAttribute("href", `${BUSINESS_PATH}/privacidad`);
   // Sin base conectada no se ofrece un registro que no puede funcionar.
   if (!supabaseConfigured) await expect(page.getByRole("status").filter({ hasText: "Tarjetas no disponibles." })).toBeVisible();
@@ -154,7 +154,7 @@ test("el acceso público conserva sus opciones sin cambiar la autenticación", a
   await expect(page.getByRole("link", { name: "iautomexa Loyalty, ir al inicio" }).first()).toHaveAttribute("href", "/");
   if (!supabaseConfigured) {
     // `getByRole("alert")` también encuentra el anunciador de rutas de Next: se filtra por texto.
-    await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toContainText("no tiene conexión con Supabase");
+    await expect(page.getByRole("alert").filter({ hasText: "Acceso no disponible." })).toContainText("todavía no está configurado");
   } else {
     await expect(page.getByRole("button", { name: "Contraseña", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Código por correo", exact: true })).toBeVisible();
@@ -193,7 +193,7 @@ test("las páginas principales cargan sin violaciones de CSP", async ({ page }) 
   await page.goto("/entrar");
   if (supabaseConfigured) {
     await page.getByRole("button", { name: "Código por correo" }).click();
-    await expect(page.getByLabel("Correo con el que te invitaron")).toBeVisible();
+    await expect(page.getByLabel("Tu correo en Loyalty")).toBeVisible();
   } else {
     // Sin formulario: el anunciador de rutas lo inserta el runtime de Next en el cliente.
     await expect(page.locator("#__next-route-announcer__")).toHaveCount(1);

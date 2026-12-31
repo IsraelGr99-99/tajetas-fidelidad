@@ -34,7 +34,7 @@ test("un slug válido que no existe da 404", async ({ request }) => {
 test("sin Supabase, el acceso del cliente muestra el estado no configurado y ningún formulario", async ({ page }) => {
   test.skip(supabaseConfigured, "Solo aplica sin configuración pública de Supabase");
   await page.goto(`${BUSINESS_PATH}/tarjeta/acceso`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("alert").filter({ hasText: "Integración no configurada." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Tarjetas no disponibles." })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Tu correo" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Enviarme el código" })).toHaveCount(0);
 });
@@ -70,7 +70,7 @@ test("el aviso del negocio dice qué datos faltan y sigue siendo un borrador", a
 
 test("desde la página del negocio se llega al acceso", async ({ page }) => {
   await page.goto(BUSINESS_PATH);
-  await page.getByRole("link", { name: "Mi tarjeta" }).click();
+  await page.getByRole("link", { name: "Mi tarjeta", exact: true }).click();
   // La página de acceso consulta la sesión en Supabase: dar margen a la red.
   await expect(page).toHaveURL(new RegExp(`${BUSINESS_PATH}/tarjeta/acceso$`), { timeout: 15_000 });
 });
@@ -81,7 +81,7 @@ test("el acceso distingue la tarjeta de ejemplo del formulario real sin desborda
   await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toBeVisible();
   await expect(page.getByText("Tus sellos reales aparecen después de entrar.")).toBeVisible();
   if (supabaseConfigured) await expect(page.getByRole("textbox", { name: "Tu correo" })).toBeVisible();
-  else await expect(page.getByRole("alert").filter({ hasText: "Integración no configurada." })).toBeVisible();
+  else await expect(page.getByRole("alert").filter({ hasText: "Tarjetas no disponibles." })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

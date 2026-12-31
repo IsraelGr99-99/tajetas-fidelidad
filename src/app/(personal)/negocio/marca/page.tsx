@@ -38,7 +38,7 @@ export default async function BrandPage() {
       </div>
       {profile ? <>{!isPaused(membership.access) ? <BrandForm profile={profile} rule={published?.rule ?? null} />
           : membership.role === "owner" ? <PrivacyForm brand={profile.brand} />
-          : <Notice tone="info" title="La marca no se puede cambiar por ahora"><p>{rpcErrorMessage("subscription_required")}</p></Notice>}<EnrollmentSection profile={profile} isOwner={membership.role === "owner"} paused={isPaused(membership.access)} privacyHref={paths.privacy} /><BusinessQrPanel slug={membership.business_slug} name={profile.theme.businessName} enrollmentOpen={profile.enrollmentOpen} posterHref="/negocio/marca/cartel" /></> : <Notice tone="error" title="No se pudo leer la marca del negocio. Verifica la conexión y que la migración de marca esté aplicada." />}
+          : <Notice tone="info" title="La marca no se puede cambiar por ahora"><p>{rpcErrorMessage("subscription_required", membership.role)}</p></Notice>}<EnrollmentSection profile={profile} isOwner={membership.role === "owner"} paused={isPaused(membership.access)} privacyHref={paths.privacy} /><BusinessQrPanel slug={membership.business_slug} name={profile.theme.businessName} enrollmentOpen={profile.enrollmentOpen} posterHref="/negocio/marca/cartel" /></> : <Notice tone="error" title="No pudimos abrir los textos de tu negocio. Actualiza la página; si sigue igual, escríbenos." />}
     </div>
   );
 }

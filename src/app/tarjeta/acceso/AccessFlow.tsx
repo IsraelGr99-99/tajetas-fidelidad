@@ -4,14 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { type ContactChannel, OTP_MAX_LENGTH, emailSchema, mxPhoneSchema, otpSchema } from "@/domain/customer/contact";
 import { Captcha, CAPTCHA_SITE_KEY } from "@/components/ui/Captcha";
+import { OTP_LIFETIME, ResendButton, useCooldown } from "@/components/ui/OtpHelp";
 import { useHydrated } from "@/components/ui/useHydrated";
 import { captchaFailedMessage } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type Step = { name: "contact" } | { name: "code"; channel: ContactChannel; destination: string; display: string };
 type Feedback = { kind: "error" | "info"; text: string } | null;
-
-const RESEND_SECONDS = 60;
 
 /**
  * Acceso del cliente con código de un solo uso (sin contraseña). Sirve tanto para
@@ -25,17 +24,11 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
   const [busy, setBusy] = useState(false);
   const hydrated = useHydrated();
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const [cooldown, setCooldown] = useState(0);
+  const cooldown = useCooldown();
   const feedbackId = useId();
   const codeRef = useRef<HTMLInputElement>(null);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cooldown]);
 
   useEffect(() => {
     if (step.name === "code") codeRef.current?.focus();
@@ -75,9 +68,9 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
         return;
       }
       setStep({ name: "code", channel, destination: parsed.data, display: channel === "email" ? parsed.data : formatPhone(parsed.data) });
-      setCooldown(RESEND_SECONDS);
+      cooldown.start();
     } catch {
-      setFeedback({ kind: "error", text: "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo." });
+      setFeedback({ kind: "error", text: "No hay conexión. Revisa tu internet e inténtalo de nuevo." });
     } finally {
       setBusy(false);
     }
@@ -101,6 +94,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
           ? await supabase.auth.verifyOtp({ email: step.destination, token: parsed.data, type: "email" })
           : await supabase.auth.verifyOtp({ phone: step.destination, token: parsed.data, type: "sms" });
       if (error) {
+        if (codeRef.current) codeRef.current.value = "";
         setFeedback({ kind: "error", text: verifyErrorMessage(error.code, error.status) });
         setBusy(false);
         return;
@@ -108,13 +102,13 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
       setFeedback({ kind: "info", text: "Código correcto. Abriendo tu tarjeta…" });
       router.refresh();
     } catch {
-      setFeedback({ kind: "error", text: "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo." });
+      setFeedback({ kind: "error", text: "No hay conexión. Revisa tu internet e inténtalo de nuevo." });
       setBusy(false);
     }
   }
 
   async function onResend() {
-    if (step.name !== "code" || cooldown > 0) return;
+    if (step.name !== "code" || cooldown.left > 0) return;
     if (CAPTCHA_SITE_KEY && !captcha) {
       setFeedback({ kind: "error", text: "Completa la verificación de seguridad para reenviar." });
       return;
@@ -125,11 +119,11 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
       const error = await sendCode(step.channel, step.destination);
       if (error) setFeedback({ kind: "error", text: (error.code === "captcha_failed" ? captchaFailedMessage(error.message) : sendErrorMessage(error.code, error.status)) });
       else {
-        setFeedback({ kind: "info", text: "Te enviamos un código nuevo." });
-        setCooldown(RESEND_SECONDS);
+        setFeedback({ kind: "info", text: "Te enviamos un código nuevo. El anterior ya no sirve." });
+        cooldown.start();
       }
     } catch {
-      setFeedback({ kind: "error", text: "No hay conexión con el servidor." });
+      setFeedback({ kind: "error", text: "No hay conexión. Revisa tu internet e inténtalo de nuevo." });
     } finally {
       setBusy(false);
     }
@@ -155,7 +149,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
     return (
       <form onSubmit={onCodeSubmit} noValidate className="space-y-5">
         <p className="leading-7 text-tabaco/80">
-          Enviamos un código de verificación a <strong className="text-tabaco">{step.display}</strong>. Caduca en 10 minutos.
+          Enviamos un código de verificación a <strong className="text-tabaco">{step.display}</strong>. {OTP_LIFETIME} Revisa también la carpeta de spam.
         </p>
         <div>
           <label htmlFor="code" className="block text-sm font-semibold text-tabaco">
@@ -178,17 +172,10 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
         <Captcha onToken={setCaptcha} resetKey={captchaReset} />
         {feedbackBox}
         <button type="submit" disabled={busy || !hydrated} className="btn btn-oscuro w-full disabled:cursor-wait disabled:opacity-70">
-          {busy ? "Verificando…" : "Verificar código"}
+          {busy ? "Un momento…" : "Verificar código"}
         </button>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <button
-            type="button"
-            onClick={onResend}
-            disabled={busy || cooldown > 0}
-            className="font-semibold text-tabaco underline underline-offset-4 disabled:no-underline disabled:opacity-60"
-          >
-            {cooldown > 0 ? `Reenviar código en ${cooldown} s` : "Reenviar código"}
-          </button>
+          <ResendButton left={cooldown.left} busy={busy} onClick={onResend} />
           <button
             type="button"
             onClick={() => {
@@ -196,7 +183,7 @@ export function AccessFlow({ phoneEnabled }: { phoneEnabled: boolean }) {
               setFeedback(null);
             }}
             disabled={busy}
-            className="text-tabaco/80 underline underline-offset-4"
+            className="min-h-11 px-1 text-tabaco/80 underline underline-offset-4"
           >
             Usar otro {step.channel === "email" ? "correo" : "teléfono"}
           </button>

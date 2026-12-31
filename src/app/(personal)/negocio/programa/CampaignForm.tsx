@@ -1,10 +1,11 @@
 "use client";
 
-import { type ReactNode, useActionState } from "react";
+import { type ReactNode, useActionState, useState } from "react";
 import { type ActionState, publishCampaignAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { errorTextClass, hintClass, inputClass, labelClass } from "@/components/ui/form";
-import { PROGRAM_LIMITS } from "@/domain/loyalty/campaign";
+import { useKeptForm } from "@/components/ui/useKeptForm";
+import { PROGRAM_LIMITS, fewerStampsWarning } from "@/domain/loyalty/campaign";
 
 export type CampaignValues = {
   campaignId: string;
@@ -19,19 +20,29 @@ export type CampaignValues = {
 };
 
 /** Publica una nueva versión inmutable; la anterior queda en el historial. */
-export function CampaignForm({ current }: { current: CampaignValues }) {
+export function CampaignForm({ current, first = false, locked = false }: {
+  current: CampaignValues;
+  /** Primera regla que publica el negocio: no hay nada que justificar (QA-26). */
+  first?: boolean;
+  /** El programa está en pausa y la base rechazaría el cambio; la página explica por qué. */
+  locked?: boolean;
+}) {
   const [state, action, pending] = useActionState<ActionState, FormData>(publishCampaignAction, { ok: false, message: null });
+  const form = useKeptForm(state, action, "reason");
+  const [stamps, setStamps] = useState(String(current.stampsRequired));
+  const warning = fewerStampsWarning(current.stampsRequired, stamps);
   const errors = state.fieldErrors ?? {};
   const typed = state.values;
 
   /** Etiqueta, ayuda y error ligados al campo para lectores de pantalla. */
-  function field(name: string, label: string, value: string | number, options: { hint?: string; rows?: number; number?: [number, number]; max?: number; optional?: boolean } = {}) {
+  function field(name: string, label: string, value: string | number, options: { hint?: string; rows?: number; number?: [number, number]; max?: number; optional?: boolean; onChange?: (value: string) => void; describedBy?: string } = {}) {
     const id = `programa-${name}`;
     const error = errors[name];
     const common = {
       id, name, defaultValue: typed?.[name] ?? String(value), required: !options.optional, maxLength: options.max,
+      onChange: options.onChange && ((event: { target: { value: string } }) => options.onChange?.(event.target.value)),
       "aria-invalid": error ? true : undefined,
-      "aria-describedby": [options.hint ? `${id}-ayuda` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined,
+      "aria-describedby": [options.hint ? `${id}-ayuda` : null, error ? `${id}-error` : null, options.describedBy].filter(Boolean).join(" ") || undefined,
     };
     return (
       <div className={options.rows ? "sm:col-span-2" : undefined}>
@@ -46,11 +57,13 @@ export function CampaignForm({ current }: { current: CampaignValues }) {
   }
 
   return (
-    <form action={action} className="space-y-6">
+    <form {...form}>
+      <fieldset disabled={locked} aria-describedby={locked ? "programa-en-pausa" : undefined} className="min-w-0 space-y-6 disabled:opacity-60">
+      <legend className="sr-only">Regla del programa</legend>
       <input type="hidden" name="campaignId" value={current.campaignId} />
       <Group title="Recompensa">
         {field("name", "Nombre del programa", current.name, { max: PROGRAM_LIMITS.name })}
-        {field("stampsRequired", "Sellos necesarios", current.stampsRequired, { number: [1, PROGRAM_LIMITS.stamps] })}
+        {field("stampsRequired", "Sellos necesarios", current.stampsRequired, { number: [1, PROGRAM_LIMITS.stamps], onChange: setStamps, describedBy: "menos-sellos" })}
         {field("rewardDescription", "Recompensa", current.rewardDescription, { max: PROGRAM_LIMITS.reward, hint: "Qué recibe el cliente. Por ejemplo: Un café gratis." })}
         {field("rewardConditions", "Condiciones de la recompensa", current.rewardConditions ?? "", { rows: 3, max: PROGRAM_LIMITS.conditions, optional: true, hint: "Tamaño, horario o vigencia. Por ejemplo: Un café regular de hasta 12 oz. Quien ya la ganó conserva las condiciones de ese momento." })}
       </Group>
@@ -60,14 +73,18 @@ export function CampaignForm({ current }: { current: CampaignValues }) {
         {field("minMinutesBetweenEarns", "Espera entre visitas (minutos)", Math.round(current.minSecondsBetweenEarns / 60), { number: [0, PROGRAM_LIMITS.waitMinutes], hint: "Tiempo mínimo para que una tarjeta vuelva a sumar." })}
         {field("maxEarnsPerDay", "Visitas con sello por día", current.maxEarnsPerDay, { number: [1, PROGRAM_LIMITS.perDay], hint: "Máximo por tarjeta." })}
       </Group>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {field("reason", "Motivo del cambio", "", { rows: 2, max: 300, hint: "Queda en el historial y en la bitácora de auditoría." })}
+      <div id="menos-sellos" role="status" className="empty:hidden">
+        {warning ? <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{warning}</p> : null}
       </div>
+      {first ? null : <div className="grid gap-4 sm:grid-cols-2">
+        {field("reason", "Motivo del cambio", "", { rows: 2, max: 300, hint: "Queda guardado en el historial de versiones." })}
+      </div>}
 
       <FormMessage state={state} />
       <button type="submit" disabled={pending} className="btn btn-oscuro disabled:opacity-70">
-        {pending ? "Publicando…" : "Publicar nueva versión"}
+        {pending ? "Publicando…" : first ? "Publicar mi programa" : "Publicar nueva versión"}
       </button>
+      </fieldset>
     </form>
   );
 }

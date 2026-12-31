@@ -10,8 +10,8 @@ describe("marca por negocio", () => {
   });
 
   test.each([
-    { name: "A" }, { name: "<b>Uno</b>" }, { headline: "a".repeat(81) }, { description: "uno\ndos" }, { cta: "a".repeat(31) },
-    { terms: "<script>" }, { terms: "a\tb" }, { privacyEmail: "correo" }, { privacyAddress: "a".repeat(241) },
+    { name: "A" }, { name: "<b>Uno</b>" }, { headline: "a".repeat(81) }, { headline: "uno\ndos" }, { cta: "a".repeat(31) },
+    { terms: "<script>" }, { terms: "a\u0007b" }, { privacyEmail: "correo" }, { privacyAddress: "a".repeat(241) },
   ])("rechaza %o", (change) => {
     expect(businessBrandSchema.safeParse({ ...form, ...change }).success).toBe(false);
   });

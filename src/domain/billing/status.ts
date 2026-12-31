@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatDateTime } from "@/lib/format";
+import { type Subscription, cancelScheduled, isPaused } from "@/domain/subscription/subscription";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 
 /** Lo que ve el dueño de su cobro. Contrato de `get_billing_status` (ADR-044). */
@@ -30,7 +31,7 @@ const sentence = (value: string) => formatDateTime(value).replace(/\.?$/, ".");
 /** Cuándo se cobra, dicho antes de pagar. */
 export function chargeExplanation(checkoutTrialEnd: string | null, trialEndsAt: string | null): { now: boolean; title: string; detail: string } {
   if (!checkoutTrialEnd) {
-    return { now: true, title: "Se cobra hoy", detail: "Tu prueba ya terminó: el primer mes se cobra al confirmar y tu programa vuelve a funcionar completo en cuanto Stripe nos avise." };
+    return { now: true, title: "Se cobra hoy", detail: "El primer mes se cobra al confirmar. Tu programa queda funcionando completo en cuanto Stripe nos avise." };
   }
   const moved = trialEndsAt !== null && Date.parse(checkoutTrialEnd) - Date.parse(trialEndsAt) > 60_000;
   return {
@@ -42,14 +43,38 @@ export function chargeExplanation(checkoutTrialEnd: string | null, trialEndsAt: 
   };
 }
 
-/** Estado del cobro en una frase, para quien ya contrató. */
+/** Qué necesita quien ya contrató. `ending`: canceló y sigue funcionando; `ended`: ya terminó aunque Stripe no lo confirme. */
+export type ContractView = "ok" | "trouble" | "ending" | "ended" | "suspended" | "unknown";
+export function contractView(b: Pick<BillingStatus, "remote_status">, s: Subscription): ContractView {
+  if (s.state === "suspended") return "suspended";
+  const remote = b.remote_status;
+  // «Gracia» con el cobro al corriente es un desfase de minutos entre Stripe y Loyalty: no se afirma ninguna de las dos cosas.
+  if (remote === "active" || remote === "trialing") return isPaused(s.access) ? "ended" : cancelScheduled(s) ? "ending" : s.access === "grace" ? "unknown" : "ok";
+  if (remote === null || remote === "canceled" || remote === "incomplete_expired") return isPaused(s.access) ? "ended" : "unknown";
+  return "trouble";
+}
+
+/** La columna de pago, dicha con el mismo estado que muestra la otra columna (QA-04). */
+export function contractExplanation(b: Pick<BillingStatus, "remote_status" | "first_charge_at">, s: Subscription): string {
+  const until = s.redeem_from ? sentence(s.redeem_from) : null;
+  switch (contractView(b, s)) {
+    case "suspended": return "La plataforma suspendió este negocio. Mientras tanto no se cobran mensualidades nuevas.";
+    case "ended": return `Tu suscripción terminó${until ? ` el ${until}` : "."} No habrá más cobros. Si quieres volver a contratar, actualiza esta página en unos minutos.`;
+    case "ending": return `${b.remote_status === "trialing" ? "Cancelaste durante tu prueba: no se te cobró nada y no habrá ningún cobro." : "Cancelaste tu suscripción: no habrá más cobros."}${until ? ` Todo funciona hasta el ${until}` : ""}`;
+    case "unknown": return "Todavía no podemos confirmar el detalle de tu pago. Tu acceso no cambia; actualiza la página en unos minutos.";
+    case "trouble": return remoteExplanation(b) + (cancelScheduled(s) && !isPaused(s.access) && until ? ` Además cancelaste: la suscripción termina el ${until}` : "");
+    default: return b.remote_status === "trialing" && !b.first_charge_at ? "Tu tarjeta quedó registrada en Stripe." : remoteExplanation(b);
+  }
+}
+
+/** Estado del cobro en una frase, recién contratado o sin más contexto. */
 export function remoteExplanation(b: Pick<BillingStatus, "remote_status" | "first_charge_at">): string {
   switch (b.remote_status) {
     case "trialing": return b.first_charge_at ? `Tu tarjeta quedó registrada. El primer cobro será el ${sentence(b.first_charge_at)}` : "Tu tarjeta quedó registrada y tu suscripción está programada para terminar sin ningún cobro.";
     case "active": return "Tu suscripción está al corriente y se renueva sola cada mes hasta que la canceles.";
     case "past_due": return "No se pudo cobrar tu mensualidad. Actualiza tu tarjeta o paga la factura pendiente en Stripe.";
     case "unpaid": return "Hay una factura sin pagar y Stripe ya no la reintenta. Págala con otra tarjeta para volver a quedar al corriente.";
-    case "paused": return "Tu cobro está en pausa. Reanúdalo en Stripe para que tu programa siga funcionando.";
+    case "paused": return "Tu cobro está en pausa y por eso cuenta como vencido. Reanúdalo en Stripe para que tu programa siga funcionando.";
     case "incomplete": return "Tu banco todavía no confirma el primer pago. Termínalo en Stripe; si no se completa en un día, caduca sin cobrarte.";
     default: return "Tu suscripción terminó.";
   }

@@ -1,5 +1,5 @@
 import { Chip } from "@/components/platform/Chip";
-import { chargeExplanation, remoteExplanation } from "@/domain/billing/status";
+import { chargeExplanation, contractExplanation, contractView } from "@/domain/billing/status";
 import type { Subscription } from "@/domain/subscription/subscription";
 import type { OwnerBilling } from "@/lib/billing/owner";
 import { formatDateTime, formatMxn } from "@/lib/format";
@@ -20,14 +20,18 @@ function Content({ businessId, businessName, subscription, billing: { status: b,
   const test = testMode ? <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"><strong>Modo de prueba.</strong> Los cobros son simulados: no uses una tarjeta real.</p> : null;
 
   if (b.block === "already_subscribed") {
-    const trouble = ["past_due", "unpaid", "paused", "incomplete"].includes(b.remote_status ?? "");
+    const view = contractView(b, subscription);
+    const trouble = view === "trouble";
+    const label = { ok: "Contratada", trouble: "Necesita tu atención", ending: "Cancelada, todavía funciona", ended: "Terminada", suspended: "En pausa", unknown: "Por confirmar" }[view];
     return <>
       {test}
-      <Chip tone={trouble ? "warn" : "ok"}>{trouble ? "Necesita tu atención" : "Contratada"}</Chip>
-      <p>{remoteExplanation(b)}</p>
+      <Chip tone={view === "ok" ? "ok" : view === "unknown" ? "neutral" : "warn"}>{label}</Chip>
+      <p>{contractExplanation(b, subscription)}</p>
       {configured && b.has_customer ? <>
         <PortalButton businessId={businessId} primary={trouble}>{trouble ? "Resolver mi pago en Stripe" : "Administrar mi pago en Stripe"}</PortalButton>
-        <p className="text-sm leading-6">Ahí cambias tu tarjeta, descargas tus recibos o cancelas. Si cancelas, todo funciona hasta el final del periodo que ya pagaste.</p>
+        <p className="text-sm leading-6">{view === "ending" ? "Ahí descargas tus recibos. Si cambias de idea antes de esa fecha, ahí mismo puedes quitar la cancelación."
+          : view === "ended" || view === "suspended" ? "Ahí descargas tus recibos."
+          : "Ahí cambias tu tarjeta, descargas tus recibos o cancelas. Si cancelas, todo funciona hasta el final de tu prueba o del periodo que ya pagaste."}</p>
       </> : <p>La administración del pago no está disponible en este momento. Tu acceso no cambia.</p>}
       {b.sync_failed ? <p className="text-sm leading-6">La última consulta a Stripe falló{b.synced_at ? `; estos datos son del ${formatDateTime(b.synced_at)}` : ""}. Lo volveremos a intentar.</p> : null}
     </>;

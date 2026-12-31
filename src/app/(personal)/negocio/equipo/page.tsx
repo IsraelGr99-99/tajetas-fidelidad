@@ -5,10 +5,13 @@ import { Notice } from "@/components/staff/OperationParts";
 import { SectionNav } from "@/components/staff/SectionNav";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/domain/staff/permissions";
+import { LOGIN_PATH } from "@/domain/staff/routes";
 import { formatDate } from "@/lib/format";
+import { serverEnv } from "@/lib/env";
 import { requireCapability } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { BranchesSection } from "./BranchesSection";
+import { InvitationMessage } from "./InvitationMessage";
 import { InviteForm, RevokeInvitationButton, StaffMemberForm } from "./StaffForms";
 
 export const metadata: Metadata = { title: "Equipo" };
@@ -57,13 +60,15 @@ export default async function StaffAdminPage({ searchParams }: { searchParams: P
   // Owner gestiona todos los roles; admin solo gerencia y baristas (la base lo vuelve a validar).
   const assignable: StaffRole[] = membership.role === "owner" ? [...STAFF_ROLES] : ["manager", "barista"];
 
+  const loginUrl = new URL(LOGIN_PATH, serverEnv().NEXT_PUBLIC_APP_URL).toString();
+
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-4xl text-tabaco">Equipo</h1>
         <p className="mt-2 max-w-2xl leading-7 text-tabaco/75">
-          Invita por correo: la persona entra en <strong>/entrar</strong> con “Código por correo” y la invitación se acepta sola. Nadie comparte
-          contraseñas.
+          Escribe el correo de la persona y mándale el mensaje que te preparamos. Al entrar con ese correo, su invitación se acepta sola. Nadie
+          comparte contraseñas.
         </p>
       </div>
 
@@ -81,7 +86,7 @@ export default async function StaffAdminPage({ searchParams }: { searchParams: P
           Invitar a alguien
         </h2>
         <div className="mt-4">
-          <InviteForm roles={assignable} branches={branches} />
+          <InviteForm roles={assignable} branches={branches} businessName={membership.business_name} loginUrl={loginUrl} />
         </div>
       </section>
 
@@ -103,6 +108,8 @@ export default async function StaffAdminPage({ searchParams }: { searchParams: P
                   </p>
                 </div>
                 {i.manageable ? <RevokeInvitationButton invitationId={i.id} /> : null}
+                {i.manageable ? <details className="w-full"><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-blue-700 underline underline-offset-4">Ver mensaje para avisarle</summary>
+                  <InvitationMessage name={i.display_name} email={i.email} businessName={membership.business_name} loginUrl={loginUrl} /></details> : null}
               </li>
             ))}
           </ul>

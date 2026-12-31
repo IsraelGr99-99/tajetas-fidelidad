@@ -25,10 +25,10 @@ export async function saveCardTheme(_previous: CardThemeState, formData: FormDat
   if (contrastRatio(background, secondary) < 3) return { ok: false, message: "El acento debe destacar más sobre el fondo de la tarjeta." };
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { ok: false, message: "No hay conexión con la base de datos." };
+  if (!supabase) return { ok: false, message: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const businessId = session.membership.business_id;
   const { data: business, error: readError } = await supabase.from("businesses").select("card_logo_path").eq("id", businessId).single();
-  if (readError || !business) return { ok: false, message: "No se pudo leer el diseño. Verifica que la migración de tarjetas esté aplicada." };
+  if (readError || !business) return { ok: false, message: "No pudimos abrir el diseño de tu tarjeta. Actualiza la página e inténtalo de nuevo." };
 
   const removeLogo = formData.get("intent") === "remove-logo";
   const file = formData.get("logo");
@@ -53,8 +53,8 @@ export async function saveCardTheme(_previous: CardThemeState, formData: FormDat
   });
   if (error || !data?.ok) {
     if (uploaded) await storage?.remove(uploaded);
-    if (!error && data?.code === "subscription_required") return { ok: false, message: rpcErrorMessage(data.code) };
-    return { ok: false, message: "No se pudo guardar el diseño. Verifica la migración y tu verificación en dos pasos." };
+    if (!error && data?.code === "subscription_required") return { ok: false, message: rpcErrorMessage(data.code, session.membership.role) };
+    return { ok: false, message: "No se pudo guardar el diseño. Actualiza la página e inténtalo de nuevo; si sigue igual, escríbenos." };
   }
   if (data.previous_logo && data.previous_logo !== logoPath) await storage?.remove(data.previous_logo);
   revalidatePath("/negocio/programa");

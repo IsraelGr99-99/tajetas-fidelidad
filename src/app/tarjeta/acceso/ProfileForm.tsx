@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { customerPaths } from "@/domain/customer/business-route";
 import { birthdayConsentText } from "@/domain/customer/birthday";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { type FormState, enrollAction } from "../actions";
 
 export function ProfileForm({ contactLabel, businessSlug, businessName }: { contactLabel: string | null; businessSlug: string; businessName: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(enrollAction.bind(null, businessSlug), { error: null });
+  const form = useKeptForm({}, action);
   const [birthdayOffer, setBirthdayOffer] = useState(false);
 
   return (
-    <form action={action} className="space-y-5">
+    <form {...form} className="space-y-5">
       {contactLabel ? (
         <p className="rounded-xl border border-exito/30 bg-exito/5 px-4 py-3 text-sm text-exito">Verificado: {contactLabel}</p>
       ) : null}

@@ -4,8 +4,10 @@ import { RewardTerms } from "@/components/loyalty/PendingRewards";
 import { Notice } from "@/components/staff/OperationParts";
 import { SectionNav } from "@/components/staff/SectionNav";
 import { DEFAULT_CARD_THEME } from "@/domain/loyalty/branding";
-import { missingProgramData } from "@/domain/loyalty/campaign";
+import { isFirstRule, missingProgramData } from "@/domain/loyalty/campaign";
 import { countOf, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
+import { rpcErrorMessage } from "@/domain/loyalty/messages";
+import { isPaused } from "@/domain/subscription/subscription";
 import { readBusinessProfile } from "@/lib/customer/business";
 import { formatDateTime } from "@/lib/format";
 import { requireCapability } from "@/lib/staff/session";
@@ -52,6 +54,8 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
     : null;
   const list = (versions?.data ?? []) as Version[];
   const current = list[0];
+  const paused = isPaused(membership.access);
+  const first = isFirstRule(current);
   const missing = missingProgramData(current ?? null);
   const versionPages = Math.max(1, Math.ceil(list.length / VERSION_PAGE_SIZE));
   const versionPage = Math.min(requestedPage, versionPages);
@@ -68,9 +72,14 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
         <p className="mt-3 text-sm"><Link href="/negocio/marca" className="font-semibold text-blue-700 underline underline-offset-4">Cambiar nombre, textos y datos de privacidad →</Link></p>
       </div>
 
+      {paused ? <div id="programa-en-pausa"><Notice tone="info" title="Por ahora no puedes cambiar el diseño ni la regla">
+        <p>{rpcErrorMessage("subscription_required", membership.role)} Aquí sigues viendo cómo quedaron.</p>
+        {membership.role === "owner" ? <Link href="/negocio/suscripcion" className="inline-flex min-h-11 items-center font-semibold text-blue-700 underline underline-offset-4">Ver mi suscripción</Link> : null}
+      </Notice></div> : null}
+
       <SectionNav label="Secciones del programa" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-programa", label: "Cambiar regla" }, { href: "#historial-programa", label: "Historial" }]} />
 
-      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="El diseño de tarjeta aún no está disponible. Aplica la migración de identidad visual." /> : <CardThemeForm initial={theme} />}</div>
+      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="No pudimos abrir el diseño de tu tarjeta. Actualiza la página; si sigue igual, escríbenos." /> : <CardThemeForm initial={theme} locked={paused} />}</div>
 
       {!current ? (
         <Notice tone="error" title="No hay un programa activo." />
@@ -99,6 +108,8 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
             </h2>
             <div className="mt-4">
               <CampaignForm
+                first={first}
+                locked={paused}
                 current={{
                   campaignId: current.campaign_id,
                   name: current.name,

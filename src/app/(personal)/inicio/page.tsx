@@ -69,7 +69,7 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
     </section>
 
     {admin && <section aria-labelledby="preparacion-titulo" className="space-y-4"><div><p className="workspace-kicker">Administración</p><h2 id="preparacion-titulo" className="mt-1 text-2xl text-[#14233b]">Preparación del programa</h2>
-      <p className="mt-1 text-sm text-slate-600">Lo indispensable para recibir clientes y sumar sellos. Los estados salen de los datos del servidor.</p></div>
+      <p className="mt-1 text-sm text-slate-600">Lo indispensable para recibir clientes y sumar sellos.</p></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <SetupCard title="Programa completo" href="/negocio/programa" detail={!programKnown ? unknown : missing.length ? `Falta: ${missing.join(" y ")}` : program?.reward_description ?? ""} ready={programKnown && missing.length === 0} icon="campaign" />
         <SetupCard title="Marca" href={brandMissing.includes("logotipo") ? "/negocio/programa" : "/negocio/marca"} detail={!profile ? unknown : brandMissing.length ? `Falta: ${brandMissing.join(" y ")}` : "Logotipo y descripción listos"} ready={Boolean(profile) && brandMissing.length === 0} icon="brand" />

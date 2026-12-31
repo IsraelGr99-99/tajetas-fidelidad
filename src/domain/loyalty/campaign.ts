@@ -11,7 +11,7 @@ export const PROGRAM_LIMITS = { name: 80, reward: 160, conditions: 280, stamps: 
 export const GENERIC_REWARD = "Una recompensa de cortesía";
 
 const PLAIN = /^[^<>\p{Cc}]*$/u;
-const PLAIN_MESSAGE = "Usa solo texto, sin etiquetas ni signos < >.";
+const PLAIN_MESSAGE = "Quita los signos < y >, o cualquier símbolo pegado que no se vea.";
 const line = (max: number, empty: string) => z.string().trim().min(3, empty).max(max, `Máximo ${max} caracteres.`).regex(PLAIN, PLAIN_MESSAGE);
 /** Texto breve que admite saltos de línea; vacío se guarda como `null`. */
 const paragraph = z.string().transform((v) => v.replace(/\r\n?/g, "\n").trim())
@@ -49,6 +49,20 @@ export function missingProgramData(program: { reward_description: string; stamp_
     program.reward_description === GENERIC_REWARD ? "una recompensa propia" : null,
     program.stamp_conditions ? null : "qué compras suman sello",
   ].filter((v): v is string => v !== null);
+}
+
+/**
+ * Motivo con el que se guarda la primera regla del negocio: la base siempre pide uno. La versión 1 la crea el
+ * registro con datos mínimos; mientras no diga qué compras suman, el negocio todavía no publica la suya.
+ */
+export const FIRST_RULE_REASON = "Primera versión publicada por el negocio";
+export const isFirstRule = (current: { version: number; stamp_conditions: string | null } | null | undefined) => current?.version === 1 && !current.stamp_conditions;
+
+/** Lo que pasa con las tarjetas al pedir menos sellos. La base entrega el premio con la siguiente visita, no al publicar. */
+export function fewerStampsWarning(current: number, typed: string): string | null {
+  const next = /^\d{1,4}$/.test(typed.trim()) ? Number(typed) : 0;
+  if (next < 1 || next >= current) return null;
+  return `Vas a pedir menos sellos: de ${current} a ${next}. Quien ya tenga ${next} o más verá su tarjeta completa, pero su premio saldrá en su próxima visita con sello, no al publicar. Avísale a tu personal.`;
 }
 
 export type CardProgress = {

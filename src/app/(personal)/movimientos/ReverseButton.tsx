@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { type ActionState, reverseEventAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { errorTextClass, inputClass, labelClass, secondaryButtonClass } from "@/components/ui/form";
 
 /** Diálogo de reverso: motivo obligatorio y confirmación explícita. */
@@ -10,6 +11,7 @@ export function ReverseButton({ eventId, eventType, hasPurchase }: { eventId: st
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState("");
   const [state, action, pending] = useActionState<ActionState, FormData>(reverseEventAction, { ok: false, message: null });
+  const form = useKeptForm(state, action, "reason");
   const titleId = useId();
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function ReverseButton({ eventId, eventType, hasPurchase }: { eventId: st
         aria-labelledby={titleId}
         className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-3xl bg-crema p-0 text-tabaco backdrop:bg-tinta/60"
       >
-        <form action={action} className="space-y-4 p-6">
+        <form {...form} className="space-y-4 p-6">
           <h2 id={titleId} className="text-2xl">
             Revertir {eventType === "earn" ? "visita" : eventType === "redeem" ? "canje" : "ajuste"}
           </h2>

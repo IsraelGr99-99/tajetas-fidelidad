@@ -33,7 +33,7 @@ export default async function SignupPage() {
             <h1>{status === "closed" ? "El registro todavía no está abierto" : "El registro no está disponible"}</h1>
             <div role="status" className={`${styles.formFrame} ${styles.unavailable}`}>
               {status === "closed" ? <>Estamos terminando los textos legales del servicio. Cuando estén listos podrás crear aquí la tarjeta de sellos de tu negocio.</>
-                : status === "not_configured" ? <><strong>Integración no configurada.</strong> Este entorno todavía no tiene conexión con Supabase.</>
+                : status === "not_configured" ? <><strong>Registro no disponible.</strong> Todavía no está configurado en este sitio.</>
                   : <>No pudimos comprobar si está abierto. Actualiza la página en un momento.</>}
             </div>
             <p className={styles.help}>¿Ya eres parte de un negocio? <Link href={LOGIN_PATH}>Entra a tu consola</Link>. Tu cuenta no cambia.</p>

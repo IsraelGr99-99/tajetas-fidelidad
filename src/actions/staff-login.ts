@@ -24,14 +24,14 @@ export async function checkStaffCodeAction(rawEmail: string): Promise<StaffCodeC
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Correo inválido." };
 
   const admin = createSupabaseAdminClient();
-  if (!admin) return { ok: false, message: "El acceso no está configurado en este entorno." };
+  if (!admin) return { ok: false, message: "El acceso no está disponible en este momento. Inténtalo más tarde." };
 
   const clientKey = await clientHash("staff-otp");
   // Mensaje genérico: no revela si falta configuración en el hosting.
   if (!clientKey) return { ok: false, message: "No pudimos procesar la solicitud. Intenta de nuevo más tarde." };
 
   const { data, error } = await admin.rpc("request_staff_login_code", { p_email: parsed.data, p_client_hash: clientKey });
-  if (error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
+  if (error) return { ok: false, message: "No hubo respuesta. Revisa tu internet e inténtalo de nuevo." };
   if (!data?.ok) return { ok: false, message: data?.code === "rate_limited" ? "Demasiados intentos. Espera unos minutos." : "Revisa el correo e inténtalo de nuevo." };
   return { ok: true, eligible: Boolean(data.eligible) };
 }

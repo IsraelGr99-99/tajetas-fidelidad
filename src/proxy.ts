@@ -3,6 +3,9 @@ import { updateSession } from "@/lib/supabase/proxy";
 import { LOGIN_PATH, NO_ACCESS_PATH, isConsolePath, safeNextPath } from "@/domain/staff/routes";
 import { buildCsp, createNonce } from "@/lib/security/csp";
 
+/** Igual que `serverActions.bodySizeLimit` en next.config.mjs. */
+export const MAX_ACTION_BYTES = 3 * 1024 * 1024;
+
 /**
  * Refresca la sesión y saca a los visitantes sin sesión de la consola del personal
  * y de la tarjeta del cliente.
@@ -10,6 +13,10 @@ import { buildCsp, createNonce } from "@/lib/security/csp";
  * identidad y permisos en el servidor, y la base de datos los valida otra vez.
  */
 export async function proxy(request: NextRequest) {
+  // Next corta con un 500 el envío que pasa de `bodySizeLimit`. Se responde antes, con el motivo (QA-02).
+  if (request.method === "POST" && request.headers.has("next-action") && Number(request.headers.get("content-length")) > MAX_ACTION_BYTES) {
+    return new NextResponse("El archivo es demasiado grande. Elige una imagen de 2 MB o menos.", { status: 413, headers: { "Content-Type": "text/plain" } });
+  }
   // CSP con nonce nuevo por petición; Next lo aplica a sus propios scripts.
   const nonce = createNonce();
   const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === "development", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL });

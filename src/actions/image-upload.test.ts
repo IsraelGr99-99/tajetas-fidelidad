@@ -85,7 +85,7 @@ describe("subida del logotipo", () => {
   test("sin llave secreta avisa y no usa la sesión del usuario", async () => {
     state.hasKey = false;
     for (const result of [await run(file()), await run(null, "remove-logo")]) {
-      expect(result).toMatchObject({ ok: false, message: expect.stringContaining("SUPABASE_SECRET_KEY") });
+      expect(result).toMatchObject({ ok: false, message: expect.stringContaining("no podemos guardar ni quitar imágenes") });
     }
     expect(calls).toEqual([]);
     expect(sessionWrite).not.toHaveBeenCalled();

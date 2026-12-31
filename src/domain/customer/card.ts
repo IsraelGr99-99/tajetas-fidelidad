@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { countOf } from "@/domain/loyalty/stamps";
+import { formatDate } from "@/lib/format";
 import { programStateSchema } from "@/domain/subscription/subscription";
 
 /**
@@ -23,6 +25,9 @@ export const historyEntrySchema = z.object({
   occurred_at: z.string(),
   branch_name: z.string().nullable(),
   reward_value_cap_cents: z.number().int().nullable(),
+  /** Solo en una anulación: qué movimiento corrigió y de cuándo era. Llegan con la migración 20270106100000. */
+  reversed_type: z.string().nullish(),
+  reversed_at: z.string().nullish(),
 });
 
 export const myCardSchema = z.discriminatedUnion("ok", [
@@ -65,6 +70,25 @@ export const myCardSchema = z.discriminatedUnion("ok", [
 export type MyCard = Extract<z.infer<typeof myCardSchema>, { ok: true }>;
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 
+/** Qué cambió en la tarjeta con una corrección. De qué día era el original va en el detalle. */
+function describeReversal({ stamps_delta: stamps, rewards_delta: rewards }: HistoryEntry): string {
+  const phrase = (sign: number, one: string, many: string) => {
+    const s = Math.sign(stamps) === sign ? Math.abs(stamps) : 0;
+    const r = Math.sign(rewards) === sign ? Math.abs(rewards) : 0;
+    if (!s && !r) return null;
+    const things = [s ? countOf(s, "sello", "sellos") : null, r ? countOf(r, "recompensa", "recompensas") : null].filter(Boolean).join(" y ");
+    return `${s + r === 1 ? one : many} ${things}`;
+  };
+  const text = [phrase(-1, "se quitó", "se quitaron"), phrase(1, "se devolvió", "se devolvieron")].filter(Boolean).join(" y ");
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Movimiento corregido";
+}
+
+/** «tu visita del 30 de diciembre de 2026» (QA-15). Sin el dato, no se inventa. */
+function reversedRecord({ reversed_type: type, reversed_at: at }: HistoryEntry): string {
+  if (!type || !at) return "un registro anterior";
+  return `${type === "earn" ? "tu visita" : type === "redeem" ? "tu canje" : type === "manual_adjustment" ? "el ajuste" : "el registro"} del ${formatDate(at)}`;
+}
+
 /** Texto legible de un movimiento del historial. */
 export function describeHistoryEntry(e: HistoryEntry): { title: string; detail: string | null; tone: "positive" | "reward" | "neutral" } {
   switch (e.event_type) {
@@ -75,7 +99,7 @@ export function describeHistoryEntry(e: HistoryEntry): { title: string; detail: 
     case "redeem":
       return { title: "Recompensa canjeada", detail: e.branch_name, tone: "neutral" };
     case "reverse":
-      return { title: "Movimiento corregido", detail: "Se anuló un registro anterior", tone: "neutral" };
+      return { title: describeReversal(e), detail: `El negocio corrigió ${reversedRecord(e)}. Si no lo reconoces, pregunta en el mostrador.`, tone: "neutral" };
     case "manual_adjustment":
       return {
         title: `Ajuste: ${e.stamps_delta > 0 ? "+" : ""}${e.stamps_delta} ${Math.abs(e.stamps_delta) === 1 ? "sello" : "sellos"}`,

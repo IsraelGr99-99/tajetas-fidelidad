@@ -1,4 +1,4 @@
-import { countOf, describeLeftover, stampsText } from "@/domain/loyalty/stamps";
+import { countOf, describeBalance, describeLeftover, stampsText } from "@/domain/loyalty/stamps";
 
 /** Respuesta de `/api/tarjeta/estado`. */
 export type CardStatus = {
@@ -17,7 +17,7 @@ export type CardStatus = {
 export function describeCardChange(s: CardStatus): { title: string; detail: string } {
   const change = s.lastChange;
   const required = s.stampsRequired;
-  const progress = required ? `Llevas ${s.stampsBalance} de ${stampsText(required)}.` : `Llevas ${stampsText(s.stampsBalance)}.`;
+  const progress = required ? (s.stampsBalance >= required ? `${describeBalance(s.stampsBalance, required)}.` : `Llevas ${describeBalance(s.stampsBalance, required)}.`) : `Llevas ${stampsText(s.stampsBalance)}.`;
   const pending = s.rewardsBalance > 0 ? ` Tienes ${countOf(s.rewardsBalance, "recompensa lista", "recompensas listas")} para canjear.` : "";
 
   if (change?.rewardIssued) {

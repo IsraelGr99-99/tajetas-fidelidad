@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { type BrandState, saveBusinessPrivacy } from "@/actions/business-brand";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { hintClass, inputClass, labelClass } from "@/components/ui/form";
 import { BRAND_LIMITS, type BusinessProfile } from "@/domain/customer/business-profile";
 
@@ -10,7 +11,7 @@ const initialState: BrandState = { ok: false, message: "" };
 /** Con el programa en pausa lo único editable son los datos del responsable: corregirlos es una obligación legal. */
 export function PrivacyForm({ brand }: { brand: BusinessProfile["brand"] }) {
   const [state, action, pending] = useActionState(saveBusinessPrivacy, initialState);
-  // Controlados: tras un rechazo React restablecería el formulario y se perdería lo escrito.
+  const form = useKeptForm(state, action);
   const [values, setValues] = useState({ privacyResponsible: brand.privacyResponsible ?? "", privacyAddress: brand.privacyAddress ?? "", privacyEmail: brand.privacyEmail ?? "" });
   const field = (id: keyof typeof values, label: string, type = "text") => (
     <div>
@@ -20,7 +21,7 @@ export function PrivacyForm({ brand }: { brand: BusinessProfile["brand"] }) {
     </div>
   );
   return (
-    <form action={action} aria-labelledby="privacidad-titulo" className="workspace-card grid min-w-0 gap-5 p-5 sm:p-7">
+    <form {...form} aria-labelledby="privacidad-titulo" className="workspace-card grid min-w-0 gap-5 p-5 sm:p-7">
       <div>
         <h2 id="privacidad-titulo" className="text-xl font-bold text-slate-950">Aviso de privacidad</h2>
         <p className={hintClass}>Puedes corregir estos datos aunque tu programa esté en pausa: son públicos y tus clientes los usan para ejercer sus derechos. El nombre, los textos y las reglas se podrán cambiar cuando tu suscripción esté al corriente.</p>
