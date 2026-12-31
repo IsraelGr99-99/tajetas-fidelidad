@@ -180,8 +180,8 @@ export function BarFlow({
           </p>
         ) : null}
       </div>
-      <div className="mt-4 flex items-center gap-3">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-crema/15" aria-hidden="true">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-crema/15" aria-hidden="true">
           <div className="h-full rounded-full bg-mostaza" style={{ width: `${Math.min(100, (claim.stampsBalance / claim.stampsRequired) * 100)}%` }} />
         </div>
         <p className="text-sm font-semibold">

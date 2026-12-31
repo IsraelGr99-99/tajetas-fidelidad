@@ -77,7 +77,7 @@ test("la página de un negocio presenta su programa y marca la tarjeta como ejem
   await expect(page.getByRole("link", { name: "Mi tarjeta" })).toHaveAttribute("href", `${BUSINESS_PATH}/tarjeta/acceso`);
   await expect(page.getByRole("link", { name: "Aviso de privacidad" })).toHaveAttribute("href", `${BUSINESS_PATH}/privacidad`);
   // Sin base conectada no se ofrece un registro que no puede funcionar.
-  if (!supabaseConfigured) await expect(page.getByRole("status").filter({ hasText: "Integración no configurada." })).toBeVisible();
+  if (!supabaseConfigured) await expect(page.getByRole("status").filter({ hasText: "Tarjetas no disponibles." })).toBeVisible();
 });
 
 test("las páginas públicas del negocio caben a 360 y 1440 px", async ({ page, isMobile }) => {
