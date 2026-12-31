@@ -6,6 +6,7 @@ import { missingProgramData } from "@/domain/loyalty/campaign";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { stampsText } from "@/domain/loyalty/stamps";
 import { platformBillingSchema } from "@/domain/billing/status";
+import { attentionSchema, usageSchema } from "@/domain/platform/overview";
 import { platformSubscriptionSchema, subscriptionSchema } from "@/domain/subscription/subscription";
 
 /**
@@ -45,8 +46,10 @@ export const platformListSchema = z.object({
   total: count,
   businesses: z.array(z.object({
     id: z.uuid(), slug: z.string(), name: z.string(), is_demo: z.boolean(), enrollment_open: z.boolean(),
-    created_at: z.string(), has_owner: z.boolean(), branches: count, customers: count, cards: count,
+    created_at: z.string(), has_owner: z.boolean(),
     subscription: subscriptionSchema.nullable().default(null),
+    usage: usageSchema,
+    attention: z.array(attentionSchema),
   })),
 });
 
@@ -60,6 +63,9 @@ export const platformBusinessSchema = z.object({
   counts: z.object({ branches: count, staff: count, customers: count, cards: count }),
   subscription: platformSubscriptionSchema.nullable().default(null),
   billing: platformBillingSchema.nullable().default(null),
+  // Nulos si la app se publicó antes que la migración del panel.
+  usage: usageSchema.nullable().default(null),
+  attention: z.array(attentionSchema).default([]),
 });
 export type PlatformBusiness = z.infer<typeof platformBusinessSchema>;
 

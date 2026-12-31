@@ -2,25 +2,30 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PLATFORM_ACCESS_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
+import { PLATFORM_ACCESS_PATH, PLATFORM_AUDIT_PATH, PLATFORM_BUSINESSES_PATH, PLATFORM_PATH, PLATFORM_SERVICE_PATH } from "@/domain/staff/routes";
 
-const NEW_PATH = `${PLATFORM_PATH}/nuevo`;
+const ITEMS = [
+  { href: PLATFORM_PATH, label: "Inicio" },
+  { href: PLATFORM_BUSINESSES_PATH, label: "Negocios", also: `${PLATFORM_PATH}/nuevo` },
+  { href: PLATFORM_AUDIT_PATH, label: "Bitácora" },
+  { href: PLATFORM_SERVICE_PATH, label: "Servicio" },
+  { href: PLATFORM_ACCESS_PATH, label: "Mi acceso" },
+];
 
 export function PlatformNav() {
   const pathname = usePathname();
-  const items = [
-    { href: PLATFORM_PATH, label: "Negocios", active: pathname === PLATFORM_PATH || pathname.startsWith(`${PLATFORM_PATH}/negocios/`) },
-    { href: NEW_PATH, label: "Agregar negocio", active: pathname === NEW_PATH },
-    { href: PLATFORM_ACCESS_PATH, label: "Mi acceso", active: pathname === PLATFORM_ACCESS_PATH },
-  ];
   return (
-    <nav aria-label="Panel de plataforma" className="flex flex-wrap gap-2">
-      {items.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={item.active ? "page" : undefined}
-          className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold ${item.active ? "bg-white text-[#2949da] ring-1 ring-slate-200" : "text-slate-700 hover:bg-white/70"}`}>
-          {item.label}
-        </Link>
-      ))}
+    <nav aria-label="Panel de plataforma" className="flex flex-wrap gap-x-1 gap-y-1 sm:gap-x-2">
+      {ITEMS.map((item) => {
+        const inside = pathname === item.href || pathname === item.also || (item.href !== PLATFORM_PATH && pathname.startsWith(`${item.href}/`));
+        return (
+          // Sin precarga: cada página del panel consulta la base y cuenta para el límite de uso.
+          <Link key={item.href} href={item.href} prefetch={false} aria-current={inside ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-bold sm:px-4 ${inside ? "bg-white text-[#2949da] ring-1 ring-slate-200" : "text-slate-700 hover:bg-white/70"}`}>
+            {item.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
