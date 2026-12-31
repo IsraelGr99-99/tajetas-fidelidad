@@ -5,6 +5,7 @@ import type { ActionState } from "@/actions/management";
 import { createBusinessAction } from "@/actions/platform";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { toBusinessSlug } from "@/domain/business/onboarding";
+import { TRIAL_DAYS } from "@/domain/subscription/subscription";
 import { Field } from "./Field";
 
 export function CreateBusinessForm({ publicPrefix }: { publicPrefix: string }) {
@@ -46,7 +47,7 @@ export function CreateBusinessForm({ publicPrefix }: { publicPrefix: string }) {
         <Field label="Nombre" maxLength={80} autoComplete="off" {...props("ownerName")} />
         <Field label="Correo" type="email" maxLength={254} autoComplete="off" {...props("ownerEmail")} hint="Con este correo entrará a su consola. Debe ser del cliente, no tuyo." />
       </fieldset>
-      <p className="text-sm leading-6 text-slate-600">El negocio nace con el registro de clientes cerrado. Lo abres cuando su aviso de privacidad esté completo y revisado.</p>
+      <p className="text-sm leading-6 text-slate-600">El negocio nace con el registro de clientes cerrado. Lo abres tú o la persona dueña cuando su aviso de privacidad esté completo y revisado. Su prueba de {TRIAL_DAYS} días empieza al crearlo; puedes extenderla en su detalle.</p>
       <FormMessage state={state} />
       <button type="submit" disabled={pending} className="workspace-action w-full sm:w-auto sm:justify-self-start">{pending ? "Creando…" : "Crear negocio e invitar al dueño"}</button>
     </form>
