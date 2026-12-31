@@ -10,3 +10,7 @@
 # 2026-12-30 · Identificador inventado del campo `idempotencyKey` en una prueba unitaria;
 # no es una credencial. Aprobado por Israel.
 12c245d2e30c6992105bb8aca6b48700e6641ff6:src/actions/bar.test.ts:generic-api-key:14
+#
+# 2026-12-31 · Texto de relleno TU_SECRETO en el comando de ejemplo de la guía de cobros;
+# no es una credencial. Aprobado por Israel.
+3d179ff5fdb3821a6140fe676548cd7c718fcd1d:docs/cobros.md:curl-auth-header:75
