@@ -4,17 +4,21 @@ import { cache } from "react";
 import { UNCONFIGURED_PROFILE, type BusinessProfile } from "@/domain/customer/business-profile";
 import { type PublicBusiness, parsePublicRule } from "@/domain/customer/public-rule";
 import { isValidBusinessSlug } from "@/domain/customer/business-route";
+import { parseStampIcon } from "@/domain/loyalty/branding";
 import { programStateSchema } from "@/domain/subscription/subscription";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
 const COLUMNS = `name, customer_enrollment_open, card_background_color, card_secondary_color, card_text_color, card_logo_path,
+  card_wide_logo_path, card_cover_path, card_stamp_icon,
   brand_headline, brand_description, brand_cta, brand_terms, privacy_responsible, privacy_address, privacy_email` as const;
 
 type BusinessRow = {
   name: string; customer_enrollment_open: boolean;
   card_background_color: string; card_secondary_color: string; card_text_color: string; card_logo_path: string | null;
+  /** Faltan si la migración 20270107100000 no se ha aplicado. */
+  card_wide_logo_path?: string | null; card_cover_path?: string | null; card_stamp_icon?: string;
   brand_headline: string | null; brand_description: string | null; brand_cta: string | null; brand_terms: string | null;
   privacy_responsible: string | null; privacy_address: string | null; privacy_email: string | null;
   /** Solo en `get_public_business`. */
@@ -23,6 +27,7 @@ type BusinessRow = {
 };
 
 function toProfile(supabase: Client, data: BusinessRow): PublicBusiness {
+  const image = (path?: string | null) => path ? supabase.storage.from("business-logos").getPublicUrl(path).data.publicUrl : null;
   return {
     rule: parsePublicRule(data.rule),
     theme: {
@@ -30,7 +35,10 @@ function toProfile(supabase: Client, data: BusinessRow): PublicBusiness {
       background: data.card_background_color,
       secondary: data.card_secondary_color,
       text: data.card_text_color,
-      logoUrl: data.card_logo_path ? supabase.storage.from("business-logos").getPublicUrl(data.card_logo_path).data.publicUrl : null,
+      logoUrl: image(data.card_logo_path),
+      wideLogoUrl: image(data.card_wide_logo_path),
+      coverUrl: image(data.card_cover_path),
+      stampIcon: parseStampIcon(data.card_stamp_icon),
     },
     brand: {
       headline: data.brand_headline, description: data.brand_description, cta: data.brand_cta, terms: data.brand_terms,

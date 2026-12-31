@@ -29,7 +29,7 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
   const program = programResult?.data?.campaign_versions[0] ?? null;
   const missing = programKnown ? missingProgramData(program) : [];
   const privacyMissing = profile ? missingPrivacyData(profile.brand) : [];
-  const brandMissing = profile ? [profile.theme.logoUrl ? null : "logotipo", profile.brand.description ? null : "descripción"].filter((v) => v !== null) : [];
+  const brandMissing = profile ? [profile.theme.logoUrl || profile.theme.wideLogoUrl ? null : "logotipo", profile.brand.description ? null : "descripción"].filter((v) => v !== null) : [];
   const unknown = "No se pudo consultar";
   const next = !activeBranch
     ? { href: "/cuenta", label: "Elegir sucursal", detail: "Selecciona dónde vas a trabajar antes de registrar movimientos." }

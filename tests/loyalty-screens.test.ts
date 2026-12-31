@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
+import { DEFAULT_CARD_THEME } from "@/domain/loyalty/branding";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/actions/bar", () => ({}));
@@ -19,7 +20,7 @@ const claim = {
   earnPreview: [1, 2, 3].map((n) => ({ stampsAdded: n, rewardIssued: n > 1, stampsBalance: n > 1 ? n - 2 : 3 })),
   earnLimit: { maxPerDay: 3, earnedToday: 3, blocked: "daily_limit" as const, retryAfterSeconds: 0 },
 };
-const render = (initialClaim: Parameters<typeof BarFlow>[0]["initialClaim"]) => renderToStaticMarkup(createElement(BarFlow, { branchName: "Centro", initialClaim }));
+const render = (initialClaim: Parameters<typeof BarFlow>[0]["initialClaim"]) => renderToStaticMarkup(createElement(BarFlow, { branchName: "Centro", theme: DEFAULT_CARD_THEME, initialClaim }));
 const RETIRED = /folio|producto|ticket|catálogo|precio/i;
 
 describe("barra: visita", () => {

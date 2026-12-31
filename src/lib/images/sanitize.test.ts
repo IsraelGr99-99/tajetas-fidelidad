@@ -81,6 +81,42 @@ describe("sanitizeImage: resultado", () => {
   });
 });
 
+describe("sanitizeImage: logotipo ancho y portada (ADR-046)", () => {
+  const as = async (bytes: Uint8Array, kind: "wide_logo" | "cover") => {
+    const result = await sanitizeImage(bytes, "image/png", kind);
+    if (!result.ok) throw new Error(result.reason);
+    return { bytes: result.image.bytes, metadata: await sharp(result.image.bytes).metadata() };
+  };
+  const noise = (width: number, height: number, channels: 3 | 4) =>
+    sharp(Buffer.from(Array.from({ length: width * height * channels }, (_, i) => (Math.imul(i ^ (i >>> 15), 2654435761) >>> 13) & 255)), { raw: { width, height, channels } });
+
+  test("el ancho sale PNG 1280×400 (16:5), completo y con transparencia", async () => {
+    const out = await as(await solid(400, 400).png().toBuffer(), "wide_logo");
+    expect(out.metadata).toMatchObject({ format: "png", width: 1280, height: 400, hasAlpha: true });
+    const { data } = await sharp(out.bytes).raw().toBuffer({ resolveWithObject: true });
+    const alpha = (x: number, y: number) => data[(y * 1280 + x) * 4 + 3];
+    expect([alpha(5, 200), alpha(640, 5), alpha(640, 395)]).toEqual([0, 255, 255]);
+  });
+
+  test("la portada sale PNG 1032×812 recortada al centro, sin franjas ni deformar", async () => {
+    // Un círculo en un lienzo muy ancho debe seguir siendo un círculo.
+    const circle = Buffer.from('<svg width="3000" height="812"><rect width="3000" height="812" fill="#fff"/><circle cx="1500" cy="406" r="200" fill="#c81e1e"/></svg>');
+    const out = await as(await sharp(circle).png().toBuffer(), "cover");
+    expect(out.metadata).toMatchObject({ format: "png", width: 1032, height: 812 });
+    const { data, info } = await sharp(out.bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const red = (x: number, y: number) => data[(y * info.width + x) * info.channels + 1] < 120;
+    expect([red(516 - 190, 406), red(516 + 190, 406), red(516, 406 - 190), red(516, 406 + 190)]).toEqual([true, true, true, true]);
+    expect([red(516 - 210, 406), red(516 + 210, 406), red(516, 406 - 210), red(516, 406 + 210)]).toEqual([false, false, false, false]);
+  });
+
+  test("el peor caso de las dos cabe en el límite del bucket", async () => {
+    const wide = await as(await noise(640, 200, 4).resize(1280, 400, { kernel: "nearest" }).png().toBuffer(), "wide_logo");
+    const cover = await as(await noise(516, 406, 3).resize(1032, 812, { kernel: "nearest" }).png().toBuffer(), "cover");
+    expect(wide.bytes.length).toBeLessThanOrEqual(MAX_IMAGE_BYTES);
+    expect(cover.bytes.length).toBeLessThan(1_000_000);
+  });
+});
+
 describe("sanitizeImage: rechazos", () => {
   const reason = async (bytes: Uint8Array, type: string) => {
     const result = await sanitizeImage(bytes, type);

@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SampleCard } from "@/components/customer/SampleCard";
+import { BrandMark } from "@/components/loyalty/BrandMark";
 import { customerPaths } from "@/domain/customer/business-route";
 import { PHONE_AUTH_ENABLED } from "@/lib/business";
 import { getCustomerBusiness } from "@/lib/customer/business";
@@ -36,7 +37,7 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
     <main id="contenido" className={styles.access} style={{ "--marca-fondo": theme.background, "--marca-texto": theme.text } as CSSProperties}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href={paths.home} className={styles.brand} aria-label={`${theme.businessName}, ir al inicio`}><span className={styles.brandMark} aria-hidden="true">{theme.businessName.slice(0, 1)}</span><span><strong>{theme.businessName}</strong><small>Tarjeta de fidelidad</small></span></Link>
+          <Link href={paths.home} className={styles.brand} aria-label={`${theme.businessName}, ir al inicio`}><BrandMark theme={theme} className="h-[42px] w-[42px] rounded-[14px] text-[1.35rem]" /><span><strong>{theme.businessName}</strong><small>Tarjeta de fidelidad</small></span></Link>
           <Link href={paths.home} className={styles.back}>← <span>Conocer el programa</span></Link>
         </div>
       </header>

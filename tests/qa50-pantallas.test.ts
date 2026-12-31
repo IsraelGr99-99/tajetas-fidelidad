@@ -6,7 +6,7 @@ import { renderToStaticMarkup as html } from "react-dom/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { BillingStatus } from "@/domain/billing/status";
 import { contractExplanation, contractView } from "@/domain/billing/status";
-import { businessBrandSchema } from "@/domain/customer/business-profile";
+import { EMPTY_BRAND, businessBrandSchema } from "@/domain/customer/business-profile";
 import { type HistoryEntry, describeHistoryEntry } from "@/domain/customer/card";
 import { describeCardChange } from "@/domain/customer/card-status";
 import { OTP_MINUTES, RESEND_SECONDS } from "@/domain/customer/contact";
@@ -258,7 +258,7 @@ describe("QA-20: programa cerrado", () => {
 describe("QA-22 y QA-26: formularios de Programa", () => {
   const current = { campaignId: "c", name: "Mi programa", rewardDescription: "Un corte", rewardConditions: null, stampConditions: null, stampsRequired: 9, stampsPerPurchase: 1, minSecondsBetweenEarns: 600, maxEarnsPerDay: 3 };
   test("en pausa quedan desactivados y remiten a la explicación", () => {
-    for (const page of [html(createElement(CampaignForm, { current, locked: true })), html(createElement(CardThemeForm, { initial: DEFAULT_CARD_THEME, locked: true }))]) {
+    for (const page of [html(createElement(CampaignForm, { current, locked: true })), html(createElement(CardThemeForm, { initial: DEFAULT_CARD_THEME, context: { rule: null, brand: EMPTY_BRAND, qr: { svg: "data:,", url: "https://ejemplo.test/c/x" } }, locked: true }))]) {
       expect(page).toMatch(/<fieldset[^>]*disabled=""[^>]*aria-describedby="programa-en-pausa"/);
     }
     expect(html(createElement(CampaignForm, { current }))).not.toContain('disabled=""');

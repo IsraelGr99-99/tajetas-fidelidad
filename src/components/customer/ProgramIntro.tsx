@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { type BusinessProfile, publicTexts } from "@/domain/customer/business-profile";
 import { type PublicRule, ruleText } from "@/domain/customer/public-rule";
@@ -22,7 +23,7 @@ export function ProgramIntro({ profile, accessHref, preview }: {
   const buttonStyle = { backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` };
 
   return (
-    <div className={preview ? "grid gap-8" : `mx-auto grid max-w-5xl items-center gap-12 px-5 py-14 md:py-24 ${rule ? "md:grid-cols-2" : ""}`}>
+    <div className={preview ? "grid gap-8" : `mx-auto grid max-w-5xl items-center gap-12 px-5 py-14 md:py-24 ${rule || theme.coverUrl ? "md:grid-cols-2" : ""}`}>
       <section aria-label="Programa de fidelidad" className="min-w-0">
         <p className="text-xs font-bold uppercase tracking-[.18em] text-slate-600">Programa de fidelidad</p>
         <Title className={`mt-3 break-words font-bold tracking-tight text-slate-950 ${preview ? "text-3xl" : "text-4xl sm:text-5xl"}`}>{texts.headline}</Title>
@@ -51,9 +52,9 @@ export function ProgramIntro({ profile, accessHref, preview }: {
       {rule ? <div className="min-w-0">
         <SampleCard theme={theme} rule={rule} />
         <p className="mt-3 text-center text-xs text-slate-600">Tarjeta de ejemplo. Cada persona empieza sin sellos.</p>
-      </div> : null}
+      </div> : theme.coverUrl ? <Image src={theme.coverUrl} width={1032} height={812} alt="" unoptimized className="aspect-[1032/812] w-full rounded-[2rem] object-cover" /> : null}
       {brand.terms ? (
-        <section aria-label="Condiciones del programa" className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-6 ${preview || !rule ? "" : "md:col-span-2"}`}>
+        <section aria-label="Condiciones del programa" className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-6 ${preview || !(rule || theme.coverUrl) ? "" : "md:col-span-2"}`}>
           <p className="font-bold text-slate-950">Condiciones</p>
           <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-slate-700">{brand.terms}</p>
         </section>

@@ -6,10 +6,10 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const BUCKET = "business-logos";
 export type UploadResult = { ok: true; path: string } | { ok: false; message: string };
 
-export const STORAGE_NOT_CONFIGURED = "Por ahora no podemos guardar ni quitar imágenes. Tus colores sí se pueden cambiar. Avísanos para corregirlo.";
+export const STORAGE_NOT_CONFIGURED = "Por ahora no podemos guardar ni quitar imágenes. Los colores y el sello sí se pueden cambiar. Avísanos para corregirlo.";
 
 /**
- * Escritura de logotipos públicos con la llave secreta, que OMITE RLS (ADR-037).
+ * Escritura de las imágenes públicas de la tarjeta con la llave secreta, que OMITE RLS (ADR-037).
  *
  * Quien la llama debe haber verificado antes, con la sesión del usuario, rol
  * owner/admin, `aal2` y que el negocio es suyo.

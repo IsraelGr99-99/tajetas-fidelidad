@@ -34,6 +34,13 @@ describe("getCustomerBusiness", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  test("trae logotipo ancho, portada y sello; sin la migración 20270107100000 usa los de siempre", async () => {
+    rpc.mockResolvedValue({ data: { ok: true, business: { ...row, card_wide_logo_path: "n/ancho.png", card_cover_path: "n/portada.png", card_stamp_icon: "paw" } }, error: null });
+    expect((await getCustomerBusiness("con-diseno")).theme).toMatchObject({ wideLogoUrl: "https://img.test/n/ancho.png", coverUrl: "https://img.test/n/portada.png", stampIcon: "paw" });
+    rpc.mockResolvedValue({ data: { ok: true, business: row }, error: null });
+    expect((await getCustomerBusiness("sin-diseno")).theme).toMatchObject({ wideLogoUrl: null, coverUrl: null, stampIcon: "check" });
+  });
+
   test("respeta el registro cerrado", async () => {
     rpc.mockResolvedValue({ data: { ok: true, business: { ...row, customer_enrollment_open: false } }, error: null });
     expect(await getCustomerBusiness("cerrado")).toMatchObject({ enrollmentOpen: false });

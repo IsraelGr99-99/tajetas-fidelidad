@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type ClaimResult, type RedeemResult, type StampResult, addStampAction, claimCardAction, redeemAction, releaseHoldAction } from "@/actions/bar";
+import { BrandMark } from "@/components/loyalty/BrandMark";
 import { PendingRewards, RewardTerms } from "@/components/loyalty/PendingRewards";
+import { StampMark } from "@/components/loyalty/StampMark";
 import { Notice, newIdempotencyKey } from "@/components/staff/OperationParts";
 import { QrScanner } from "@/components/staff/QrScanner";
+import { type CardTheme, readableTextOn } from "@/domain/loyalty/branding";
 import { countOf, describeEarnLimit, describeEarnPreview, describeLeftover, stampsText } from "@/domain/loyalty/stamps";
 
 type Claim = Extract<ClaimResult, { ok: true }>;
@@ -31,9 +34,12 @@ const FINAL = new Set(["invalid_quantity", "daily_limit", "self_service_forbidde
  */
 export function BarFlow({
   branchName,
+  theme,
   initialClaim,
 }: {
   branchName: string;
+  /** Los colores y el sello del negocio, para que el personal reconozca la tarjeta. */
+  theme: CardTheme;
   /** Solo para vistas previas y pruebas: arranca con una tarjeta ya apartada (el servidor valida el apartado igual). */
   initialClaim?: Claim;
 }) {
@@ -166,23 +172,27 @@ export function BarFlow({
   }
 
   const claim = phase.claim;
+  const accent = { backgroundColor: theme.secondary, color: readableTextOn(theme.secondary) };
   const customer = (
-    <div className="rounded-3xl bg-tabaco p-5 text-crema">
+    <div className="rounded-3xl border p-5" style={{ backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` }}>
       <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+        <BrandMark theme={theme} />
         <div className="min-w-0">
           <p className="truncate font-display text-2xl">{claim.displayName ?? "Cliente"}</p>
-          {claim.contactMasked ? <p className="text-sm text-crema/75">{claim.contactMasked}</p> : null}
-          {claim.birthdayThisMonth ? <p className="mt-2 inline-flex rounded-full bg-mostaza px-3 py-1 text-sm font-bold text-tabaco">Cumple años este mes</p> : null}
+          {claim.contactMasked ? <p className="text-sm">{claim.contactMasked}</p> : null}
+          {claim.birthdayThisMonth ? <p className="mt-2 inline-flex rounded-full px-3 py-1 text-sm font-bold" style={accent}>Cumple años este mes</p> : null}
+        </div>
         </div>
         {phase.name === "visit" || phase.name === "redeem" ? (
-          <p className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${holdLeft < 60 ? "bg-mostaza text-tabaco" : "bg-crema/10"}`} aria-live="polite">
+          <p className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${holdLeft < 60 ? "" : "border border-current"}`} style={holdLeft < 60 ? accent : undefined} aria-live="polite">
             Apartada {Math.floor(holdLeft / 60)}:{String(holdLeft % 60).padStart(2, "0")}
           </p>
         ) : null}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-crema/15" aria-hidden="true">
-          <div className="h-full rounded-full bg-mostaza" style={{ width: `${Math.min(100, (claim.stampsBalance / claim.stampsRequired) * 100)}%` }} />
+        <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: `${theme.text}33` }} aria-hidden="true">
+          <div className="h-full rounded-full" style={{ backgroundColor: theme.secondary, width: `${Math.min(100, (claim.stampsBalance / claim.stampsRequired) * 100)}%` }} />
         </div>
         <p className="text-sm font-semibold">
           {progress(claim.stampsBalance, claim.stampsRequired)}
@@ -206,10 +216,7 @@ export function BarFlow({
               style={{ boxShadow: "inset 0 0 0 4px rgb(47 107 79), inset 0 0 0 6px rgb(245 235 230 / 0.9)", animation: "sello-cae 620ms cubic-bezier(.2,.9,.3,1.25) both" }}
             >
               {earn ? (
-                <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="8" />
-                  <path d="m15 9-2 5-4 1 2-5 4-1Z" />
-                </svg>
+                <StampMark icon={theme.stampIcon} className="h-11 w-11" />
               ) : (
                 <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-4 0-5-4-2.5-4S12 7 12 7Zm0 0c4 0 5-4 2.5-4S12 7 12 7Z" />

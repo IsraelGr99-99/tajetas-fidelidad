@@ -4,6 +4,7 @@ import { CardQr } from "@/components/customer/CardQr";
 import { BirthdayOfferPreferences } from "@/components/customer/BirthdayOfferPreferences";
 import { AccountControls } from "@/components/customer/DeleteAccount";
 import { WalletSection } from "@/components/customer/WalletSection";
+import { BrandMark } from "@/components/loyalty/BrandMark";
 import { PassportCard } from "@/components/loyalty/PassportCard";
 import { PendingRewards, RewardTerms } from "@/components/loyalty/PendingRewards";
 import { describeHistoryEntry } from "@/domain/customer/card";
@@ -37,7 +38,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
       <header className="border-b border-slate-200 bg-white/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-4">
         <Link href={paths.home} aria-label={`${theme.businessName}, ir al inicio`} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-3 focus-visible:outline-blue-500">
-          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-lg font-black" style={{ backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` }}>{theme.businessName.slice(0, 1)}</span>
+          <BrandMark theme={theme} />
           <span className="min-w-0"><span className="block break-words text-sm font-bold text-slate-900">{theme.businessName}</span><span className="block text-xs text-slate-600">Tarjeta de fidelidad</span></span>
         </Link>
         <form action={customerSignOutAction.bind(null, businessSlug)}>

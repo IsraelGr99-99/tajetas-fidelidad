@@ -5,9 +5,10 @@ import Image from "next/image";
 import { describeProgress } from "@/domain/loyalty/campaign";
 import type { ProgramState } from "@/domain/subscription/subscription";
 import { type CardTheme, readableTextOn } from "@/domain/loyalty/branding";
+import { StampMark } from "./StampMark";
 
 /**
- * Tarjeta de sellos con la marca del negocio (nombre, logotipo y colores).
+ * Tarjeta de sellos con la marca del negocio (nombre, logotipos, portada, colores y dibujo del sello).
  * Cuando el saldo sube (p. ej. tras actualizarse en vivo), el sello nuevo “cae”.
  * Los números vienen siempre del servidor.
  *
@@ -27,6 +28,8 @@ type Props = {
   /** Al montar, anima la casilla de recompensa (tarjeta recién completada). */
   highlightReward?: boolean;
   className?: string;
+  /** Sin la foto de portada, donde lo que importa es ver el sello nuevo. */
+  hideCover?: boolean;
   /** Fuera de «open» no se prometen visitas; cerrado, las recompensas están guardadas y no disponibles. */
   program?: ProgramState;
   theme: CardTheme;
@@ -41,6 +44,7 @@ export function PassportCard({
   highlightFrom,
   highlightReward,
   className,
+  hideCover,
   program = "open",
   theme,
 }: Props) {
@@ -67,10 +71,20 @@ export function PassportCard({
   return (
     <figure
       aria-label={`Tarjeta de fidelidad${sample ? " de ejemplo" : ""} de ${theme.businessName}: ${closed && progress.hasReward ? saved : complete ? "completa" : progress.label}`}
-      className={`relative overflow-hidden rounded-[2rem] border p-6 shadow-[0_25px_55px_-25px_rgba(15,23,42,.5)] sm:p-8 ${className ?? ""}`}
+      className={`relative overflow-hidden rounded-[2rem] border shadow-[0_25px_55px_-25px_rgba(15,23,42,.5)] ${className ?? ""}`}
       style={{ backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` }}
     >
-      <div className="flex items-center gap-4">
+      {theme.coverUrl && !hideCover ? (
+        // La franja reserva su lugar antes de que llegue la foto: nada se mueve.
+        <Image src={theme.coverUrl} width={1032} height={812} alt="" unoptimized className="aspect-[5/2] w-full object-cover" style={{ backgroundColor: `${theme.text}1a` }} />
+      ) : null}
+      <div className="p-6 sm:p-8 sm:pb-7">
+      {theme.wideLogoUrl ? (
+        <div>
+          <Image src={theme.wideLogoUrl} width={1280} height={400} alt={`Logo de ${theme.businessName}`} unoptimized className="aspect-[16/5] w-52 max-w-full object-contain object-left" />
+          <p className="mt-3 break-words text-sm font-semibold">Tarjeta de fidelidad de {theme.businessName}</p>
+        </div>
+      ) : <div className="flex items-center gap-4">
         {theme.logoUrl ? (
           <Image src={theme.logoUrl} width={64} height={64} alt={`Logo de ${theme.businessName}`} unoptimized className="h-16 w-16 shrink-0 rounded-2xl bg-white object-contain p-1.5" />
         ) : (
@@ -82,8 +96,8 @@ export function PassportCard({
           <p className="text-xs font-bold uppercase tracking-[0.18em]">Tarjeta de fidelidad</p>
           <p className="mt-1 break-words text-2xl font-bold leading-tight">{theme.businessName}</p>
         </div>
-      </div>
-      <div aria-hidden="true" className="mt-8 grid grid-cols-5 gap-2 sm:gap-3">
+      </div>}
+      <div aria-hidden="true" className="mt-7 grid grid-cols-5 gap-2 sm:gap-3">
         {Array.from({ length: stampsRequired }, (_, i) => {
           const done = i < progress.filled;
           const animate = done && i >= fresh.from;
@@ -99,12 +113,13 @@ export function PassportCard({
                 animation: animate ? `sello-cae 620ms cubic-bezier(.2,.9,.3,1.25) ${(i - fresh.from) * 160}ms both` : undefined,
               }}
             >
-              {done ? "✓" : i + 1}
+              {done ? <StampMark icon={theme.stampIcon} /> : i + 1}
             </span>
           );
         })}
       </div>
-      <figcaption className="mt-7 flex flex-wrap items-end justify-between gap-3 border-t pt-5" style={{ borderColor: `${theme.text}55` }}>
+      </div>
+      <figcaption className="mx-6 mb-6 flex flex-wrap items-end justify-between gap-3 border-t pt-5 sm:mx-8 sm:mb-8" style={{ borderColor: `${theme.text}55` }}>
         <span className="min-w-0">
           <strong className="block text-xl">{progress.hasReward ? (closed ? "Recompensa guardada" : "¡Recompensa disponible!") : complete ? "Tarjeta completa" : `${progress.filled} de ${stampsRequired} sellos`}</strong>
           <span className="mt-1 block break-words text-sm">
