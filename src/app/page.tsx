@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { LoyaltyLanding } from "@/components/marketing/LoyaltyLanding";
 import { MarketingJsonLd } from "@/components/marketing/MarketingJsonLd";
+import { getSignupStatus } from "@/lib/signup";
 
 export const metadata: Metadata = {
   title: { absolute: "Loyalty de iautomexa · Tarjetas de sellos digitales para tu negocio" },
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#fbfcff", width: "device-width", initialScale: 1 };
 
-export default function Home() {
-  return <><MarketingJsonLd locale="es" /><LoyaltyLanding locale="es" /></>;
+export default async function Home() {
+  const signupOpen = (await getSignupStatus()) === "open";
+  return <><MarketingJsonLd locale="es" /><LoyaltyLanding locale="es" signupOpen={signupOpen} /></>;
 }

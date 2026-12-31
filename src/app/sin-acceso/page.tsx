@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/staff/SignOutButton";
 import { LOGIN_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
 import { isPlatformAdmin } from "@/lib/platform/session";
+import { getSignupStatus } from "@/lib/signup";
 import { getStaffSession } from "@/lib/staff/session";
 
 export const metadata: Metadata = { title: "Sin acceso" };
@@ -12,6 +13,8 @@ export default async function NoAccessPage() {
   const session = await getStaffSession();
   if (session.status === "anonymous" || session.status === "not_configured") redirect(LOGIN_PATH);
   if (session.status === "no_access" && (await isPlatformAdmin())) redirect(PLATFORM_PATH);
+
+  const canSignUp = session.status === "no_access" && (await getSignupStatus()) === "open";
 
   return (
     <main id="contenido" className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 text-center text-tabaco">
@@ -29,6 +32,7 @@ export default async function NoAccessPage() {
             Volver a la consola
           </Link>
         ) : null}
+        {canSignUp ? <Link href="/registro" className="btn btn-oscuro">Registrar mi negocio</Link> : null}
         <SignOutButton className="btn min-h-12 border border-tabaco/30 px-6 text-tabaco hover:border-tabaco" />
       </div>
     </main>
