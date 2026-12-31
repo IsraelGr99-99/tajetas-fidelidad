@@ -1,10 +1,10 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { LOGIN_PATH, safeNextPath } from "@/domain/staff/routes";
-import { BRANCH_COOKIE, BUSINESS_COOKIE, getStaffSession } from "@/lib/staff/session";
+import { BRANCH_COOKIE, BUSINESS_COOKIE, getStaffSession, rememberBranch, rememberBusiness } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Cierra la sesión en Supabase (revoca el refresh token) y limpia la sucursal elegida. */
@@ -30,13 +30,7 @@ export async function selectBusinessAction(formData: FormData) {
   if (!businessId.success || !memberships.some((item: { business_id?: string }) => item.business_id === businessId.data)) {
     redirect("/seleccionar-negocio?error=acceso");
   }
-  const origin = (await headers()).get("origin");
-  const cookieStore = await cookies();
-  cookieStore.set(BUSINESS_COOKIE, businessId.data, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !origin?.startsWith("http://"),
-    path: "/", maxAge: 60 * 60 * 24 * 30,
-  });
-  cookieStore.delete(BRANCH_COOKIE);
+  await rememberBusiness(businessId.data);
   redirect(safeNextPath(String(formData.get("returnTo") ?? "")));
 }
 
@@ -52,16 +46,8 @@ export async function selectBranchAction(formData: FormData) {
     redirect("/cuenta?error=sucursal");
   }
 
-  // La sucursal es una preferencia, no una credencial. En HTTP local/LAN
-  // el atributo Secure impediría conservarla; en HTTPS sí se exige.
-  const origin = (await headers()).get("origin");
-  (await cookies()).set(BRANCH_COOKIE, parsed.data.branchId, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && !origin?.startsWith("http://"),
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30, // preferencia; se revalida contra los permisos en cada petición
-  });
+  // Preferencia, no credencial: se revalida contra los permisos en cada petición.
+  await rememberBranch(parsed.data.branchId);
   // Vuelve a la pantalla desde donde se cambió (solo rutas internas de la consola).
   redirect(safeNextPath(String(formData.get("returnTo") ?? "")));
 }

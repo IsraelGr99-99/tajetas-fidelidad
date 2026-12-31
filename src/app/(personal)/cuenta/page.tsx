@@ -76,8 +76,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </li>)}</ul>
       </section> : null}
 
-      {membership.role === "owner" ? <p><Link href="/negocio/nuevo" className="inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-5 text-sm font-bold text-blue-800 hover:bg-blue-100">Agregar otro negocio de prueba →</Link></p> : null}
-
       <section aria-labelledby="sucursales" className="space-y-3">
         <h2 id="sucursales" className="text-2xl text-tabaco">
           Sucursal de trabajo

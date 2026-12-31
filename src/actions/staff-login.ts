@@ -1,26 +1,10 @@
 "use server";
 
-import { createHash } from "node:crypto";
-import { headers } from "next/headers";
 import { emailSchema } from "@/domain/customer/contact";
-import { serverEnv } from "@/lib/env";
-import { resolveClientIp } from "@/lib/security/deployment";
+import { clientHash } from "@/lib/security/client-hash";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type StaffCodeCheck = { ok: true; eligible: boolean } | { ok: false; message: string };
-
-/**
- * IP del cliente, seudonimizada para el límite de intentos. Solo se confía en la cabecera
- * que el hosting reescribe (`TRUSTED_IP_HEADER`, validada en `src/lib/env.ts`).
- * En producción falla cerrado: sin cabecera configurada o sin IP devuelve `null` (H-19).
- */
-async function clientHash(): Promise<string | null> {
-  serverEnv(); // valida TRUSTED_IP_HEADER (lanza si el nombre no es una cabecera válida)
-  const h = await headers();
-  const ip = resolveClientIp(process.env, (name) => h.get(name));
-  if (!ip.ok) return null;
-  return createHash("sha256").update(`staff-otp:${ip.ip}`).digest("hex");
-}
 
 /**
  * ¿Puede este correo recibir un código de acceso del personal? (personal activo o
@@ -42,7 +26,7 @@ export async function checkStaffCodeAction(rawEmail: string): Promise<StaffCodeC
   const admin = createSupabaseAdminClient();
   if (!admin) return { ok: false, message: "El acceso no está configurado en este entorno." };
 
-  const clientKey = await clientHash();
+  const clientKey = await clientHash("staff-otp");
   // Mensaje genérico: no revela si falta configuración en el hosting.
   if (!clientKey) return { ok: false, message: "No pudimos procesar la solicitud. Intenta de nuevo más tarde." };
 
