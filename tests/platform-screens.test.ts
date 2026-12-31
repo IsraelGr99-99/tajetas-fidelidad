@@ -93,7 +93,7 @@ describe("bitácora", () => {
     expect(auditText(entry({ outcome: "denied", details: { code: "forbidden" } })).detail).toBe("No se hizo. La cuenta no administra la plataforma.");
   });
   test("nunca muestra el correo de quien no administra", () => {
-    expect(auditActor(entry({ actor: "outsider", actor_email: null }))).not.toContain("@");
+    expect(auditActor(entry({ actor: "outsider", actor_email: "ajeno@correo.test" }))).toBe("Una cuenta que no administra la plataforma");
     expect(auditActor(entry({ actor: "system", actor_email: null }))).toBe("Directo en la base o el servidor");
   });
   test("filtros: van y vuelven; las fechas imposibles se ignoran", () => {
