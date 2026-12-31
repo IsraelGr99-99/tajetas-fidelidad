@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { Chip } from "@/components/platform/Chip";
 import { GRACE_DAYS, REDEEM_ONLY_DAYS, STATE_LABELS, STATE_TONES, type Subscription, TRIAL_DAYS, ownerNotice } from "@/domain/subscription/subscription";
 import { formatDateTime } from "@/lib/format";
 
-/** Estado y fechas para el dueño. */
-export function SubscriptionDetail({ subscription: s, now }: { subscription: Subscription; now: number }) {
+/** Estado y fechas para el dueño. `payment` es la sección de pago (`BillingSection`). */
+export function SubscriptionDetail({ subscription: s, now, payment }: { subscription: Subscription; now: number; payment: ReactNode }) {
   const notice = ownerNotice(s, now);
   const dates: [string, string | null][] = [
     [Date.parse(s.trial_ends_at ?? "") <= now ? "Tu prueba terminó" : "Termina tu prueba", s.state === "courtesy" ? null : s.trial_ends_at],
@@ -25,12 +26,7 @@ export function SubscriptionDetail({ subscription: s, now }: { subscription: Sub
         {visible.length ? <p className="mt-4 text-sm leading-6 text-slate-600">Horario del centro de México.</p> : null}
       </section>
 
-      <section aria-labelledby="pago" className="workspace-card min-w-0 p-5 sm:p-7">
-        <h2 id="pago" className="text-xl font-bold text-slate-950">Pago</h2>
-        {/* PUNTO DE CONEXIÓN DE PAGOS (paso siguiente): aquí van «Suscribirme» y «Administrar mi pago». */}
-        <div className="mt-4"><Chip tone="neutral">Aún no disponible</Chip></div>
-        <p className="mt-4 leading-7 text-slate-700">Todavía no se puede pagar desde aquí y no se te ha cobrado nada. No tenemos ningún dato de pago tuyo.</p>
-      </section>
+      {payment}
 
       <section aria-labelledby="etapas" className="workspace-card min-w-0 p-5 sm:p-7 lg:col-span-2">
         <h2 id="etapas" className="text-xl font-bold text-slate-950">Qué pasa si la prueba termina sin suscripción</h2>
