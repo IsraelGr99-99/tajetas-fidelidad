@@ -3,7 +3,9 @@ import Link from "next/link";
 import { clearDemoAction, setEnrollmentAction } from "@/actions/platform";
 import { BusinessQrPanel } from "@/components/business/BusinessQr";
 import { AccessRecovery } from "@/components/platform/AccessRecovery";
+import { BusinessAttention } from "@/components/platform/AttentionList";
 import { BillingPanel } from "@/components/platform/BillingPanel";
+import { usageRows } from "@/components/platform/BusinessList";
 import { Chip } from "@/components/platform/Chip";
 import { ConfirmAction } from "@/components/platform/ConfirmAction";
 import { FeedbackProvider } from "@/components/platform/Feedback";
@@ -13,7 +15,8 @@ import { SlugForm } from "@/components/platform/SlugForm";
 import { Notice } from "@/components/staff/OperationParts";
 import { customerPaths } from "@/domain/customer/business-route";
 import { launchChecklist, missingPrivacy, ownerInviteMessage } from "@/domain/platform/business";
-import { LOGIN_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
+import { auditHref } from "@/domain/platform/audit";
+import { LOGIN_PATH, PLATFORM_BUSINESSES_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
 import { STATE_LABELS, STATE_TONES } from "@/domain/subscription/subscription";
 import { serverEnv } from "@/lib/env";
 import { formatDate } from "@/lib/format";
@@ -22,12 +25,13 @@ import { requirePlatformAdmin } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "Negocio" };
 
+const requestTime = () => Date.now();
 const linkClass = "inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline underline-offset-4";
 
 export default async function PlatformBusinessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nuevo?: string }> }) {
   await requirePlatformAdmin();
   const result = await readPlatformBusiness((await params).id);
-  const back = <Link href={PLATFORM_PATH} className={linkClass}>← Negocios</Link>;
+  const back = <Link href={PLATFORM_BUSINESSES_PATH} className={linkClass}>← Negocios</Link>;
   if (!result.ok) return <div className="space-y-4">{back}<Notice tone="error" title="No se pudo cargar el negocio"><p>{result.message}</p></Notice></div>;
 
   const b = result.business;
@@ -54,6 +58,7 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
         <p className="mt-2 flex flex-wrap gap-x-5">
           <Link href={paths.home} target="_blank" className={linkClass}>Ver página pública ↗</Link>
           <Link href={paths.privacy} target="_blank" className={linkClass}>Ver aviso de privacidad ↗</Link>
+          <Link prefetch={false} href={auditHref({ business: b.slug, kind: "all" })} className={linkClass}>Ver su bitácora</Link>
         </p>
       </div>
 
@@ -61,6 +66,8 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
       {b.enrollment_open && privacyMissing.length ? (
         <Notice tone="error" title="El registro está abierto con el aviso de privacidad incompleto"><p>Falta: {privacyMissing.join(", ")}. Pide que lo completen o cierra el registro.</p></Notice>
       ) : null}
+
+      <BusinessAttention attention={b.attention} now={requestTime()} />
 
       <FeedbackProvider>
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -135,10 +142,11 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
 
         <Section id="conteos" title="Actividad">
           <dl className="grid grid-cols-2 gap-4">
-            {([["Clientes activos", b.counts.customers], ["Tarjetas", b.counts.cards], ["Personal activo", b.counts.staff], ["Sucursales activas", b.counts.branches]] as const).map(([label, value]) => (
-              <div key={label}><dt className="text-sm text-slate-700">{label}</dt><dd className="text-2xl font-bold tabular-nums text-slate-950">{value}</dd></div>
+            {[...(b.usage ? usageRows(b.usage) : [["Clientes activos", b.counts.customers] as const]), ["Tarjetas", b.counts.cards] as const, ["Personal activo", b.counts.staff] as const, ["Sucursales activas", b.counts.branches] as const].map(([label, value]) => (
+              <div key={label} className="flex min-w-0 flex-col"><dt className="text-sm text-slate-700">{label}</dt><dd className={`font-bold tabular-nums text-slate-950 ${typeof value === "number" ? "text-2xl" : "text-base leading-8"}`}>{value}</dd></div>
             ))}
           </dl>
+          <p className="mt-4 text-sm leading-6 text-slate-700">Los 30 días cuentan hoy y los 29 anteriores, sin lo que se anuló. La actividad es el último sello, canje o ajuste.</p>
         </Section>
 
         {b.is_demo ? (

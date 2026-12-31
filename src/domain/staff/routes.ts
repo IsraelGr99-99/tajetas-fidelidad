@@ -8,6 +8,9 @@ export const SECOND_FACTOR_PATH = "/cuenta/verificacion";
 
 /** Panel de iautomexa (ADR-038). No depende de ser personal de un negocio. */
 export const PLATFORM_PATH = "/plataforma";
+export const PLATFORM_BUSINESSES_PATH = "/plataforma/negocios";
+export const PLATFORM_AUDIT_PATH = "/plataforma/bitacora";
+export const PLATFORM_SERVICE_PATH = "/plataforma/servicio";
 /** Segundo paso del administrador de plataforma: la de arriba exige ser personal. */
 export const PLATFORM_SECOND_FACTOR_PATH = "/plataforma/verificacion";
 
