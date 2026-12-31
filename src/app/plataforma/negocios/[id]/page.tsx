@@ -117,7 +117,7 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
 
         <Section id="conteos" title="Actividad">
           <dl className="grid grid-cols-2 gap-4">
-            {([["Clientes activos", b.counts.customers], ["Tarjetas", b.counts.cards], ["Personal activo", b.counts.staff], ["Sucursales activas", b.counts.branches], ["Productos activos", b.counts.products], ["Que suman sello", b.counts.eligible_products]] as const).map(([label, value]) => (
+            {([["Clientes activos", b.counts.customers], ["Tarjetas", b.counts.cards], ["Personal activo", b.counts.staff], ["Sucursales activas", b.counts.branches]] as const).map(([label, value]) => (
               <div key={label}><dt className="text-sm text-slate-700">{label}</dt><dd className="text-2xl font-bold tabular-nums text-slate-950">{value}</dd></div>
             ))}
           </dl>

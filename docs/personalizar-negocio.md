@@ -12,7 +12,10 @@ Para un cliente nuevo no se toca código: se da de alta el negocio y se cambian 
 | Responsable, domicilio y correo de privacidad | `/negocio/marca` | Son públicos. Si faltan, el aviso lo dice |
 | Logotipo | `/negocio/programa` | JPG, PNG o WebP de hasta 2 MB. Para Google Wallet, PNG cuadrado de 660×660 o más |
 | Colores (fondo, acento y texto) | `/negocio/programa` | Texto y fondo con contraste 4.5:1; acento y fondo con 3:1. Si no, no se guarda |
-| Sellos necesarios, recompensa y límites | `/negocio/programa` | Cada cambio crea una versión nueva |
+| Sellos necesarios y recompensa | `/negocio/programa` | 1 a 50 sellos; 160 caracteres. Cada cambio crea una versión nueva |
+| Qué compras suman sello | `/negocio/programa` | 280 caracteres. Lo ven el cliente y el personal antes de sumar |
+| Condiciones de la recompensa | `/negocio/programa` | Opcional, 280 caracteres. Quien ya ganó una recompensa conserva las de ese momento |
+| Sellos por visita, espera y visitas al día | `/negocio/programa` | 1 a 5 sellos; 0 a 1440 minutos; 1 a 20 visitas |
 | Personal, roles y sucursales | `/negocio/equipo` | |
 
 Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y textos se aplican en `/c/<slug>`, la tarjeta, el acceso y Google Wallet (nombre, programa, color y logotipo).
@@ -21,9 +24,9 @@ Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y 
 
 Lo hace el administrador de la plataforma en `/plataforma` (ADR-038). Cómo se nombra al primero: `docs/seguridad.md`.
 
-1. **Agregar negocio:** nombre, enlace, sucursal, sellos, recompensa y correo de la persona dueña. Nace como negocio real (no DEMO), sin productos y con el registro cerrado.
+1. **Agregar negocio:** nombre, enlace, sucursal, sellos, recompensa y correo de la persona dueña. Nace como negocio real (no DEMO) y con el registro cerrado.
 2. **Avisar al dueño:** copia el mensaje del detalle y envíaselo. La app no manda ese correo. El dueño entra con «Código por correo» y activa su verificación en dos pasos. Si el correo estaba mal, crea una invitación nueva.
-3. El dueño completa `/negocio/marca` y `/negocio/programa`, y agrega los productos o servicios que suman sello. El detalle muestra qué falta.
+3. El dueño completa `/negocio/marca` y `/negocio/programa`. El programa está completo cuando tiene una recompensa propia y dice qué compras suman sello. No hace falta capturar productos ni precios. El detalle muestra qué falta.
 4. Revisa `/c/<slug>` y `/c/<slug>/privacidad` en un celular.
 5. Un abogado revisa el aviso de privacidad con los datos reales del negocio.
 6. **Abrir registro:** exige responsable, domicilio y correo de privacidad, y confirmar la revisión del abogado. La confirmación queda en la auditoría con quién y cuándo.
@@ -40,7 +43,7 @@ Mientras el registro está cerrado tampoco se muestra el formulario de acceso a 
 - **Correos y SMS con el código:** la plantilla de Supabase Auth es una para todo el proyecto, con marca Loyalty. Llevar la marca de cada negocio requiere un envío propio (hook de Auth).
 - **Avisos aprobados:** el texto del aviso es un borrador común. Falta la revisión legal y poder publicar una versión aprobada por negocio.
 - **Datos legales de iautomexa** en `/privacidad`.
-- **Recompensa vigente en la página pública:** las reglas solo se leen con sesión. Mientras tanto, escríbela en la descripción o en las condiciones.
+- **Recompensa vigente en la página pública:** las reglas solo se leen con sesión. Mientras tanto, escríbela en la descripción o en las condiciones del programa.
 - **Avisar al dueño por correo desde la app.** Hoy el administrador copia el mensaje y lo envía.
 - **Archivar un negocio y transferirlo a otro dueño** desde el panel.
 - **Dominio propio, tipografía e idioma** por negocio.

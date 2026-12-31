@@ -219,7 +219,10 @@ export function CardQr({
       {view.state === "scanned" ? (
         <div role="status" className="mt-5 rounded-3xl bg-crema/10 p-6 text-center">
           <p className="font-display text-2xl">Código escaneado</p>
-          <p className="mt-2 text-crema/80">{view.purpose === "redeem" ? "El personal está preparando tu recompensa…" : "El personal está registrando tu compra…"}</p>
+          <p className="mt-2 text-crema/80">{view.purpose === "redeem" ? "El personal está preparando tu recompensa…" : "El personal está registrando tu visita…"}</p>
+          <button type="button" onClick={() => request("identify")} className="mt-3 min-h-11 px-3 text-sm underline underline-offset-4">
+            ¿No se registró? Mostrar un código nuevo
+          </button>
         </div>
       ) : null}
 

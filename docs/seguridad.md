@@ -108,7 +108,7 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 | IDOR/BOLA | Cada RPC deriva la empresa del objeto y valida rol y sucursal; lo ajeno responde `not_found` | `security.test.ts`, `admin.test.ts` |
 | Repetición de QR | Token de 256 bits, solo hash en BD, TTL ≤ 5 min, un uso; el apartado queda ligado a barista y sucursal | `loyalty.test.ts`, `bar-flow.test.ts` |
 | NFC clonado | El id NFC solo indica sucursal; no autoriza nada | `loyalty.test.ts` |
-| Doble acreditación o canje | Idempotencia, folio único por sucursal (HMAC), `FOR UPDATE`, CHECK ≥ 0 | `loyalty.test.ts` |
+| Doble acreditación o canje | Idempotencia, apartado de un solo uso, espera mínima, máximo diario, `FOR UPDATE`, CHECK ≥ 0. Desde ADR-041 no se detecta un mismo ticket usado en dos tarjetas: riesgo aceptado por el dueño | `add-stamp.test.ts`, `loyalty.test.ts` |
 | Fraude interno | Sin auto-acreditación; acreditar sin QR exige gerente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
 | Robo de credenciales de administración | MFA TOTP obligatoria: owner/admin sin `aal2` + factor verificado no tienen rol en la base (RPC, RLS, Storage, barra y caja) | `mfa.test.ts`, `audit-fixes.test.ts` |
 | Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile en Supabase Auth (activar), exigido en el build con `REQUIRE_CAPTCHA=true`; límite por dispositivo que falla cerrado sin IP de confianza | `staff-login.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts` |

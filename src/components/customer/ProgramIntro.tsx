@@ -28,7 +28,7 @@ export function ProgramIntro({ profile, accessHref, preview }: {
         <p className="mt-5 max-w-prose break-words text-lg leading-8 text-slate-600">{texts.description}</p>
         <ol className="mt-8 space-y-3 text-sm leading-6 text-slate-700">
           <li><strong>1.</strong> Entra con un código de un solo uso.</li>
-          <li><strong>2.</strong> Muestra tu QR al personal en cada compra elegible.</li>
+          <li><strong>2.</strong> Muestra tu QR al personal en cada visita.</li>
           <li><strong>3.</strong> Revisa tu avance y usa tus recompensas cuando estén disponibles.</li>
         </ol>
         {preview ? (

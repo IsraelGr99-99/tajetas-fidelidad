@@ -48,7 +48,7 @@ export function BrandForm({ profile }: { profile: BusinessProfile }) {
           {field("headline", "Título", { placeholder: generic.headline })}
           {field("description", "Descripción", { rows: 3, placeholder: generic.description })}
           {field("cta", "Texto del botón", { placeholder: generic.cta })}
-          {field("terms", "Condiciones del programa", { rows: 5, hint: "Opcional. Vigencia, productos que participan, límites. Tú eres responsable de este texto." })}
+          {field("terms", "Condiciones del programa", { rows: 5, hint: "Opcional. Vigencia y límites generales. Qué compras suman sello y las condiciones de la recompensa se escriben en Programa. Tú eres responsable de este texto." })}
         </fieldset>
         <fieldset className="grid min-w-0 gap-5">
           <legend className="mb-1 text-xl font-bold text-slate-950">Aviso de privacidad</legend>

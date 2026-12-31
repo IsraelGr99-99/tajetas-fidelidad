@@ -15,7 +15,7 @@ export function CreateBusinessForm() {
     <label className="grid gap-2 text-sm font-semibold text-slate-800">URL del negocio <span className="font-normal text-slate-500">(opcional; se genera a partir del nombre)</span>
       <input name="slug" maxLength={60} disabled={pending} placeholder="heladeria-sol" pattern="[a-z0-9]+(-[a-z0-9]+)*" className="min-h-12 rounded-xl border border-slate-300 px-4 text-base font-normal outline-blue-500" />
     </label>
-    <p className="text-sm leading-6 text-slate-600">Se crea una sucursal, una campaña y un producto de ejemplo. Todo queda marcado como DEMO; cambia la regla y el catálogo antes de invitar a clientes.</p>
+    <p className="text-sm leading-6 text-slate-600">Se crea una sucursal, un programa y un producto de ejemplo. Todo queda marcado como DEMO; cambia la regla y el catálogo antes de invitar a clientes.</p>
     {state.error ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{state.error}</p> : null}
     <button disabled={pending} className="min-h-12 w-full cursor-pointer rounded-xl bg-blue-700 px-6 font-bold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">{pending ? "Creando negocio…" : "Crear negocio de prueba"}</button>
   </form>;

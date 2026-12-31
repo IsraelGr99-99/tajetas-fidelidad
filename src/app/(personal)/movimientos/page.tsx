@@ -89,7 +89,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                       SOURCE_LABEL[e.source] ?? null,
                       allBranches && e.branch_name ? e.branch_name : null,
                       e.purchase_total_cents !== null ? `Ticket ${formatMxn(e.purchase_total_cents)}` : null,
-                      e.reward_value_cap_cents !== null && e.event_type === "redeem" ? `Tope ${formatMxn(e.reward_value_cap_cents)}` : null,
+                      e.reward_value_cap_cents !== null && e.event_type === "redeem" ? `Valor máximo ${formatMxn(e.reward_value_cap_cents)}` : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -100,7 +100,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                   <time dateTime={e.occurred_at} className="text-sm text-tabaco/75">
                     {formatDateTime(e.occurred_at)}
                   </time>
-                  {e.reversible && can(membership.role, "reverse") ? <ReverseButton eventId={e.id} eventType={e.event_type} /> : null}
+                  {e.reversible && can(membership.role, "reverse") ? <ReverseButton eventId={e.id} eventType={e.event_type} hasPurchase={e.purchase_total_cents !== null} /> : null}
                 </div>
               </div>
             </li>

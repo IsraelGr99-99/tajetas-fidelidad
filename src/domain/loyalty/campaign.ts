@@ -1,41 +1,55 @@
 import { z } from "zod";
 
 /**
- * Reglas de una versión de campaña. Es la forma que el panel de administración
- * edita y que la función SQL `publish_campaign_version` persiste de forma inmutable.
- * El servidor (PostgreSQL) es quien aplica las reglas; este esquema valida entrada
- * y alimenta textos de UI, nunca decide saldos.
+ * Regla de una versión del programa. Es la forma que edita la consola y que
+ * `publish_campaign_version` guarda de forma inmutable. PostgreSQL aplica las reglas y
+ * repite estos límites; aquí solo se valida la entrada y se redactan textos.
  */
-export const rewardCapSchema = z.discriminatedUnion("kind", [
-  z.object({
-    /** Tope = precio de el producto elegible más barato del ticket que completó el ciclo. */
-    kind: z.literal("min_eligible_item_in_completing_ticket"),
-    /** Tope adicional opcional en centavos (se aplica el menor de ambos). */
-    maxCents: z.number().int().positive().max(1_000_000).nullable(),
-  }),
-  z.object({
-    kind: z.literal("fixed"),
-    maxCents: z.number().int().positive().max(1_000_000),
-  }),
-]);
+export const PROGRAM_LIMITS = { name: 80, reward: 160, conditions: 280, stamps: 50, perVisit: 5, waitMinutes: 1440, perDay: 20 } as const;
 
-export const campaignRulesSchema = z
-  .object({
-    name: z.string().trim().min(3).max(80),
-    rewardDescription: z.string().trim().min(3).max(160),
-    stampsRequired: z.number().int().min(1).max(50),
-    /** Sellos por operación elegible. Por defecto 1: una compra nunca suma varios sellos. */
-    stampsPerPurchase: z.number().int().min(1).max(5).default(1),
-    rewardCap: rewardCapSchema,
-    /** Espera mínima entre acreditaciones de la misma tarjeta (anti-repetición). */
-    minSecondsBetweenEarns: z.number().int().min(0).max(86_400).default(600),
-    /** Máximo de acreditaciones por tarjeta por día calendario del negocio. */
-    maxEarnsPerDay: z.number().int().min(1).max(20).default(3),
-  })
-  .strict();
+/** Recompensa genérica con la que nacen los negocios DEMO: cuenta como «sin definir». */
+export const GENERIC_REWARD = "Una recompensa de cortesía";
 
-export type CampaignRules = z.infer<typeof campaignRulesSchema>;
-export type RewardCap = z.infer<typeof rewardCapSchema>;
+const PLAIN = /^[^<>\p{Cc}]*$/u;
+const PLAIN_MESSAGE = "Usa solo texto, sin etiquetas ni signos < >.";
+const line = (max: number, empty: string) => z.string().trim().min(3, empty).max(max, `Máximo ${max} caracteres.`).regex(PLAIN, PLAIN_MESSAGE);
+/** Texto breve que admite saltos de línea; vacío se guarda como `null`. */
+const paragraph = z.string().transform((v) => v.replace(/\r\n?/g, "\n").trim())
+  .refine((v) => v.length <= PROGRAM_LIMITS.conditions, `Máximo ${PROGRAM_LIMITS.conditions} caracteres.`)
+  .refine((v) => PLAIN.test(v.replaceAll("\n", "")), PLAIN_MESSAGE)
+  .refine((v) => v.length === 0 || v.length >= 3, "Escribe al menos 3 caracteres.");
+const formNumber = (min: number, max: number) => {
+  const message = `Escribe un número entero entre ${min} y ${max}.`;
+  return z.string().trim().regex(/^\d{1,4}$/, message).transform(Number).refine((n) => n >= min && n <= max, message);
+};
+
+/** Formulario de `/negocio/programa`: valida el texto y lo convierte en la regla que se publica. */
+export const programFormSchema = z.object({
+  name: line(PROGRAM_LIMITS.name, "Escribe el nombre del programa (mínimo 3 caracteres)."),
+  rewardDescription: line(PROGRAM_LIMITS.reward, "Describe la recompensa (mínimo 3 caracteres)."),
+  stampsRequired: formNumber(1, PROGRAM_LIMITS.stamps),
+  /** Máximo de sellos que el personal puede dar en una visita. */
+  stampsPerPurchase: formNumber(1, PROGRAM_LIMITS.perVisit),
+  /** Qué compras suman sello. Es lo que lee el personal antes de confirmar. */
+  stampConditions: paragraph.refine((v) => v.length > 0, "Escribe qué compras suman sello."),
+  /** Condiciones de la recompensa; quien la gane con esta versión las conserva. */
+  rewardConditions: paragraph.transform((v) => v || null),
+  /** Espera mínima entre visitas con sello de la misma tarjeta. */
+  minMinutesBetweenEarns: formNumber(0, PROGRAM_LIMITS.waitMinutes),
+  /** Máximo de visitas con sello por tarjeta y día calendario del negocio. */
+  maxEarnsPerDay: formNumber(1, PROGRAM_LIMITS.perDay),
+}).transform(({ minMinutesBetweenEarns, ...rules }) => ({ ...rules, minSecondsBetweenEarns: minMinutesBetweenEarns * 60 }));
+
+export type CampaignRules = z.infer<typeof programFormSchema>;
+
+/** Lo que falta para que el programa esté completo: una recompensa propia y qué compras suman. */
+export function missingProgramData(program: { reward_description: string; stamp_conditions: string | null } | null): string[] {
+  if (!program) return ["un programa activo"];
+  return [
+    program.reward_description === GENERIC_REWARD ? "una recompensa propia" : null,
+    program.stamp_conditions ? null : "qué compras suman sello",
+  ].filter((v): v is string => v !== null);
+}
 
 export type CardProgress = {
   stampsBalance: number;
@@ -60,11 +74,4 @@ export function describeProgress({ stampsBalance, stampsRequired, rewardsAvailab
           : `Tienes ${rewardsAvailable} recompensas listas para canjear`
         : `${filled} de ${stampsRequired} sellos`,
   };
-}
-
-/** Texto legible de la regla del tope de recompensa. */
-export function describeRewardCap(cap: RewardCap, formatCents: (cents: number) => string): string {
-  if (cap.kind === "fixed") return `Hasta ${formatCents(cap.maxCents)}`;
-  const base = "Hasta el valor del producto elegible de menor precio del ticket que completó tu tarjeta";
-  return cap.maxCents ? `${base}, con un máximo de ${formatCents(cap.maxCents)}` : base;
 }

@@ -18,7 +18,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `NEXT_PUBLIC_SUPABASE_URL` | la de tu proyecto | no |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | no |
 | `SUPABASE_SECRET_KEY` | `sb_secret_…`. Sin ella no se pueden subir ni quitar logotipos y fotos (ADR-037) | **sí** |
-| `PURCHASE_REFERENCE_PEPPER` | genera uno **nuevo** y no lo cambies después | **sí** |
+| `PURCHASE_REFERENCE_PEPPER` | genera uno **nuevo** y no lo cambies después. Ya no se usa para sumar sellos (ADR-041), pero hace falta si vuelves a la versión anterior | **sí** |
 | `GOOGLE_WALLET_ISSUER_ID` | el de tu emisor | no |
 | `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64` | solo si ya tienes una cuenta de servicio configurada; de lo contrario, deja Wallet como no configurado | **sí** |
 | `GOOGLE_WALLET_MODE` | `demo` (hasta que Google apruebe la emisión pública) | no |
@@ -72,6 +72,14 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
      ```
      Para deshacer también las políticas por conjunto, sigue el encabezado de la migración.
 - **Recompensas y sellos visibles (`20270101110000_recompensas_y_sellos_visibles.sql`, ADR-040):** se aplica junto con la anterior, después de publicar la app. Sin ella, la app nueva da sellos y canjes con normalidad, pero no anuncia cantidades ni lista las recompensas ganadas (comprobado en Supabase local).
+- **Sello simple (`20270102100000_sello_simple.sql`, ADR-041):** orden **primero la migración y después la app**, al revés que las dos anteriores. Necesita que `20270101110000` ya esté aplicada.
+  1. **Publica por separado de la etapa anterior.** Primero la app de ADR-039 y ADR-040 con sus dos migraciones; con eso funcionando, esta migración y luego esta app. Si se publica todo junto hay una interrupción: entre la app y la migración la barra no puede sumar ni la pantalla Programa abrir.
+  2. Respalda y aplica la migración con poco uso. Cambia una restricción de `ledger_events`, así que lo recorre completo y lo bloquea mientras tanto. No modifica filas. La app anterior sigue sumando con productos y folio.
+  3. Publica la app. Pide al personal recargar la barra: una pestaña abierta con la versión anterior dará error al confirmar.
+  4. Da un sello de prueba y completa **Programa** en cada negocio. Sin «Qué compras suman sello» la barra funciona, pero avisa que falta.
+  5. **Para volver a la versión anterior de la app** basta publicarla; la migración se queda. Necesita productos activos para sumar, y su pantalla Programa pide elegir un tope en dinero al publicar otra regla. No restaures la restricción anterior: los sellos ya dados sin compra no la cumplen.
+
+  Comprobado en Supabase local con la app anterior compilada: registro, sello con producto y folio, canje, movimientos y cambio de regla sobre la base migrada, también con una regla sin tope y con sellos ya dados por `add_stamp`.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo; `db push` no ejecuta el seed. Para el proyecto de pruebas actual, aplica `20261030120000_demo_catalog.sql` solo tras un respaldo nuevo de esquema y datos y la revisión del `dry-run` como indica [demo pública](demo-publica.md). No uses `db reset` remoto ni sustituyas datos existentes. El negocio debe seguir marcado `is_demo = true` mientras se muestren estos datos.
@@ -93,6 +101,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - [ ] Migración `20261222110000_marca_por_negocio.sql` aplicada **antes** de publicar esta versión de la app: las páginas `/c/<slug>` leen sus columnas y sin ellas muestran un error.
 - [ ] Migración `20261231100000_storage_solo_servidor.sql` aplicada **después** de publicar esta versión de la app, con un logotipo y una foto subidos antes y después.
 - [ ] Migración `20270101100000_rls_por_conjunto.sql` aplicada **después** de publicar esta versión de la app. Sin sesión, `GET /rest/v1/businesses` con la llave publicable responde `permission denied`.
+- [ ] Migración `20270102100000_sello_simple.sql` aplicada **antes** de publicar esta versión de la app, y un sello dado sin producto ni folio.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.
@@ -104,7 +113,7 @@ Despliega solo commits de `main` con la CI en verde. La protección de rama se d
 
 ## 7. Qué no está listo para producción
 Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de-ruta.md`. En resumen:
-- Pruebas de concurrencia en Supabase.
+- Pruebas de concurrencia en el proyecto de la nube: las de sellos y canjes solo se hicieron en Supabase local.
 - Alertas de fraude interno.
 - Aviso de privacidad revisado legalmente.
 - Catálogo y logotipo reales.

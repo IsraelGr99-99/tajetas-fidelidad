@@ -6,3 +6,7 @@
 # en un .includes()), no una llave. Solo existe en la etiqueta archivada
 # archive/2026-12-18/wip-migracion-2026-12-11-fidelidad-wallet-adapters.
 79e3927d9c7345c71dce5c2c81bb787756ed5eb5:src/server/wallets/config.ts:private-key:119
+#
+# 2026-12-30 · Identificador inventado del campo `idempotencyKey` en una prueba unitaria;
+# no es una credencial. Aprobado por Israel.
+12c245d2e30c6992105bb8aca6b48700e6641ff6:src/actions/bar.test.ts:generic-api-key:14

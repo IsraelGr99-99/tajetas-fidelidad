@@ -2,10 +2,9 @@
 
 import { z } from "zod";
 import { pendingRewardsSchema } from "@/domain/customer/card";
+import { PROGRAM_LIMITS } from "@/domain/loyalty/campaign";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
-import type { EarnLimit, EarnPreview, PendingReward } from "@/domain/loyalty/stamps";
-import { serverEnv } from "@/lib/env";
-import { hashPurchaseReference } from "@/lib/purchase-reference";
+import { type EarnLimit, type EarnPreview, type PendingReward, describeWait } from "@/domain/loyalty/stamps";
 import { generateHoldToken, parseHoldToken, parseScanPayload } from "@/lib/scan-token";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -14,11 +13,11 @@ import { syncWalletAfterResponse } from "@/lib/wallet/sync";
 /**
  * Operaciones de barra. Las Server Actions son invocables por POST directo, así que
  * cada una verifica sesión y sucursal; la autorización final la hace PostgreSQL.
- * El navegador nunca decide saldos, precios ni elegibilidad: solo envía ids,
- * cantidades, el folio (que aquí se convierte en HMAC) y el código escaneado.
+ * El navegador nunca decide saldos ni límites: solo envía el código escaneado y
+ * cuántos sellos eligió el personal.
  *
  * Flujo: escanear → `claimCardAction` (consume el QR del cliente y aparta la tarjeta
- * 5 min para esta persona y sucursal) → `recordEarnAction` o `redeemAction` con el apartado.
+ * 5 min para esta persona y sucursal) → `addStampAction` o `redeemAction` con el apartado.
  */
 
 type Failure = { ok: false; error: string; code?: string };
@@ -54,9 +53,12 @@ export type ClaimResult =
       stampsRequired: number;
       /** En un canje, la recompensa que se descontará; en una visita, la de la regla vigente. */
       rewardDescription: string | null;
+      rewardConditions: string | null;
+      /** Qué compras suman sello, en palabras del negocio. */
+      stampConditions: string | null;
       /** Ganadas y sin canjear, en el orden en que se descuentan. */
       pendingRewards: PendingReward[];
-      /** Lo que sumaría la compra según sus productos elegibles. Vacío si la base no lo informa. */
+      /** Resultado de dar 1, 2… sellos, hasta el máximo por visita. */
       earnPreview: EarnPreview[];
       earnLimit: EarnLimit | null;
     }
@@ -72,7 +74,8 @@ const claimResponse = z.object({
   rewards_balance: z.number().int(),
   stamps_required: z.number().int(),
   reward_description: z.string().nullable(),
-  // Desde la migración 20270101110000; sin ella la barra no anuncia cantidades.
+  reward_conditions: z.string().nullable().default(null),
+  stamp_conditions: z.string().nullable().default(null),
   pending_rewards: pendingRewardsSchema,
   earn_preview: z.array(z.object({ stamps_added: z.number().int(), reward_issued: z.boolean(), stamps_balance: z.number().int() })).default([]),
   earn_limit: z
@@ -101,6 +104,7 @@ export async function claimCardAction(input: { payload: string }): Promise<Claim
   });
   if (error) return networkFailure;
   if (!data?.ok) return fail(data?.code);
+  if (data.stamps_required === null) return fail("no_active_campaign");
   const r = claimResponse.parse(data);
   return {
     ok: true,
@@ -113,6 +117,8 @@ export async function claimCardAction(input: { payload: string }): Promise<Claim
     rewardsBalance: r.rewards_balance,
     stampsRequired: r.stamps_required,
     rewardDescription: r.reward_description,
+    rewardConditions: r.reward_conditions,
+    stampConditions: r.stamp_conditions,
     pendingRewards: r.pending_rewards,
     earnPreview: r.earn_preview.map((p) => ({ stampsAdded: p.stamps_added, rewardIssued: p.reward_issued, stampsBalance: p.stamps_balance })),
     earnLimit: r.earn_limit && {
@@ -135,66 +141,61 @@ export async function releaseHoldAction(input: { hold: string }): Promise<{ ok: 
 }
 
 // ---------------------------------------------------------------------
-// Acreditar una compra
+// Sumar sellos
 // ---------------------------------------------------------------------
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9:_-]{8,100}$/);
 
-const earnInput = z.object({
-  hold: z.string().max(200),
-  folio: z.string().trim().min(1, "Escribe el folio del ticket.").max(40, "El folio es demasiado largo."),
-  items: z
-    .array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(20), complimentary: z.boolean() }))
-    .min(1, "Agrega al menos un producto.")
-    .max(30),
-  idempotencyKey,
+const stampInput = z.object({ hold: z.string().max(200), quantity: z.number().int().min(1).max(PROGRAM_LIMITS.perVisit), idempotencyKey });
+
+export type StampResult =
+  | { ok: true; replayed: boolean; stampsAdded: number; rewardsIssued: number; stampsBalance: number; rewardsBalance: number; stampsRequired: number }
+  | Failure;
+
+const stampResponse = z.object({
+  ok: z.literal(true),
+  replayed: z.boolean(),
+  card_id: z.uuid(),
+  stamps_added: z.number().int(),
+  rewards_issued: z.number().int(),
+  stamps_balance: z.number().int(),
+  rewards_balance: z.number().int(),
+  stamps_required: z.number().int(),
 });
 
-export type EarnResult =
-  | { ok: true; replayed: boolean; stampsAdded: number; rewardsIssued: number; stampsBalance: number; rewardsBalance: number; stampsRequired: number }
-  | (Failure & { retryAfterSeconds?: number });
-
-export async function recordEarnAction(input: z.input<typeof earnInput>): Promise<EarnResult> {
-  const parsed = earnInput.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa los datos.", code: "invalid_request" };
+/** La cantidad la decide el personal; la base la valida contra la regla vigente. */
+export async function addStampAction(input: z.input<typeof stampInput>): Promise<StampResult> {
+  const parsed = stampInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Revisa los datos.", code: "invalid_request" };
   const hold = parseHoldToken(parsed.data.hold);
   if (!hold) return { ok: false, error: "Vuelve a escanear el código del cliente.", code: "token_invalid" };
-
-  const pepper = serverEnv().PURCHASE_REFERENCE_PEPPER;
-  if (!pepper) return { ok: false, error: "Falta configurar el servidor (referencia de tickets).", code: "not_configured" };
 
   const ctx = await operatorContext();
   if ("error" in ctx) return ctx.error!;
 
-  let referenceHash: string;
-  try {
-    referenceHash = hashPurchaseReference(ctx.session.membership.business_id, ctx.branchId, parsed.data.folio, pepper);
-  } catch {
-    return { ok: false, error: "El folio solo puede tener letras, números y los signos # / _ .", code: "invalid_request" };
-  }
-
-  const { data, error } = await ctx.supabase.rpc("record_earn", {
+  const { data, error } = await ctx.supabase.rpc("add_stamp", {
     p_branch_id: ctx.branchId,
+    p_hold_hash: hold.hash,
+    p_quantity: parsed.data.quantity,
     p_idempotency_key: parsed.data.idempotencyKey,
-    p_purchase_reference_hash: referenceHash,
-    p_items: parsed.data.items.map((i) => ({ product_id: i.productId, quantity: i.quantity, complimentary: i.complimentary })),
-    p_scan_token_hash: hold.hash,
-    p_card_id: null,
-    p_nfc_public_id: null,
   });
   if (error) return networkFailure;
   if (!data?.ok) {
-    const base = fail(data?.code);
-    return typeof data?.retry_after_seconds === "number" ? { ...base, retryAfterSeconds: data.retry_after_seconds } : base;
+    const failure = fail(data?.code);
+    // El mismo apartado sirve al terminar la espera: se dice cuánto falta.
+    return data?.code === "too_soon" && typeof data.retry_after_seconds === "number"
+      ? { ...failure, error: describeWait(data.retry_after_seconds) }
+      : failure;
   }
-  syncWalletAfterResponse(data.card_id);
+  const r = stampResponse.parse(data);
+  syncWalletAfterResponse(r.card_id);
   return {
     ok: true,
-    replayed: Boolean(data.replayed),
-    stampsAdded: Number(data.stamps_added ?? 0),
-    rewardsIssued: Number(data.rewards_issued ?? 0),
-    stampsBalance: Number(data.stamps_balance),
-    rewardsBalance: Number(data.rewards_balance),
-    stampsRequired: Number(data.stamps_required),
+    replayed: r.replayed,
+    stampsAdded: r.stamps_added,
+    rewardsIssued: r.rewards_issued,
+    stampsBalance: r.stamps_balance,
+    rewardsBalance: r.rewards_balance,
+    stampsRequired: r.stamps_required,
   };
 }
 
@@ -204,7 +205,7 @@ export async function recordEarnAction(input: z.input<typeof earnInput>): Promis
 const redeemInput = z.object({ hold: z.string().max(200), idempotencyKey });
 
 export type RedeemResult =
-  | { ok: true; replayed: boolean; rewardValueCapCents: number | null; rewardDescription: string | null; rewardsBalance: number }
+  | { ok: true; replayed: boolean; rewardValueCapCents: number | null; rewardDescription: string | null; rewardConditions: string | null; rewardsBalance: number }
   | Failure;
 
 export async function redeemAction(input: z.input<typeof redeemInput>): Promise<RedeemResult> {
@@ -229,6 +230,7 @@ export async function redeemAction(input: z.input<typeof redeemInput>): Promise<
     replayed: Boolean(data.replayed),
     rewardValueCapCents: typeof data.reward_value_cap_cents === "number" ? data.reward_value_cap_cents : null,
     rewardDescription: typeof data.reward_description === "string" ? data.reward_description : null,
+    rewardConditions: typeof data.reward_conditions === "string" ? data.reward_conditions : null,
     rewardsBalance: Number(data.rewards_balance),
   };
 }

@@ -146,7 +146,7 @@ describe("I5: inventario de funciones ejecutables", () => {
 
   test("authenticated solo ejecuta la lista permitida", async () => {
     const allowed = new Set([
-      "public.enroll_customer", "public.get_my_card", "public.issue_scan_token", "public.record_earn", "public.redeem_reward",
+      "public.enroll_customer", "public.get_my_card", "public.issue_scan_token", "public.record_earn", "public.add_stamp", "public.redeem_reward",
       "public.reverse_ledger_event", "public.adjust_stamps", "public.publish_campaign_version", "public.get_staff_context",
       "public.list_ledger", "public.business_summary", "public.upsert_product", "public.upsert_branch", "public.invite_staff",
       "public.revoke_staff_invitation", "public.claim_staff_invitations", "public.update_staff_member", "public.list_staff",

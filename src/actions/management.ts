@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { type StoredCost, storedCostById } from "@/domain/imports/catalog-costs";
-import { campaignRulesSchema } from "@/domain/loyalty/campaign";
+import { programFormSchema } from "@/domain/loyalty/campaign";
 import { uploadProductImage } from "@/actions/product-image";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { type Capability, STAFF_ROLES, can } from "@/domain/staff/permissions";
@@ -17,7 +17,7 @@ import { syncWalletAfterResponse } from "@/lib/wallet/sync";
  * sobre el objeto concreto. La empresa siempre sale de la sesión, nunca del formulario.
  */
 
-export type ActionState = { ok: boolean; message: string | null; fieldErrors?: Record<string, string>; productId?: string; imageUrl?: string | null; partial?: boolean };
+export type ActionState = { ok: boolean; message: string | null; fieldErrors?: Record<string, string>; productId?: string; imageUrl?: string | null; partial?: boolean; values?: Record<string, string> };
 const idle: ActionState = { ok: false, message: null };
 export async function initialState(): Promise<ActionState> {
   return idle;
@@ -199,47 +199,33 @@ export async function upsertBranchAction(_prev: ActionState, formData: FormData)
 }
 
 // ---------------------------------------------------------------------
-// Campaña (nueva versión inmutable)
+// Programa (nueva versión inmutable)
 // ---------------------------------------------------------------------
-const campaignFormSchema = z.object({
+const publishSchema = z.object({
   campaignId: z.uuid(),
-  name: z.string(),
-  rewardDescription: z.string(),
-  stampsRequired: z.coerce.number(),
-  stampsPerPurchase: z.coerce.number(),
-  capKind: z.enum(["min_eligible_item_in_completing_ticket", "fixed"]),
-  capMax: z.string().trim().optional(),
-  minMinutesBetweenEarns: z.coerce.number(),
-  maxEarnsPerDay: z.coerce.number(),
   reason: z.string().trim().min(5, "Explica por qué cambia la regla (mínimo 5 caracteres).").max(300),
 });
 
 export async function publishCampaignAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const form = campaignFormSchema.safeParse(Object.fromEntries(formData));
-  if (!form.success) return fromZod(form.error);
-  const f = form.data;
-  const capMaxCents = f.capMax ? Math.round(Number(f.capMax) * 100) : null;
-  if (f.capMax && (!Number.isFinite(capMaxCents) || (capMaxCents ?? 0) <= 0)) {
-    return { ok: false, message: "Revisa los campos marcados.", fieldErrors: { capMax: "Monto en pesos mayor a 0." } };
-  }
-  const rules = campaignRulesSchema.safeParse({
-    name: f.name,
-    rewardDescription: f.rewardDescription,
-    stampsRequired: f.stampsRequired,
-    stampsPerPurchase: f.stampsPerPurchase,
-    rewardCap: f.capKind === "fixed" ? { kind: "fixed", maxCents: capMaxCents } : { kind: f.capKind, maxCents: capMaxCents },
-    minSecondsBetweenEarns: Math.round(f.minMinutesBetweenEarns * 60),
-    maxEarnsPerDay: f.maxEarnsPerDay,
+  const entries = Object.fromEntries(formData);
+  // Con un error se devuelve lo escrito: React limpia el formulario al terminar la acción.
+  const keep = (state: ActionState): ActionState => ({
+    ...state,
+    values: state.ok ? undefined : Object.fromEntries(Object.entries(entries).filter((e): e is [string, string] => typeof e[1] === "string")),
   });
-  if (!rules.success) return fromZod(rules.error);
+  const form = publishSchema.safeParse(entries);
+  const rules = programFormSchema.safeParse(entries);
+  if (!form.success || !rules.success) {
+    return keep(fromZod(new z.ZodError([...(rules.error?.issues ?? []), ...(form.error?.issues ?? [])])));
+  }
 
   const ctx = await context("manage_campaigns");
-  if ("error" in ctx) return { ok: false, message: ctx.error ?? null };
-  return run(
-    ctx.supabase.rpc("publish_campaign_version", { p_campaign_id: f.campaignId, p_rules: rules.data, p_reason: f.reason }),
-    "Nueva versión publicada. Las tarjetas conservan sus sellos; las recompensas ya emitidas mantienen su tope.",
-    ["/negocio/programa"],
-  );
+  if ("error" in ctx) return keep({ ok: false, message: ctx.error ?? null });
+  return keep(await run(
+    ctx.supabase.rpc("publish_campaign_version", { p_campaign_id: form.data.campaignId, p_rules: rules.data, p_reason: form.data.reason }),
+    "Regla publicada. Las tarjetas conservan sus sellos y las recompensas ya ganadas, sus condiciones.",
+    ["/negocio/programa", "/inicio"],
+  ));
 }
 
 // ---------------------------------------------------------------------

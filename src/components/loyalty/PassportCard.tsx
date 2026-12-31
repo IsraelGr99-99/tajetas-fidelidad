@@ -101,7 +101,7 @@ export function PassportCard({
         <span className="min-w-0">
           <strong className="block text-xl">{progress.hasReward ? "¡Recompensa disponible!" : `${progress.filled} de ${stampsRequired} sellos`}</strong>
           <span className="mt-1 block break-words text-sm">
-            {progress.hasReward ? rewardDescription : progress.remaining === 0 ? "Tu recompensa sale en tu próxima compra con sello" : progress.remaining === 1 ? "Te falta 1 sello" : `Faltan ${progress.remaining} sellos`}
+            {progress.hasReward ? rewardDescription : progress.remaining === 0 ? "Tu recompensa sale en tu próxima visita con sello" : progress.remaining === 1 ? "Te falta 1 sello" : `Faltan ${progress.remaining} sellos`}
           </span>
         </span>
         <span

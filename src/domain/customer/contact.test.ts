@@ -34,7 +34,7 @@ describe("mensajes de error", () => {
   test("todos los códigos documentados tienen mensaje", () => {
     const documented = ["not_authenticated", "forbidden", "not_found", "invalid_request", "invalid_items", "idempotency_conflict",
       "rate_limited", "token_invalid", "nfc_invalid", "card_not_found", "card_inactive", "no_active_campaign", "duplicate_purchase",
-      "not_eligible", "too_soon", "daily_limit", "no_reward_available", "not_reversible", "already_reversed", "requires_manual_review",
+      "not_eligible", "invalid_quantity", "self_service_forbidden", "too_soon", "daily_limit", "no_reward_available", "not_reversible", "already_reversed", "requires_manual_review",
       "would_go_negative", "invalid_rules", "contact_not_verified", "contact_already_enrolled", "business_not_found", "not_enrolled"];
     for (const code of documented) expect(RPC_ERROR_MESSAGES[code], code).toBeTruthy();
   });

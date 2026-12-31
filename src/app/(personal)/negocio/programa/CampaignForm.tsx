@@ -1,18 +1,19 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { type ReactNode, useActionState } from "react";
 import { type ActionState, publishCampaignAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { errorTextClass, hintClass, inputClass, labelClass } from "@/components/ui/form";
+import { PROGRAM_LIMITS } from "@/domain/loyalty/campaign";
 
 export type CampaignValues = {
   campaignId: string;
   name: string;
   rewardDescription: string;
+  rewardConditions: string | null;
+  stampConditions: string | null;
   stampsRequired: number;
   stampsPerPurchase: number;
-  capKind: "min_eligible_item_in_completing_ticket" | "fixed";
-  capMaxCents: number | null;
   minSecondsBetweenEarns: number;
   maxEarnsPerDay: number;
 };
@@ -20,106 +21,47 @@ export type CampaignValues = {
 /** Publica una nueva versión inmutable; la anterior queda en el historial. */
 export function CampaignForm({ current }: { current: CampaignValues }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(publishCampaignAction, { ok: false, message: null });
-  const [capKind, setCapKind] = useState(current.capKind);
-  const err = state.fieldErrors ?? {};
+  const errors = state.fieldErrors ?? {};
+  const typed = state.values;
+
+  /** Etiqueta, ayuda y error ligados al campo para lectores de pantalla. */
+  function field(name: string, label: string, value: string | number, options: { hint?: string; rows?: number; number?: [number, number]; max?: number; optional?: boolean } = {}) {
+    const id = `programa-${name}`;
+    const error = errors[name];
+    const common = {
+      id, name, defaultValue: typed?.[name] ?? String(value), required: !options.optional, maxLength: options.max,
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby": [options.hint ? `${id}-ayuda` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined,
+    };
+    return (
+      <div className={options.rows ? "sm:col-span-2" : undefined}>
+        <label htmlFor={id} className={labelClass}>{label}{options.optional ? <span className="font-normal"> (opcional)</span> : null}</label>
+        {options.rows
+          ? <textarea {...common} rows={options.rows} className={`${inputClass} py-2`} />
+          : <input {...common} {...(options.number ? { type: "number", inputMode: "numeric" as const, min: options.number[0], max: options.number[1], maxLength: undefined } : {})} className={inputClass} />}
+        {options.hint ? <p id={`${id}-ayuda`} className={hintClass}>{options.hint}</p> : null}
+        {error ? <p id={`${id}-error`} className={errorTextClass}>{error}</p> : null}
+      </div>
+    );
+  }
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} className="space-y-6">
       <input type="hidden" name="campaignId" value={current.campaignId} />
+      <Group title="Recompensa">
+        {field("name", "Nombre del programa", current.name, { max: PROGRAM_LIMITS.name })}
+        {field("stampsRequired", "Sellos necesarios", current.stampsRequired, { number: [1, PROGRAM_LIMITS.stamps] })}
+        {field("rewardDescription", "Recompensa", current.rewardDescription, { max: PROGRAM_LIMITS.reward, hint: "Qué recibe el cliente. Por ejemplo: Un café gratis." })}
+        {field("rewardConditions", "Condiciones de la recompensa", current.rewardConditions ?? "", { rows: 3, max: PROGRAM_LIMITS.conditions, optional: true, hint: "Tamaño, horario o vigencia. Por ejemplo: Un café regular de hasta 12 oz. Quien ya la ganó conserva las condiciones de ese momento." })}
+      </Group>
+      <Group title="Sellos">
+        {field("stampConditions", "Qué compras suman sello", current.stampConditions ?? "", { rows: 3, max: PROGRAM_LIMITS.conditions, hint: "Lo ven el cliente en su tarjeta y el personal antes de sumar. Por ejemplo: Cualquier corte o servicio de barba pagado. No participan cortesías." })}
+        {field("stampsPerPurchase", "Sellos máximos por visita", current.stampsPerPurchase, { number: [1, PROGRAM_LIMITS.perVisit], hint: "Con 1, el personal solo confirma. Con más de 1, elige cuántos dar." })}
+        {field("minMinutesBetweenEarns", "Espera entre visitas (minutos)", Math.round(current.minSecondsBetweenEarns / 60), { number: [0, PROGRAM_LIMITS.waitMinutes], hint: "Tiempo mínimo para que una tarjeta vuelva a sumar." })}
+        {field("maxEarnsPerDay", "Visitas con sello por día", current.maxEarnsPerDay, { number: [1, PROGRAM_LIMITS.perDay], hint: "Máximo por tarjeta." })}
+      </Group>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="c-name" className={labelClass}>
-            Nombre del programa
-          </label>
-          <input id="c-name" name="name" defaultValue={current.name} required maxLength={80} className={inputClass} />
-          {err.name ? <p className={errorTextClass}>{err.name}</p> : null}
-        </div>
-        <div>
-          <label htmlFor="c-reward" className={labelClass}>
-            Recompensa
-          </label>
-          <input id="c-reward" name="rewardDescription" defaultValue={current.rewardDescription} required maxLength={160} className={inputClass} />
-          {err.rewardDescription ? <p className={errorTextClass}>{err.rewardDescription}</p> : null}
-        </div>
-        <div>
-          <label htmlFor="c-stamps" className={labelClass}>
-            Compras para la recompensa
-          </label>
-          <input id="c-stamps" name="stampsRequired" type="number" min={1} max={50} defaultValue={current.stampsRequired} required className={inputClass} />
-          {err.stampsRequired ? <p className={errorTextClass}>{err.stampsRequired}</p> : null}
-        </div>
-        <div>
-          <label htmlFor="c-per" className={labelClass}>
-            Sellos por compra
-          </label>
-          <input id="c-per" name="stampsPerPurchase" type="number" min={1} max={5} defaultValue={current.stampsPerPurchase} required className={inputClass} />
-          <p className={hintClass}>Recomendado: 1. Una compra con varios productos sigue sumando este número como máximo.</p>
-        </div>
-        <div>
-          <label htmlFor="c-wait" className={labelClass}>
-            Espera mínima entre sellos (minutos)
-          </label>
-          <input
-            id="c-wait"
-            name="minMinutesBetweenEarns"
-            type="number"
-            min={0}
-            max={1440}
-            defaultValue={Math.round(current.minSecondsBetweenEarns / 60)}
-            required
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="c-daily" className={labelClass}>
-            Máximo de sellos por día
-          </label>
-          <input id="c-daily" name="maxEarnsPerDay" type="number" min={1} max={20} defaultValue={current.maxEarnsPerDay} required className={inputClass} />
-        </div>
-      </div>
-
-      <fieldset className="rounded-2xl border border-tabaco/15 p-4">
-        <legend className={`${labelClass} px-1`}>Valor máximo de la recompensa</legend>
-        <div className="mt-1 space-y-2 text-sm text-tabaco">
-          <label className="flex items-start gap-2">
-            <input
-              type="radio"
-              name="capKind"
-              value="min_eligible_item_in_completing_ticket"
-              checked={capKind === "min_eligible_item_in_completing_ticket"}
-              onChange={() => setCapKind("min_eligible_item_in_completing_ticket")}
-              className="mt-0.5 h-4 w-4 accent-tabaco"
-            />
-            El producto elegible más barato del ticket que completó la tarjeta
-          </label>
-          <label className="flex items-start gap-2">
-            <input type="radio" name="capKind" value="fixed" checked={capKind === "fixed"} onChange={() => setCapKind("fixed")} className="mt-0.5 h-4 w-4 accent-tabaco" />
-            Un monto fijo
-          </label>
-        </div>
-        <div className="mt-3 max-w-xs">
-          <label htmlFor="c-cap" className={labelClass}>
-            {capKind === "fixed" ? "Monto (MXN)" : "Tope adicional opcional (MXN)"}
-          </label>
-          <input
-            id="c-cap"
-            name="capMax"
-            inputMode="decimal"
-            defaultValue={current.capMaxCents ? (current.capMaxCents / 100).toFixed(2) : ""}
-            required={capKind === "fixed"}
-            className={inputClass}
-          />
-          {err.capMax || err.rewardCap ? <p className={errorTextClass}>{err.capMax ?? "Indica un monto válido."}</p> : null}
-        </div>
-      </fieldset>
-
-      <div>
-        <label htmlFor="c-reason" className={labelClass}>
-          Motivo del cambio
-        </label>
-        <textarea id="c-reason" name="reason" required minLength={5} maxLength={300} rows={2} className={`${inputClass} py-2`} />
-        {err.reason ? <p className={errorTextClass}>{err.reason}</p> : null}
-        <p className={hintClass}>Queda en el historial y en la bitácora de auditoría.</p>
+        {field("reason", "Motivo del cambio", "", { rows: 2, max: 300, hint: "Queda en el historial y en la bitácora de auditoría." })}
       </div>
 
       <FormMessage state={state} />
@@ -127,5 +69,14 @@ export function CampaignForm({ current }: { current: CampaignValues }) {
         {pending ? "Publicando…" : "Publicar nueva versión"}
       </button>
     </form>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="rounded-2xl border border-tabaco/15 p-4 sm:p-5">
+      <legend className="px-1 text-lg font-semibold text-tabaco">{title}</legend>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
   );
 }
