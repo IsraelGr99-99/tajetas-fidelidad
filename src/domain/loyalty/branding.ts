@@ -86,11 +86,14 @@ function mix(color: string, target: number, amount: number): string {
   }).join("")}`;
 }
 
+/** Al corregir el texto se busca lectura cómoda (AAA), no el mínimo: con 4.5 justo queda apagado bajo el sol. */
+const COMFORTABLE_TEXT_CONTRAST = 7;
+
 /** Corrige solo lo que no contrasta. El fondo, que es lo que más se ve, nunca cambia. */
 export function fixContrast(colors: CardColors): CardColors {
   return {
     background: colors.background,
-    text: nearestReadable(colors.text, colors.background, MIN_TEXT_CONTRAST),
+    text: textReads(colors) ? colors.text : nearestReadable(colors.text, colors.background, COMFORTABLE_TEXT_CONTRAST),
     secondary: nearestReadable(colors.secondary, colors.background, MIN_ACCENT_CONTRAST),
   };
 }

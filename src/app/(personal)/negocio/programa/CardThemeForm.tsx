@@ -194,7 +194,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
             <div aria-live="polite">
               {fixed ? <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
                 <p className="font-semibold">{readable ? "Los sellos casi no se distinguen del fondo" : distinct ? "El texto no se lee bien sobre el fondo" : "Ni el texto ni los sellos se distinguen bien del fondo"}</p>
-                <p>Bajo el sol o con la pantalla oscura, tus clientes no verían {readable ? "cuántos sellos llevan" : "lo que dice su tarjeta"}. Podemos ajustar el tono lo mínimo necesario, sin cambiar el fondo.</p>
+                <p>Bajo el sol o con la pantalla oscura, tus clientes no verían {readable ? "cuántos sellos llevan" : "lo que dice su tarjeta"}. Podemos ajustar el tono para que se lea bien, sin cambiar el fondo.</p>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <button type="button" onClick={() => setColors(fixed)} disabled={disabled} className="workspace-action">Corregir colores</button>
                   <span className="inline-flex items-center gap-2">Quedaría así:

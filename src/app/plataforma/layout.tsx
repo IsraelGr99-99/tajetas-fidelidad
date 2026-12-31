@@ -18,14 +18,14 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   return (
     <div className="console-shell min-h-dvh">
       <header className="border-b border-slate-200/70 bg-[#fbfbfd]/80 print:hidden">
-        <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-6 sm:gap-y-3 sm:py-3 sm:px-8">
           <Link href={PLATFORM_PATH} className="flex min-h-11 items-center gap-2.5 text-slate-950" aria-label="Loyalty, panel de plataforma">
             <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-[0.6rem] bg-gradient-to-br from-[#2949da] to-[#7c5cff] text-xl text-white">✳</span>
-            <span className="text-lg font-extrabold tracking-tight">Loyalty · Plataforma</span>
+            <span className="font-extrabold tracking-tight sm:text-lg">Loyalty · Plataforma</span>
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             {own?.data?.length ? <Link href="/cuenta" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-slate-700 hover:bg-white">Mi cuenta de negocio</Link> : null}
-            <SignOutButton className="min-h-11 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-slate-400" />
+            <SignOutButton className="min-h-11 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:border-slate-400 sm:px-4" />
           </div>
           {access.mfaPending ? null : <div className="w-full"><PlatformNav /></div>}
         </div>

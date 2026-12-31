@@ -15,13 +15,13 @@ const ITEMS = [
 export function PlatformNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Panel de plataforma" className="flex flex-wrap gap-x-1 gap-y-1 sm:gap-x-2">
+    <nav aria-label="Panel de plataforma" className="flex flex-wrap gap-y-1 sm:gap-x-2">
       {ITEMS.map((item) => {
         const inside = pathname === item.href || pathname === item.also || (item.href !== PLATFORM_PATH && pathname.startsWith(`${item.href}/`));
         return (
           // Sin precarga: cada página del panel consulta la base y cuenta para el límite de uso.
           <Link key={item.href} href={item.href} prefetch={false} aria-current={inside ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-bold sm:px-4 ${inside ? "bg-white text-[#2949da] ring-1 ring-slate-200" : "text-slate-700 hover:bg-white/70"}`}>
+            className={`inline-flex min-h-11 items-center rounded-full px-2 text-[0.8125rem] font-bold sm:px-4 sm:text-sm ${inside ? "bg-white text-[#2949da] ring-1 ring-slate-200" : "text-slate-700 hover:bg-white/70"}`}>
             {item.label}
           </Link>
         );

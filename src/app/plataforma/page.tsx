@@ -41,7 +41,7 @@ export default async function PlatformHomePage({ searchParams }: { searchParams:
   const service = [
     billingConfig() && reconcileIsLate(last_reconciled_at, now) ? { title: "La revisión diaria de cobros no ha corrido", detail: `${last_reconciled_at ? `Terminó por última vez el ${formatDateTime(last_reconciled_at).replace(/\.?$/, ".")}` : "Nunca ha terminado."} Si se perdió un aviso de Stripe, nadie lo está corrigiendo.` } : null,
     orphan_notices ? { title: orphan_notices === 1 ? "1 aviso de cobro sin negocio" : `${orphan_notices} avisos de cobro sin negocio`, detail: "Stripe reportó algo que no corresponde a ningún negocio. Puede haber un cobro sin servicio." } : null,
-    orphan_events ? { title: orphan_events === 1 ? "1 aviso de Stripe falló" : `${orphan_events} avisos de Stripe fallaron`, detail: "No se pudieron procesar ni ligar a un negocio." } : null,
+    orphan_events ? { title: orphan_events === 1 ? "1 aviso de Stripe falló" : `${orphan_events} avisos de Stripe fallaron`, detail: orphan_events === 1 ? "No se pudo procesar ni ligar a un negocio." : "No se pudieron procesar ni ligar a un negocio." } : null,
   ].filter((v) => v !== null);
   const reasons = ATTENTION_REASONS.filter((r) => attention.reasons[r]);
 
