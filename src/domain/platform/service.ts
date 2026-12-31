@@ -7,7 +7,7 @@ import type { BillingSetup } from "@/domain/billing/config";
  */
 export type ServiceFacts = {
   billing: { status: "ready"; mode: "test" | "live"; simulated: boolean } | { status: "off"; reason: "missing" | "live_not_authorized" } | { status: "invalid" };
-  reconcileTask: boolean; captchaSiteKey: boolean; captchaRequired: boolean; googleWallet: boolean; googleWalletMode: "demo" | "public"; serverKey: boolean;
+  reconcileTask: boolean; captchaSiteKey: boolean; captchaRequired: boolean; googleWallet: "off" | "incomplete" | "demo" | "public"; walletTask: boolean; serverKey: boolean;
 };
 export type ServiceRow = { id: string; name: string; tone: "ok" | "warn" | "neutral"; status: string; detail: string };
 
@@ -32,9 +32,13 @@ export function serviceRows(f: ServiceFacts): ServiceRow[] {
     f.captchaSiteKey
       ? { id: "captcha", name: "CAPTCHA (Turnstile)", tone: "ok", status: "Sí, en la página", detail: "Falta confirmar a mano que también esté activado en Supabase: es quien de verdad detiene los abusos." }
       : { id: "captcha", name: "CAPTCHA (Turnstile)", tone: "warn", status: "No", detail: `Cualquier programa puede pedir códigos de acceso en serie.${f.captchaRequired ? "" : " Además, el servidor no lo está exigiendo."}` },
-    f.googleWallet
-      ? { id: "google-wallet", name: "Google Wallet", tone: f.googleWalletMode === "public" ? "ok" : "warn", status: f.googleWalletMode === "public" ? "Sí, para todos" : "Sí, en demostración", detail: f.googleWalletMode === "public" ? "Los clientes pueden guardar su tarjeta en su teléfono." : "Solo las cuentas de prueba autorizadas en Google pueden guardar la tarjeta." }
-      : { id: "google-wallet", name: "Google Wallet", tone: "neutral", status: "No", detail: "Los clientes usan su tarjeta desde el navegador." },
+    f.googleWallet === "off" ? { id: "google-wallet", name: "Google Wallet", tone: "neutral", status: "No", detail: "Los clientes usan su tarjeta desde el navegador. Los pasos están en docs/google-wallet.md." }
+      : f.googleWallet === "incomplete" ? { id: "google-wallet", name: "Google Wallet", tone: "warn", status: "Mal configurado", detail: "Falta un dato o no es válido, así que está apagado. Los sellos no se afectan. Revisa docs/google-wallet.md." }
+      : f.googleWallet === "demo" ? { id: "google-wallet", name: "Google Wallet", tone: "warn", status: "Sí, en demostración", detail: "Solo pueden guardarla las cuentas de prueba que registres con Google." }
+      : { id: "google-wallet", name: "Google Wallet", tone: "ok", status: "Sí, para todos", detail: "Los clientes pueden guardar su tarjeta en Google Wallet." },
+    ...(f.googleWallet === "demo" || f.googleWallet === "public" ? [f.walletTask
+      ? { id: "wallet-tarea", name: "Permiso para actualizar Google Wallet", tone: "ok" as const, status: "Sí", detail: "La tarea del hosting puede poner al día las tarjetas guardadas que se atrasen." }
+      : { id: "wallet-tarea", name: "Permiso para actualizar Google Wallet", tone: "warn" as const, status: "No", detail: "Sin él, una tarjeta guardada que se atrase no se corrige sola. Los pasos están en docs/google-wallet.md." }] : []),
     f.serverKey
       ? { id: "llave", name: "Llave del servidor", tone: "ok", status: "Sí", detail: "Permite subir logotipos, recuperar accesos y registrar cobros." }
       : { id: "llave", name: "Llave del servidor", tone: "warn", status: "No", detail: "Sin ella no se pueden subir logotipos, recuperar accesos ni registrar cobros." },

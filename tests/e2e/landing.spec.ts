@@ -15,7 +15,7 @@ test("la portada vende solo lealtad y ofrece una demo guiada", async ({ page, is
   await expect(page.locator("main")).not.toContainText(/\b(caja|inventario|recetas|finanzas|cafeter[ií]as?)\b/i);
   // Wallet: estado honesto de cada integración.
   await expect(page.locator("#wallet")).toContainText("Apple Wallet");
-  await expect(page.locator("#wallet")).toContainText("Próximamente");
+  await expect(page.locator("#wallet").getByText("Próximamente", { exact: true })).toHaveCount(2);
   await expect(page.locator("#demo-interactiva")).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Ejemplos de tarjetas por giro" }).locator("li")).toHaveCount(5);
   if (isMobile) await expect(page.getByRole("button", { name: "Barberías" })).toBeVisible();

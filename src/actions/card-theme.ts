@@ -9,6 +9,7 @@ import { CARD_IMAGES, type CardImage } from "@/lib/images/sizes";
 import { createLogoStorage, STORAGE_NOT_CONFIGURED } from "@/lib/images/storage";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { refreshWalletDesignAfterResponse } from "@/lib/wallet/sync";
 
 export type CardThemeState = { ok: boolean; message: string };
 
@@ -80,6 +81,7 @@ export async function saveCardTheme(_previous: CardThemeState, formData: FormDat
     const cleanup = storage ?? createLogoStorage(businessId);
     await Promise.all(data.replaced.map((path: string) => cleanup?.remove(path)));
   }
+  refreshWalletDesignAfterResponse(businessId);
   revalidatePath("/negocio/programa");
   revalidatePath(customerPaths(session.membership.business_slug).home, "layout");
   return { ok: true, message: "Diseño guardado. También se verá en las tarjetas existentes." };

@@ -448,3 +448,95 @@ Israel aprobó reparar los hallazgos. Completa ADR-032, que dejó pendiente recu
 **Anulaciones.** La tarjeta recibe tipo y fecha de lo anulado, nunca el motivo.
 
 Orden de despliegue: primero la migración y después la app. Pruebas: `tests/db/reparaciones-qa.test.ts`, `tests/reparaciones-qa.test.ts`.
+
+## 2026-12-31 · ADR-046 Diseño completo de la tarjeta
+El dueño elige colores, dibujo del sello, logotipo cuadrado, logotipo ancho y foto de portada en Programa, con vista previa en vivo.
+
+**Una función nueva y la anterior intacta.** `set_business_card_design` guarda todo. En `p_images` viajan solo las imágenes que cambian, así que guardar un color nunca borra una foto. `set_business_card_theme` no cambió: la app anterior sigue guardando sin tocar los campos nuevos.
+
+**Medidas de Google Wallet.** Logotipo ancho 1280×400 y portada 1032×812, las que recomienda la [guía de marca](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines). El logotipo ancho cabe completo sobre fondo transparente. La portada se recorta y el dueño mueve la foto dentro del recorte.
+
+**Portada en PNG con paleta.** El depósito de logotipos solo admite PNG. Con fotos de 1032×812, la paleta la deja entre 170 y 250 KB, contra 0.5 a 1.1 MB sin ella. Un WebP pesaría menos, pero obligaría a abrir el depósito a otro formato.
+
+**La tarjeta muestra una franja 5:2 de la portada.** Completa empujaría los sellos hacia abajo. El cartel la muestra entera, y también la página pública cuando no hay programa. En la tarjeta del cliente el código va primero y la portada después.
+
+**Colores: corregir en vez de rechazar.** Hay diez combinaciones válidas. Si un color propio no contrasta (texto 4.5:1, sellos 3:1), se explica y se ofrece el ajuste mínimo con un toque. El servidor y la base lo vuelven a comprobar.
+
+**El código no se personaliza.** Siempre oscuro sobre blanco. El canje conserva su color propio para que nadie lo confunda con sumar.
+
+**Dibujos cerrados.** Diez SVG en el código; ninguno de salud. No se aceptan SVG del negocio.
+
+**Los mismos componentes.** Tarjeta, encabezado público y cartel son los que ve el cliente; la vista previa solo los reduce.
+
+Orden de despliegue: primero la migración y después la app. Pruebas: `tests/db/diseno-tarjeta.test.ts`, `tests/diseno-tarjeta.test.ts`, `src/actions/image-upload.test.ts`, `src/lib/images/*.test.ts`.
+
+## 2026-12-31 · ADR-047 Panel del dueño del SaaS
+Israel pidió abrir `/plataforma` y saber en segundos cómo va el negocio y a quién atender hoy.
+
+**Páginas.** Inicio (`/plataforma`), Negocios, Bitácora y Servicio. La lista se mudó a `/plataforma/negocios`; los enlaces anteriores con búsqueda redirigen. «Agregar negocio» pasó del menú a un botón.
+
+**Qué cuenta cada número.** La base hace las cuentas y la lista filtrada usa las mismas funciones, así que siempre coinciden. Los días son del centro de México; en la base todo es UTC.
+
+| Número | Definición |
+| --- | --- |
+| Negocios por estado | Un solo estado por negocio, el de `private.subscription_state`. Sin suscripción cuenta como cerrado. La suma es el total e incluye las demostraciones |
+| Altas en 7 y 30 días | Creados hoy o en los 6 o 29 días anteriores |
+| Pruebas que contrataron | Tuvieron prueba y Stripe confirmó una suscripción, aunque después cancelaran. Se compara con las ya definidas: contrataron o se les acabó el tiempo |
+| Sellos y canjes en 30 días | Hoy y los 29 días anteriores, sin lo anulado |
+| Última actividad | Último movimiento registrado, incluidos ajustes y anulaciones |
+
+**Pendientes, por urgencia.** Pago vencido; contracargo; reembolso u otro aviso de cobro; cobro sin sincronizar o aviso de Stripe fallido (30 días); prueba terminada en gracia; prueba que termina en 7 días o menos; dueño sin acceso (de inmediato si no hay dueño ni invitación, a los 3 días si no aceptó o no activó su segundo paso); sin programa publicado a los 3 días; sin clientes a los 7. Los tres últimos no aplican a demostraciones ni a negocios que ya no operan. «Sin programa» significa que sigue la versión 1 del alta sin decir qué compras suman, la misma regla que ya usa la consola del dueño.
+
+**Sin dinero.** El precio no está definido, así que no hay ingresos ni estimaciones.
+
+**Privacidad.** Solo conteos y fechas. La bitácora muestra el correo de administradores y de las personas del negocio a las que se recuperó el acceso; el de una cuenta que no administra la plataforma no se muestra.
+
+**Permisos.** Todas las funciones pasan por `private.platform_guard` (administrador con segundo paso vigente y límite de frecuencia). Consultar deja una constancia por persona y tipo de consulta cada 10 minutos, para no llenar la bitácora con cada recarga. Los rechazos se registran como antes.
+
+**Estado del servicio.** Solo sí o no, nunca un valor. El correo lo envía Supabase y la app no puede comprobarlo: se dice así. Tampoco puede comprobar si el CAPTCHA está activo en Supabase.
+
+**Funciones nuevas en vez de cambiar las que había.** `platform_list_businesses` sigue para la app anterior; agregarle parámetros habría creado dos versiones que la API no sabe distinguir.
+
+**Rendimiento.** Medido en PGlite con 1,001 negocios, 216,000 movimientos y 220,001 renglones de auditoría (mediana de 5): inicio 104 ms, lista 16 ms, orden por sellos 160 ms, filtro de pendientes 69 ms, bitácora 5 ms, bitácora de un negocio 204 ms. Si crece diez veces, lo primero que habrá que guardar ya calculado son los sellos de 30 días.
+
+**Límite conocido.** Un aviso de Stripe fallido sigue como pendiente hasta que Stripe lo reintenta con éxito o pasan 30 días: no hay botón para descartarlo.
+
+Orden de despliegue: primero `20270108100000_panel_saas.sql` y después la app. La app anterior sigue funcionando con la migración aplicada. Pruebas: `tests/db/panel-saas.test.ts`, `tests/platform-screens.test.ts`.
+
+## 2026-12-31 · ADR-048 Google Wallet para varios negocios, probado contra un simulador
+Completa ADR-017, 036 y 040. Los pasos para el dueño del SaaS están en `docs/google-wallet.md`. **No hay cuenta de emisor**: todo se probó contra `tests/wallet/simulator.ts`, no contra Google.
+
+**Contraste con la documentación vigente** (consultada el 31/12/2026).
+
+| Tema | Lo que dice Google | Cambio |
+|---|---|---|
+| Modificar una clase | hay que reenviar `reviewStatus: UNDER_REVIEW`, también si ya está aprobada ([clase](https://developers.google.com/wallet/reference/rest/v1/loyaltyclass), [actualizaciones](https://developers.google.com/wallet/retail/loyalty-cards/use-cases/updates)) | se omitía a propósito: **un cambio de marca habría fallado**. Ahora se envía siempre |
+| Quitar un dato | con `PATCH` se manda `null`; los arreglos se reemplazan completos ([rendimiento](https://developers.google.com/wallet/retail/loyalty-cards/resources/performance-tips)) | la portada o el logotipo ancho se borran de Google cuando el negocio los quita |
+| Textos | recomienda 20 caracteres en emisor, programa, cuenta y nombre; 9 en la etiqueta de puntos y 7 en su valor ([objeto](https://developers.google.com/wallet/reference/rest/v1/loyaltyobject)) | se cortan con «…»; «Recompensas» pasa a «Premios» y «10 de 12» a «10/12» |
+| Imágenes | logotipo PNG 1:1 de 660×660 o más, con 15 % de margen; ancho PNG 1280×400 (16:5, alto mínimo 400); portada PNG **1032×812** (cerca de 5:4) ([marca](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines)); por HTTPS y sin redirecciones ([preguntas](https://developers.google.com/wallet/docs/faq)) | `wideProgramLogo` y `heroImage` opcionales; sin HTTPS no se envían |
+| Límites | 20 peticiones por segundo; recomienda esperar hasta 10 s ([preguntas](https://developers.google.com/wallet/docs/faq)) | tiempo límite de 10 s; la tarea va de una en una |
+| Enlace de guardado | 1800 caracteres como largo seguro del JWT ([web](https://developers.google.com/wallet/retail/loyalty-cards/web)); `origins` son dominios ([JWT](https://developers.google.com/wallet/reference/rest/v1/Jwt)) | solo lleva el identificador del objeto; `origins` pasa de dirección a dominio |
+| Borrar | clases y objetos no se pueden borrar ([preguntas](https://developers.google.com/wallet/docs/faq)) | una baja es `INACTIVE` y sin nombre |
+| Botón | solo el oficial, sin alterarlo | el archivo exige descarga: hay un botón propio que no imita la marca. **Falta el oficial antes de abrir al público** |
+
+La documentación no aclara si un objeto puede cambiar de clase ni cómo reintentar. Por eso la app nunca cambia `classId`, y los reintentos son una decisión nuestra.
+
+**Identidad de la clase.** Salía del enlace. Aunque hoy el enlace no cambia si hay tarjetas, un enlace liberado y reutilizado habría apuntado a la clase de otro negocio. Ahora se guarda en `private.wallet_classes`: los negocios con pases conservan `<emisor>.<enlace>-fidelidad`; los demás usan `<emisor>.negocio-<id>`. Cambiar el enlace no crea clases ni rompe pases.
+
+**Lo común va en la clase.** Regla vigente, instrucciones y enlace pasan del objeto a la clase: un envío los cambia en todos los pases guardados. Así, publicar una regla corrige la próxima recompensa enseguida. Solo si cambia el **número** de sellos hay que tocar cada pase («4 de 9»): se corrigen 20 al momento y el resto por tandas. Los pases anteriores a la migración se reenvían una vez.
+
+**Orden de los envíos.** Google no ordena escrituras simultáneas: un envío lento podía dejar 5 sellos encima de 6 y quedar anotado como correcto. Ahora quien envía aparta la tarjeta en la base (60 s). Si llega otro sello, no envía nada; quien tiene el apartado vuelve a leer al terminar y repite si algo cambió. Quien pierde su apartado marca el pase para reenviarse. Las clases usan lo mismo, con una huella de su contenido.
+
+**Fallos.** Hasta 3 intentos ante 429, 5xx o conexión cortada, con espera creciente y respetando `Retry-After`. Los demás errores y los tiempos agotados no se repiten en el momento. Un 401 pide otro token una vez. Lo que falla queda anotado con espera de 2 minutos a 1 día. Todo ocurre después de responder el sello; las bajas también dejaron de esperar a Google.
+
+**Tarea programada.** `syncStalePasses` existía y nadie la llamaba. Ahora la llama `POST /api/wallet/sincronizar`, con `WALLET_CRON_SECRET`; si es igual al del cobro, la app no arranca. Atiende primero las bajas y se detiene a los tres fallos seguidos. También detecta cambios que no pasan por una acción, como una prueba que vence.
+
+**Negocio suspendido, en solo canje o cerrado.** Los pases siguen activos y la clase dice que no se suman sellos. Marcarlos inactivos obligaría a tocar cada tarjeta y a deshacerlo al reactivar. No se crean pases nuevos.
+
+**Privacidad.** Si alguien escribe un correo o un teléfono como nombre, a Google va «Cliente». De los errores de una tarjeta solo se guarda el código. El aviso ahora menciona recompensas, estado y qué pasa en una baja. No se subió `PRIVACY_VERSION`; decidirlo corresponde a la revisión legal.
+
+**Pantalla.** Sin configuración no aparece nada. En producción y en `demo`, solo la muestran los negocios de `GOOGLE_WALLET_TEST_BUSINESSES`. En iPhone y iPad se explica en una frase: Google ya tiene app para iPhone, pero su [ayuda](https://support.google.com/wallet/answer/12059603) sigue diciendo que las tarjetas de lealtad son solo para Android, y no hay confirmación para México.
+
+**Configuración.** Un dato mal escrito apaga Wallet y lo avisa en el registro; solo el simulador en producción o un secreto de tarea inválido impiden arrancar. Las direcciones de Google son fijas: no se toman del archivo de la cuenta.
+
+**Límites conocidos.** Si Google aplica tarde una petición que ya dimos por agotada, el pase puede mostrar un estado viejo hasta el siguiente movimiento. Cambiar de emisor deja sin actualizar los pases del anterior.

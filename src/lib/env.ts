@@ -44,14 +44,3 @@ export function serverEnv(): ServerEnv {
   cached ??= serverEnvSchema.parse(process.env);
   return cached;
 }
-
-/** Estado de integraciones para mostrar mensajes honestos de “no configurado” en la UI. */
-export function integrationStatus(env: ServerEnv = serverEnv()) {
-  return {
-    supabase: Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY && env.SUPABASE_SECRET_KEY),
-    appleWallet: Boolean(
-      env.APPLE_TEAM_ID && env.APPLE_PASS_TYPE_ID && env.APPLE_PASS_CERT_BASE64 && env.APPLE_PASS_KEY_BASE64 && env.APPLE_WWDR_CERT_BASE64,
-    ),
-    googleWallet: Boolean(env.GOOGLE_WALLET_ISSUER_ID && env.GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64),
-  } as const;
-}

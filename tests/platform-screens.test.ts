@@ -104,14 +104,20 @@ describe("bitácora", () => {
 });
 
 describe("estado del servicio", () => {
-  const facts: ServiceFacts = { billing: { status: "off", reason: "missing" }, reconcileTask: false, captchaSiteKey: false, captchaRequired: false, googleWallet: false, googleWalletMode: "demo", serverKey: false };
+  const facts: ServiceFacts = { billing: { status: "off", reason: "missing" }, reconcileTask: false, captchaSiteKey: false, captchaRequired: false, googleWallet: "off", walletTask: false, serverKey: false };
   const row = (id: string, change: Partial<ServiceFacts> = {}) => serviceRows({ ...facts, ...change }).find((r) => r.id === id)!;
   test("sin configurar lo dice; lo que no se puede comprobar no se da por bueno", () => {
     expect(row("cobro").status).toBe("No");
     expect(row("cobro", { billing: { status: "ready", mode: "test", simulated: false } })).toMatchObject({ tone: "warn", status: "Sí, modo de prueba" });
     expect(row("cobro", { billing: { status: "ready", mode: "live", simulated: false } })).toMatchObject({ tone: "ok", status: "Sí, cobros reales" });
     expect(row("correo", { serverKey: true })).toMatchObject({ tone: "neutral", status: "No se puede comprobar" });
-    expect(row("google-wallet", { googleWallet: true })).toMatchObject({ tone: "warn", status: "Sí, en demostración" });
+    expect(row("google-wallet", { googleWallet: "demo" })).toMatchObject({ tone: "warn", status: "Sí, en demostración" });
+    expect(row("google-wallet", { googleWallet: "incomplete" })).toMatchObject({ tone: "warn", status: "Mal configurado" });
+    expect(row("google-wallet", { googleWallet: "public" })).toMatchObject({ tone: "ok" });
+    // Su tarea programada solo importa cuando Wallet está encendido.
+    expect(row("wallet-tarea")).toBeUndefined();
+    expect(row("wallet-tarea", { googleWallet: "public" })).toMatchObject({ tone: "warn", status: "No" });
+    expect(row("wallet-tarea", { googleWallet: "public", walletTask: true })).toMatchObject({ tone: "ok" });
   });
   test("ningún valor de configuración llega a la pantalla", async () => {
     const marks = ["valor-uno", "valor-dos", "valor-tres"];

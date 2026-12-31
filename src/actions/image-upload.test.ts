@@ -35,6 +35,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+const refreshWallet = vi.fn((businessId: string) => { calls.push(`wallet ${businessId}`); });
+vi.mock("@/lib/wallet/sync", () => ({ refreshWalletDesignAfterResponse: (id: string) => refreshWallet(id) }));
+
 const { saveCardTheme } = await import("./card-theme");
 
 const jpeg = await sharp({ create: { width: 40, height: 20, channels: 3, background: "#aa3322" } }).jpeg().withExif({ IFD0: { Artist: "MARCA" } }).toBuffer();
@@ -65,13 +68,14 @@ describe("subida del logotipo", () => {
     expect(options.contentType).toBe("image/png");
     expect((await sharp(bytes).metadata()).format).toBe("png");
     expect(bytes.includes("MARCA")).toBe(false);
-    expect(calls).toEqual([`upload ${path}`, expect.stringMatching(/^rpc /), `remove ${OLD_LOGO}`]);
+    expect(calls).toEqual([`upload ${path}`, expect.stringMatching(/^rpc /), `remove ${OLD_LOGO}`, `wallet ${BUSINESS}`]);
     expect(sessionWrite).not.toHaveBeenCalled();
   });
 
   test("si falla la RPC, borra el objeto nuevo y conserva el anterior", async () => {
     state.rpcOk = false;
     expect(await run(file())).toMatchObject({ ok: false });
+    expect(refreshWallet).not.toHaveBeenCalled();
     expect(remove.mock.calls).toEqual([[[upload.mock.calls[0][0]]]]);
   });
 
