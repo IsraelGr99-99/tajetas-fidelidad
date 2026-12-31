@@ -33,6 +33,7 @@ export const businessBrandSchema = z.object({
     .transform((v) => v || null),
 });
 export type BusinessBrand = z.infer<typeof businessBrandSchema>;
+export const businessPrivacySchema = businessBrandSchema.pick({ privacyResponsible: true, privacyAddress: true, privacyEmail: true });
 
 export type BusinessProfile = {
   theme: CardTheme;
