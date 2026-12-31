@@ -317,3 +317,19 @@ El producto es solo sellos. Pedir folio y productos en cada visita era lo más l
 - **Orden de despliegue:** primero la migración y después la app. Ver `docs/despliegue.md`.
 - **Falta** retirar catálogo, importación, `record_earn` y el folio: es la etapa siguiente. El cumpleaños se queda.
 - Pruebas: `tests/db/add-stamp.test.ts`, `src/actions/bar.test.ts`, `src/domain/loyalty/campaign.test.ts` y `tests/loyalty-screens.test.ts`.
+
+## 2026-12-30 · ADR-042 Retiro del catálogo, las ventas y el NFC
+Completa ADR-041 y ADR-035: el producto es solo sellos, y lo que quedaba del camino de venta era código, permisos y datos que nadie usa. Sustituye a ADR-013 (folio con HMAC) para lo nuevo.
+
+- **Decisión del dueño.** Se retiran catálogo, precios, folio, importación de Excel, ventas y caja, inventario, gastos y NFC. **Cumpleaños se queda**, aunque la auditoría del 30/12/2026 propuso quitarlo.
+- **App.** Se van `/negocio/catalogo`, la importación y `read-excel-file`, las fotos de producto, `PURCHASE_REFERENCE_PEPPER` y el permiso de sumar sin QR. `/movimientos` sigue mostrando el importe y el estado de las compras anteriores.
+- **Base, en dos migraciones** para que lo reversible no espere a lo irreversible:
+  - `20270103100000_retira_funciones_de_venta.sql` no toca filas. Elimina 29 RPC, deja `issue_rewards`, `create_demo_business` y `platform_get_business` sin leer productos, y cierra la lectura de las tablas sin uso.
+  - `20270103110000_elimina_tablas_de_venta.sql` **borra datos y no tiene reversión**. Elimina 13 tablas, una vista y cuatro funciones internas. Si alguna tabla tiene filas, falla sin cambiar nada, salvo que en la misma sesión se haya puesto `loyalty.eliminar_datos_de_venta = 'si, tengo respaldo'`. Va en un solo bloque para que sea todo o nada con cualquier herramienta. Exige respaldo probado y autorización del dueño.
+- **Se conserva** `purchases`, `purchase_items`, `ledger_events` (con `purchase_id` y `nfc_device_id`) y los topes de `campaign_versions`. Sostienen historial, reversos y recompensas anteriores. Solo se quitan las llaves foráneas hacia lo eliminado: `purchase_items` ya copiaba nombre, precio y cantidad de cada línea, así que no hubo que copiar nada. Tampoco queda ningún tipo huérfano: `staff_nfc` es un origen del historial.
+- **Reglas anteriores con tope por producto** (`min_eligible_item_in_completing_ticket`). Lo ya ganado conserva su tope guardado. En las recompensas nuevas de una regla así, el tope es el máximo que la regla tenga escrito; si no tiene, no hay tope en dinero y valen el texto y las condiciones de su versión. Nunca queda en $0. Se descartó cambiar esas reglas: las versiones son inmutables, y al publicar otra desde Programa ya no se pide tope.
+- **Fotos.** El bucket `product-photos` no se toca con SQL; se retira a mano. Las políticas que impiden escribir en él se quedan hasta entonces.
+- **Datos de ejemplo.** Los seeds crean negocios, sucursales y programas; ya no productos, ventas ni gastos. Se elimina `seed-rich.sql`.
+- **Costo.** Volver a vender por catálogo exigiría rehacerlo. Con la primera migración aplicada, la app anterior pierde su pantalla Catálogo; con la segunda, no se puede volver a ella sin restaurar el respaldo.
+- **Orden de despliegue:** app, primera migración y, aparte y con autorización, la segunda. Ver `docs/despliegue.md`.
+- Pruebas: `tests/db/retiro-ventas.test.ts` aplica ambas sobre una base vacía y sobre otra con compras, reversos, canjes y topes; comprueba el aborto y la confirmación, y que ninguna función, política, vista, restricción o trigger nombre algo eliminado. No hay dependencias nuevas.

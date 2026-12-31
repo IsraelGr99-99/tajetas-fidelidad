@@ -1,5 +1,7 @@
 # Respaldo previo a tarjetas y fotos (Supabase de pruebas)
 
+> Registro histórico. Las fotos de producto se retiraron en ADR-042; los pasos de respaldo siguen siendo válidos.
+
 Estado al 27 de octubre de 2026: **respaldo creado y comprobado; aplicación informada por el propietario**. La CLI del entorno del agente no logró inicializar su conexión con el proyecto enlazado (`DbConfigLoginRoleNetworkError`), pero el propietario ejecutó la CLI desde su PowerShell y confirmó que solo faltaban `20261030100000` y `20261030110000`. Los cuatro archivos `pre-card-photos-20261027-{schema,data,storage-schema,storage-data}.sql` existen en `.local-backups`, son no vacíos, contienen estructura/datos esperados y están ignorados por Git. El propietario informó después que aplicó ambas migraciones al proyecto de pruebas; falta confirmar el resultado con una subida real de foto y logo.
 
 ## Procedimiento seguro

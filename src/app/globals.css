@@ -111,7 +111,7 @@
     font-weight: 600;
     letter-spacing: 0.01em;
   }
-  /* Datos reales que se teclean o se leen (folio, número de tarjeta). */
+  /* Datos reales que se teclean o se leen (clave de verificación, número de tarjeta). */
   .dato {
     font-family: var(--font-mono);
     letter-spacing: 0.04em;

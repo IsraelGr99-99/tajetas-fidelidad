@@ -26,7 +26,7 @@ Lo hace el administrador de la plataforma en `/plataforma` (ADR-038). Cómo se n
 
 1. **Agregar negocio:** nombre, enlace, sucursal, sellos, recompensa y correo de la persona dueña. Nace como negocio real (no DEMO) y con el registro cerrado.
 2. **Avisar al dueño:** copia el mensaje del detalle y envíaselo. La app no manda ese correo. El dueño entra con «Código por correo» y activa su verificación en dos pasos. Si el correo estaba mal, crea una invitación nueva.
-3. El dueño completa `/negocio/marca` y `/negocio/programa`. El programa está completo cuando tiene una recompensa propia y dice qué compras suman sello. No hace falta capturar productos ni precios. El detalle muestra qué falta.
+3. El dueño completa `/negocio/marca` y `/negocio/programa`. El programa está completo cuando tiene una recompensa propia y dice qué compras suman sello. El detalle muestra qué falta.
 4. Revisa `/c/<slug>` y `/c/<slug>/privacidad` en un celular.
 5. Un abogado revisa el aviso de privacidad con los datos reales del negocio.
 6. **Abrir registro:** exige responsable, domicilio y correo de privacidad, y confirmar la revisión del abogado. La confirmación queda en la auditoría con quién y cuándo.

@@ -20,6 +20,8 @@ test("solo propietario con correo verificado y segundo factor crea un negocio DE
   expect(created).toMatchObject({ ok: true, slug: "heladeria-sol" });
   const businessId = created.business_id as string;
   const branchId = created.branch_id as string;
+  const [program] = await db.admin("select reward_cap_kind, stamps_required from public.campaign_versions where business_id = $1", [businessId]);
+  expect(program).toEqual({ reward_cap_kind: null, stamps_required: 5 });
   expect(await db.rpc(owner.userId, "create_demo_business", input, "aal2")).toMatchObject({ ok: false, code: "slug_taken" });
 
   const context = await db.rpc(owner.userId, "get_staff_context", []);
@@ -29,9 +31,9 @@ test("solo propietario con correo verificado y segundo factor crea un negocio DE
   expect(memberships.find((item) => item.business_id === IDS.business)?.branches.some((item) => item.id === branchId)).toBe(false);
 
   const outsider = await db.createStaff("owner");
-  expect(await db.rpc(outsider.userId, "admin_catalog", [businessId], "aal2")).toMatchObject({ ok: false, code: "forbidden" });
+  expect(await db.rpc(outsider.userId, "business_summary", [businessId], "aal2")).toMatchObject({ ok: false, code: "forbidden" });
   expect(await db.as(outsider.userId, "select id from public.staff_members where business_id = $1", [businessId])).toEqual([]);
-  expect(await db.as(barista.userId, "select id from public.products where business_id = $1", [businessId])).toEqual([]);
+  expect(await db.as(barista.userId, "select id from public.campaign_versions where business_id = $1", [businessId])).toEqual([]);
 });
 
 test("un cliente puede tener tarjetas independientes y borrar solo una", async () => {

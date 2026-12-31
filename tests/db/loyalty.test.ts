@@ -1,45 +1,23 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { IDS, TestDb, idemKey, ticketHash } from "./harness";
+import { IDS, TestDb, idemKey, randomHash } from "./harness";
 
 let db: TestDb;
 let owner: { userId: string; staffId: string };
 let barista: { userId: string; staffId: string };
 let manager: { userId: string; staffId: string };
-let americano: string;
-let espresso: string;
-let latte: string;
-let concha: string;
 
 beforeAll(async () => {
   db = await TestDb.create();
   owner = await db.createStaff("owner", { branchAccess: false });
   barista = await db.createStaff("barista");
   manager = await db.createStaff("manager");
-  americano = await db.productId("Americano (ejemplo)");
-  espresso = await db.productId("Espresso (ejemplo)");
-  latte = await db.productId("Latte de temporada (ejemplo)");
-  concha = await db.productId("Concha artesanal (ejemplo)");
 });
 afterAll(async () => {
   await db?.close();
 });
 
-async function earn(
-  customer: { userId: string; cardId: string },
-  items: unknown[],
-  opts: { key?: string; ticket?: string; staffUserId?: string } = {},
-) {
-  const token = await db.scanToken(customer.userId, customer.cardId);
-  return db.rpc(opts.staffUserId ?? barista.userId, "record_earn", [
-    IDS.branch,
-    opts.key ?? idemKey(),
-    opts.ticket ?? ticketHash(),
-    JSON.stringify(items),
-    token,
-    null,
-    null,
-  ]);
-}
+const earn = (customer: { userId: string; cardId: string }, opts: { key?: string; staffUserId?: string } = {}) =>
+  db.stamp(opts.staffUserId ?? barista.userId, customer, { key: opts.key });
 
 describe("registro de clientes", () => {
   test("se inscribe con correo verificado y no guarda teléfono", async () => {
@@ -79,80 +57,48 @@ describe("registro de clientes", () => {
 });
 
 describe("acreditación de sellos", () => {
-  test("una compra elegible suma exactamente un sello aunque tenga varios productos", async () => {
+  test("una visita suma exactamente un sello", async () => {
     const c = await db.createCustomer();
-    const r = await earn(c, [{ product_id: americano, quantity: 3 }, { product_id: latte, quantity: 1 }]);
-    expect(r).toMatchObject({ ok: true, stamps_added: 1, stamps_balance: 1, rewards_issued: 0 });
+    expect(await earn(c)).toMatchObject({ ok: true, stamps_added: 1, stamps_balance: 1, rewards_issued: 0 });
     expect((await db.card(c.cardId)).consistent).toBe(true);
   });
 
   test("reintento con la misma llave de idempotencia no duplica", async () => {
     const c = await db.createCustomer();
+    const hold = randomHash();
     const key = idemKey();
-    const ticket = ticketHash();
-    const first = await earn(c, [{ product_id: americano, quantity: 1 }], { key, ticket });
-    const replay = await db.rpc(barista.userId, "record_earn", [
-      IDS.branch, key, ticket, JSON.stringify([{ product_id: americano, quantity: 1 }]), await db.scanToken(c.userId, c.cardId), null, null,
-    ]);
+    await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, await db.scanToken(c.userId, c.cardId), hold]);
+    const first = await db.rpc(barista.userId, "add_stamp", [IDS.branch, hold, 1, key]);
+    const replay = await db.rpc(barista.userId, "add_stamp", [IDS.branch, hold, 1, key]);
     expect(replay).toMatchObject({ ok: true, replayed: true, event_id: first.event_id, stamps_balance: 1 });
   });
 
-  test("misma llave con otro ticket es conflicto", async () => {
+  test("la misma llave en otra visita es conflicto", async () => {
     const c = await db.createCustomer();
     const key = idemKey();
-    await earn(c, [{ product_id: americano, quantity: 1 }], { key });
+    await earn(c, { key });
     await db.rewindLastEarn(c.cardId);
-    expect(await earn(c, [{ product_id: americano, quantity: 1 }], { key })).toMatchObject({ ok: false, code: "idempotency_conflict" });
-  });
-
-  test("el mismo ticket no acredita dos veces", async () => {
-    const a = await db.createCustomer();
-    const b = await db.createCustomer();
-    const ticket = ticketHash();
-    expect((await earn(a, [{ product_id: americano, quantity: 1 }], { ticket })).ok).toBe(true);
-    expect(await earn(b, [{ product_id: americano, quantity: 1 }], { ticket })).toMatchObject({ ok: false, code: "duplicate_purchase" });
-  });
-
-  test("cortesías y productos no elegibles no suman", async () => {
-    const c = await db.createCustomer();
-    expect(await earn(c, [{ product_id: americano, quantity: 1, complimentary: true }])).toMatchObject({ code: "not_eligible" });
-    expect(await earn(c, [{ product_id: concha, quantity: 2 }])).toMatchObject({ code: "not_eligible" });
-    expect((await db.card(c.cardId)).stamps_balance).toBe(0);
-  });
-
-  test("productos de otra empresa, inexistentes o cantidades inválidas se rechazan", async () => {
-    const c = await db.createCustomer();
-    expect(await earn(c, [{ product_id: "00000000-0000-4000-8000-00000000dead", quantity: 1 }])).toMatchObject({ code: "invalid_items" });
-    expect(await earn(c, [{ product_id: americano, quantity: 0 }])).toMatchObject({ code: "invalid_items" });
-    expect(await earn(c, [{ product_id: "no-es-uuid", quantity: 1 }])).toMatchObject({ code: "invalid_items" });
+    expect(await earn(c, { key })).toMatchObject({ ok: false, code: "idempotency_conflict" });
   });
 
   test("el código QR es de un solo uso", async () => {
     const c = await db.createCustomer();
     const token = await db.scanToken(c.userId, c.cardId);
-    const items = JSON.stringify([{ product_id: americano, quantity: 1 }]);
-    expect((await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, token, null, null])).ok).toBe(true);
-    await db.rewindLastEarn(c.cardId);
-    expect(await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, token, null, null])).toMatchObject({
-      ok: false,
-      code: "token_invalid",
-    });
+    expect((await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, randomHash()])).ok).toBe(true);
+    expect(await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, randomHash()])).toMatchObject({ ok: false, code: "token_invalid" });
   });
 
   test("un código expirado no sirve", async () => {
     const c = await db.createCustomer();
     const token = await db.scanToken(c.userId, c.cardId);
     await db.admin("update public.scan_tokens set created_at = now() - interval '5 minutes', expires_at = now() - interval '1 second' where token_hash = $1", [token]);
-    const items = JSON.stringify([{ product_id: americano, quantity: 1 }]);
-    expect(await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, token, null, null])).toMatchObject({
-      code: "token_invalid",
-    });
+    expect(await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, randomHash()])).toMatchObject({ code: "token_invalid" });
   });
 
   test("respeta la espera mínima entre sellos", async () => {
     const c = await db.createCustomer();
-    await earn(c, [{ product_id: americano, quantity: 1 }]);
-    const r = await earn(c, [{ product_id: americano, quantity: 1 }]);
+    await earn(c);
+    const r = await earn(c);
     expect(r).toMatchObject({ ok: false, code: "too_soon" });
     expect(r.retry_after_seconds).toBeGreaterThan(0);
   });
@@ -160,44 +106,19 @@ describe("acreditación de sellos", () => {
   test("respeta el máximo diario", async () => {
     const c = await db.createCustomer();
     for (let i = 0; i < 3; i++) {
-      expect((await earn(c, [{ product_id: americano, quantity: 1 }])).ok).toBe(true);
+      expect((await earn(c)).ok).toBe(true);
       await db.rewindLastEarn(c.cardId, 700);
     }
-    expect(await earn(c, [{ product_id: americano, quantity: 1 }])).toMatchObject({ code: "daily_limit" });
+    expect(await earn(c)).toMatchObject({ code: "daily_limit" });
   });
 
-  test("barista no puede acreditar sin el QR del cliente; gerente sí (queda como búsqueda)", async () => {
+  test("ni barista ni gerente pueden sellar sin el QR del cliente", async () => {
     const c = await db.createCustomer();
-    const items = JSON.stringify([{ product_id: americano, quantity: 1 }]);
-    expect(await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, null, c.cardId, null])).toMatchObject({
-      code: "forbidden",
-    });
-    const r = await db.rpc(manager.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, null, c.cardId, null]);
-    expect(r.ok).toBe(true);
-    const [e] = await db.admin<{ source: string }>("select source from public.ledger_events where id = $1", [r.event_id]);
-    expect(e.source).toBe("staff_lookup");
-  });
-
-  test("un identificador NFC de otra sucursal o inexistente no autoriza", async () => {
-    const c = await db.createCustomer();
-    const token = await db.scanToken(c.userId, c.cardId);
-    const items = JSON.stringify([{ product_id: americano, quantity: 1 }]);
-    expect(
-      await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, token, null, "inexistente_aaaaaaaaaaaaaaaa"]),
-    ).toMatchObject({ code: "nfc_invalid" });
-  });
-
-  test("el NFC válido se registra como origen, pero sigue exigiendo QR y empleado", async () => {
-    await db.admin("insert into public.nfc_devices (business_id, branch_id, public_id, label) values ($1, $2, $3, $4)", [
-      IDS.business, IDS.branch, "sello_barra_01_xxxxxxxxxxxx", "Sello barra",
-    ]);
-    const c = await db.createCustomer();
-    const token = await db.scanToken(c.userId, c.cardId);
-    const items = JSON.stringify([{ product_id: americano, quantity: 1 }]);
-    const r = await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, token, null, "sello_barra_01_xxxxxxxxxxxx"]);
-    expect(r.ok).toBe(true);
-    const [e] = await db.admin<{ source: string }>("select source from public.ledger_events where id = $1", [r.event_id]);
-    expect(e.source).toBe("staff_nfc");
+    for (const { userId } of [barista, manager]) {
+      expect(await db.rpc(userId, "add_stamp", [IDS.branch, null, 1, idemKey()])).toMatchObject({ code: "invalid_request" });
+      expect(await db.rpc(userId, "add_stamp", [IDS.branch, randomHash(), 1, idemKey()])).toMatchObject({ code: "token_invalid" });
+    }
+    expect((await db.card(c.cardId)).stamps_balance).toBe(0);
   });
 });
 
@@ -211,7 +132,7 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
         rewardDescription: "Una recompensa de cortesía",
         stampsRequired: 9,
         stampsPerPurchase: 1,
-        rewardCap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null },
+        rewardCap: { kind: "fixed", maxCents: 7500 },
         minSecondsBetweenEarns: 0,
         maxEarnsPerDay: 20,
       }),
@@ -220,27 +141,26 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
     expect(r).toMatchObject({ ok: true, version: 2 });
   });
 
-  async function fillCard(c: { userId: string; cardId: string }, n: number, lastItems?: unknown[]) {
+  async function fillCard(c: { userId: string; cardId: string }, n: number) {
     // Barista dedicado por tarjeta: el límite de 60 acreditaciones/10 min por empleado es real.
     const staff = await db.createStaff("barista");
     let last: Record<string, unknown> = {};
     for (let i = 0; i < n; i++) {
-      const items = i === n - 1 && lastItems ? lastItems : [{ product_id: latte, quantity: 1 }];
-      last = await earn(c, items, { staffUserId: staff.userId });
+      last = await earn(c, { staffUserId: staff.userId });
       expect(last.ok).toBe(true);
     }
     return last;
   }
 
-  test("al noveno sello se emite una recompensa con tope del producto elegible más barato del ticket", async () => {
+  test("al noveno sello se emite una recompensa con el tope de su regla", async () => {
     const c = await db.createCustomer();
-    const r = await fillCard(c, 9, [{ product_id: latte, quantity: 1 }, { product_id: espresso, quantity: 1 }, { product_id: concha, quantity: 1 }]);
+    const r = await fillCard(c, 9);
     expect(r).toMatchObject({ rewards_issued: 1, stamps_balance: 0, rewards_balance: 1 });
     const [rw] = await db.admin<{ reward_value_cap_cents: number }>(
       "select reward_value_cap_cents from public.ledger_events where card_id = $1 and event_type = 'reward_issued'",
       [c.cardId],
     );
-    expect(rw.reward_value_cap_cents).toBe(4500); // espresso, no la concha (no elegible)
+    expect(rw.reward_value_cap_cents).toBe(7500);
     expect((await db.card(c.cardId)).consistent).toBe(true);
   });
 
@@ -258,7 +178,7 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
     // Reintento con la misma llave: misma respuesta, sin segundo canje.
     expect(await db.rpc(barista.userId, "redeem_reward", [IDS.branch, key, redeemToken])).toMatchObject({ ok: true, replayed: true });
     // Sin recompensas ya no se puede generar QR de canje.
-    expect(await db.rpc(c.userId, "issue_scan_token", [c.cardId, "redeem", ticketHash(), 120])).toMatchObject({ code: "no_reward_available" });
+    expect(await db.rpc(c.userId, "issue_scan_token", [c.cardId, "redeem", randomHash(), 120])).toMatchObject({ code: "no_reward_available" });
     expect((await db.card(c.cardId)).consistent).toBe(true);
   });
 
@@ -276,16 +196,10 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
     expect(await db.card(c.cardId)).toMatchObject({ rewards_balance: 0, consistent: true });
   });
 
-  test("revertir una acreditación resta el sello y marca la compra", async () => {
+  test("revertir una acreditación resta el sello, una sola vez", async () => {
     const c = await db.createCustomer();
-    const e = await earn(c, [{ product_id: americano, quantity: 1 }], { staffUserId: (await db.createStaff("barista")).userId });
-    const r = await db.rpc(manager.userId, "reverse_ledger_event", [e.event_id, "Ticket anulado en caja", idemKey(), "voided"]);
-    expect(r).toMatchObject({ ok: true, stamps_balance: 0 });
-    const [p] = await db.admin<{ status: string }>(
-      "select p.status from public.purchases p join public.ledger_events e on e.purchase_id = p.id where e.id = $1",
-      [e.event_id],
-    );
-    expect(p.status).toBe("voided");
+    const e = await earn(c, { staffUserId: (await db.createStaff("barista")).userId });
+    expect(await db.rpc(manager.userId, "reverse_ledger_event", [e.event_id, "Sello por error", idemKey(), "voided"])).toMatchObject({ ok: true, stamps_balance: 0 });
     expect(await db.rpc(manager.userId, "reverse_ledger_event", [e.event_id, "Otra vez", idemKey(), "voided"])).toMatchObject({
       code: "already_reversed",
     });
@@ -323,7 +237,7 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
 
   test("barista no puede revertir ni ajustar", async () => {
     const c = await db.createCustomer();
-    const e = await earn(c, [{ product_id: americano, quantity: 1 }], { staffUserId: (await db.createStaff("barista")).userId });
+    const e = await earn(c, { staffUserId: (await db.createStaff("barista")).userId });
     expect(e.ok).toBe(true);
     expect(await db.rpc(barista.userId, "reverse_ledger_event", [e.event_id, "Intento", idemKey(), "voided"])).toMatchObject({ code: "forbidden" });
     expect(await db.rpc(barista.userId, "adjust_stamps", [c.cardId, 3, "Intento de ajuste", idemKey()])).toMatchObject({ code: "forbidden" });
@@ -342,7 +256,7 @@ describe("ciclo completo, recompensa, canje y reversos", () => {
       "select reward_value_cap_cents from public.ledger_events where card_id = $1 and event_type = 'reward_issued'",
       [c.cardId],
     );
-    expect(rw.reward_value_cap_cents).toBe(4500); // producto elegible activo más económico
+    expect(rw.reward_value_cap_cents).toBe(7500);
   });
 
   test("las reglas inválidas de campaña se rechazan y las versiones quedan en historial", async () => {
@@ -361,7 +275,7 @@ describe("límites por empleado", () => {
     let last: Record<string, unknown> = {};
     for (let i = 0; i < 61; i++) {
       const c = await db.createCustomer();
-      last = await earn(c, [{ product_id: americano, quantity: 1 }], { staffUserId: staff.userId });
+      last = await earn(c, { staffUserId: staff.userId });
     }
     expect(last).toMatchObject({ ok: false, code: "rate_limited" });
   });

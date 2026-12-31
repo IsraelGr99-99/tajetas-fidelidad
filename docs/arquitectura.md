@@ -28,11 +28,9 @@ Decisión clave: las reglas viven en PostgreSQL porque acreditar/canjear exige *
 | `customers` | Un solo canal verificado (correo **o** teléfono) | anonimizable |
 | `loyalty_cards` | Proyección de saldos (`stamps_balance`, `rewards_balance`) y `public_serial` | solo vía RPC |
 | `campaigns`, `campaign_versions` | Regla vigente = versión más alta con `effective_from <= now()` | versiones inmutables, con los textos de qué suma sello y las condiciones de la recompensa |
-| `products` | Catálogo con precio y elegibilidad. Sin uso al sumar sellos desde ADR-041; pendiente de retirar | editable por admin |
-| `purchases`, `purchase_items` | Ticket pseudonimizado (HMAC del folio) y partidas con precio congelado. Solo visitas anteriores a ADR-041 | estado de compra cambia solo por reverso |
+| `purchases`, `purchase_items` | Compras anteriores a ADR-041: HMAC del folio y partidas con nombre, precio y cantidad copiados. Sostienen el historial y sus reversos; nada nuevo las escribe. `product_id` es solo un identificador histórico | estado de compra cambia solo por reverso |
 | `ledger_events` | `earn`, `reward_issued`, `redeem`, `reverse`, `manual_adjustment` | **append-only** |
 | `scan_tokens` | Hash de códigos QR temporales (≤10 min, un uso) | consumo atómico |
-| `nfc_devices` | Identificador público del sello físico → sucursal | editable por admin |
 | `private.platform_admins` | Quién administra la plataforma (ADR-038) | solo por SQL directo |
 | `audit_log` | Accesos, rechazos y cambios administrativos | **append-only** |
 
@@ -61,9 +59,7 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 | `enroll_customer(slug, display_name, privacy_version)` | cliente con canal verificado en Auth | `privacy_version` = fecha `AAAA-MM-DD` del aviso aceptado | `card_id`, saldos |
 | `get_my_card(slug)` | cliente | — | tarjeta, programa con sus textos, contacto enmascarado, historial (sin actores ni hashes) |
 | `issue_scan_token(card_id, purpose, token_hash, ttl)` | dueño de la tarjeta | `purpose`: `identify`/`redeem`, TTL 30–300 s | `expires_at` |
-| `staff_lookup_card(branch_id, token_hash)` | personal de la sucursal | — | datos mínimos y enmascarados; no consume el código |
 | `add_stamp(branch_id, hold_hash, quantity, idem_key)` | personal de la sucursal, con el apartado que él mismo escaneó | `quantity`: 1 al máximo por visita de la regla vigente | `replayed`, `event_id`, `card_id`, `stamps_added`, `rewards_issued`, `stamps_balance`, `rewards_balance`, `stamps_required` |
-| `record_earn(branch_id, idem_key, purchase_ref_hash, items, token_hash?, card_id?, nfc_public_id?)` | personal (con QR) o gerente+ (sin QR) | **La app ya no la usa** (ADR-041). `items`: `[{product_id, quantity, complimentary?}]` | `event_id`, `stamps_added`, `rewards_issued`, saldos |
 | `redeem_reward(branch_id, idem_key, redeem_token_hash)` | personal; requiere QR de canje del cliente | — | `reward_description`, `reward_conditions`, `reward_value_cap_cents` (solo recompensas anteriores), saldos |
 | `reverse_ledger_event(event_id, reason, idem_key, purchase_status)` | gerente (su sucursal), admin, owner | motivo 5–300 car. | `event_id` del reverso |
 | `adjust_stamps(card_id, delta, reason, idem_key)` | admin, owner | delta ±1..50 | `event_id`, recompensas emitidas |
@@ -79,8 +75,6 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 | `request_staff_login_code(email, client_hash)` | **solo servidor** (`service_role`) | — | `eligible` (la UI no lo revela) |
 | `staff_claim_card(branch, qr_hash, hold_hash)` / `staff_release_hold(hold_hash)` | personal de la sucursal | — | datos mínimos y apartado de 5 min |
 | `my_card_status(card, token_hash?)` | dueño de la tarjeta | — | versión, saldos, estado del QR, último movimiento |
-| `staff_catalog(business)` | personal | — | catálogo por popularidad (sin costos) |
-| `admin_catalog` / `upsert_product_variant` / `bulk_upsert_product_variants` | admin, owner | hasta 1000 renglones | catálogo de administración; el costo guardado ya no se edita ni se muestra |
 
 ### Panel de plataforma (ADR-038)
 
@@ -100,13 +94,15 @@ Solo para quien está activo en `private.platform_admins`, con `aal2` y factor v
 
 `get_staff_context()` agrega `pending_invitations: true` si la persona ya es personal de un negocio y la invitaron a otro; la app reclama entonces la invitación.
 
-### Módulos retirados (ADR-035)
+### Lo que se retiró (ADR-035, ADR-042)
 
-Las RPC de caja, inventario, recetas, ventas importadas, gastos y tablero operativo siguen en la base, pero ni `anon` ni `authenticated` pueden ejecutarlas (`20261222120000_retirar_modulos_cafeteria.sql`). Sus tablas y datos no se tocaron. La app no las llama.
+Catálogo, compra con folio, caja, inventario, recetas, ventas importadas, gastos y NFC ya no existen en la app. En la base se retiran en dos pasos: `20270103100000` quita las funciones y los permisos sin tocar datos; `20270103110000` elimina las tablas, borra datos y exige confirmación. Hasta aplicar la segunda, las tablas siguen ahí, sin acceso por la API.
+
+Se quedan `purchases`, `purchase_items`, `ledger_events.purchase_id`, los topes en dinero y el origen `staff_nfc`: son parte del historial.
 
 ### Códigos de rechazo
 
-`not_authenticated`, `forbidden`, `not_found`, `invalid_request`, `invalid_items`, `invalid_quantity` (+`max_per_visit` si rebasa la regla), `idempotency_conflict`, `rate_limited`, `token_invalid`, `nfc_invalid`, `card_not_found`, `card_inactive`, `self_service_forbidden`, `no_active_campaign`, `duplicate_purchase`, `not_eligible`, `too_soon` (+`retry_after_seconds`), `daily_limit`, `no_reward_available`, `not_reversible`, `already_reversed`, `requires_manual_review`, `would_go_negative`, `invalid_rules`, `contact_not_verified`, `contact_already_enrolled`, `business_not_found`, `not_enrolled`.
+`not_authenticated`, `forbidden`, `not_found`, `invalid_request`, `invalid_quantity` (+`max_per_visit` si rebasa la regla), `idempotency_conflict`, `rate_limited`, `token_invalid`, `card_not_found`, `card_inactive`, `self_service_forbidden`, `no_active_campaign`, `too_soon` (+`retry_after_seconds`), `daily_limit`, `no_reward_available`, `not_reversible`, `already_reversed`, `requires_manual_review`, `would_go_negative`, `invalid_rules`, `contact_not_verified`, `contact_already_enrolled`, `business_not_found`, `not_enrolled`.
 
 La UI traduce cada código a un mensaje claro en español (etapa 5).
 
@@ -119,5 +115,3 @@ La UI traduce cada código a un mensaje claro en español (etapa 5).
 4. PostgreSQL bloquea cliente, tarjeta y apartado, en ese orden; valida cantidad y frecuencia, consume el apartado, escribe ledger, emite recompensa si completa el ciclo y audita.
 
 **Canjear**: el cliente pulsa “Canjear” en su teléfono (confirmación del cliente) → QR con propósito `redeem` → el barista lo escanea → `redeem_reward` (atómico, una recompensa por código).
-
-**NFC**: el sello abre `https://…/s/<public_id>`; la app usa ese id solo para preseleccionar la sucursal y lo envía como `nfc_public_id`. Sin empleado autenticado y QR válido no hay sello. `add_stamp` no recibe `nfc_public_id`. Ver `docs/nfc-sello.md`.

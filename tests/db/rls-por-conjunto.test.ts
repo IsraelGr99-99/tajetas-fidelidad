@@ -11,15 +11,17 @@ import { type Aal, type Json, TestDb, sha256 } from "./harness";
  */
 const MIGRATION = "20270101100000_rls_por_conjunto.sql";
 const MIGRATIONS_DIR = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const ADMIN_ONLY = [
-  "audit_log", "expenses", "pos_sale_lines", "pos_sales", "product_categories", "product_recipes", "sales_imports", "sales_lines",
-  "staff_invitations", "stock_balances", "stock_items", "stock_movements", "stock_movements_with_unit", "stock_unit_changes",
+/** Existían al aplicar ADR-039 y ADR-042 las eliminó. */
+const RETIRED = [
+  "expenses", "nfc_devices", "pos_sale_lines", "pos_sales", "product_categories", "product_recipes", "products", "sales_imports", "sales_lines",
+  "stock_balances", "stock_items", "stock_movements", "stock_movements_with_unit", "stock_unit_changes",
 ];
 const PROGRAM = ["branches", "businesses", "campaign_versions", "campaigns"];
 const EVERYTHING = [
-  ...ADMIN_ONLY, ...PROGRAM, "customers", "ledger_events", "loyalty_cards", "nfc_devices", "products", "purchase_items", "purchases",
-  "staff_branch_access", "staff_members", "storage.objects",
+  ...PROGRAM, "audit_log", "customers", "ledger_events", "loyalty_cards", "purchase_items", "purchases", "staff_branch_access", "staff_invitations",
+  "staff_members", "storage.objects",
 ].sort();
+const BEFORE = [...EVERYTHING, ...RETIRED].sort();
 /** RLS habilitada, sin políticas ni permisos: nadie las lee por la API. */
 const CLOSED = ["scan_tokens", "wallet_passes"];
 
@@ -35,7 +37,9 @@ let B: Business;
 const people: Record<string, Person> = {};
 /** Fila → negocio dueño, leído como superusuario. */
 const owners: Record<string, Map<string, string>> = {};
+/** Tabla → columnas legibles, al aplicar ADR-039 y con todas las migraciones. */
 let columns: Record<string, string>;
+let finalColumns: Record<string, string>;
 let before: Snapshot;
 let after: Snapshot;
 let final: Snapshot;
@@ -137,11 +141,18 @@ async function loadOwners() {
   }
 }
 
-async function snapshot(): Promise<Snapshot> {
+const readableColumns = async () => Object.fromEntries((await db.admin<{ name: string; cols: string }>(`
+  select case when c.relnamespace = 'public'::regnamespace then c.relname else 'storage.' || c.relname end as name, string_agg(quote_ident(a.attname), ', ' order by a.attnum) as cols
+  from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+  where ((c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')) or c.oid = 'storage.objects'::regclass)
+    and has_column_privilege('authenticated', c.oid, a.attnum, 'select')
+  group by 1 order by 1`)).map((r) => [r.name, r.cols]));
+
+async function snapshot(tables = Object.keys(columns)): Promise<Snapshot> {
   const result: Snapshot = {};
   for (const [name, { userId, aal }] of Object.entries(people)) {
     result[name] = {};
-    for (const table of Object.keys(columns)) {
+    for (const table of tables) {
       result[name][table] = await db.as<{ key: string }>(userId, select(table), [], aal).then((rows) => rows.map((r) => r.key).sort(), (e: Error) => {
         if (/permission denied/.test(e.message)) return "denied" as const;
         throw e;
@@ -161,12 +172,12 @@ type Plan = { [key: string]: unknown; Plans?: Plan[] };
  * Tablas cuyo plan llama a una función de permisos fuera de un InitPlan, es decir, por fila.
  * Se revisa el plan y no el texto de `pg_policies` porque es lo que PostgreSQL ejecuta.
  */
-async function perRowTables(): Promise<string[]> {
+async function perRowTables(tables: Record<string, string>): Promise<string[]> {
   const person = people["dueña A"];
   const bad: string[] = [];
-  for (const table of Object.keys(columns)) {
+  for (const table of Object.keys(tables)) {
     const [{ "QUERY PLAN": plan }] = await db.as<{ "QUERY PLAN": { Plan: Plan }[] }>(
-      person.userId, `explain (verbose, format json) select ${columns[table]} from ${from(table)}`, [], person.aal);
+      person.userId, `explain (verbose, format json) select ${tables[table]} from ${from(table)}`, [], person.aal);
     const visit = ({ Plans = [], ...node }: Plan): boolean =>
       /\b(private|auth)\.\w+\(/.test(JSON.stringify(node)) || Plans.some((p) => p["Parent Relationship"] !== "InitPlan" && visit(p));
     if (visit(plan[0].Plan)) bad.push(table);
@@ -220,26 +231,25 @@ beforeAll(async () => {
     "administrador de plataforma": { userId: platform, aal: "aal2" },
   } satisfies Record<string, Person>);
 
-  columns = Object.fromEntries((await db.admin<{ name: string; cols: string }>(`
-    select case when c.relnamespace = 'public'::regnamespace then c.relname else 'storage.' || c.relname end as name, string_agg(quote_ident(a.attname), ', ' order by a.attnum) as cols
-    from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-    where ((c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')) or c.oid = 'storage.objects'::regclass)
-      and has_column_privilege('authenticated', c.oid, a.attnum, 'select')
-    group by 1 order by 1`)).map((r) => [r.name, r.cols]));
+  columns = await readableColumns();
   await loadOwners();
 
   before = await snapshot();
-  perRowBefore = await perRowTables();
+  perRowBefore = await perRowTables(columns);
   await db.applyMigration(MIGRATION);
   after = await snapshot();
+  // La última migración borra tablas con filas: exige confirmarlo en la sesión (ADR-042).
+  await db.admin("select set_config('loyalty.eliminar_datos_de_venta', 'si, tengo respaldo', false)");
   for (const file of readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && f > MIGRATION).sort()) await db.applyMigration(file);
-  final = await snapshot();
+  finalColumns = await readableColumns();
+  final = await snapshot(Object.keys(finalColumns));
 }, 60_000);
 afterAll(async () => { await db?.close(); });
 
 test("la prueba cubre todas las tablas legibles y cada una tiene filas de ambos negocios", async () => {
-  expect(Object.keys(columns).sort()).toEqual(EVERYTHING);
-  for (const table of EVERYTHING) {
+  expect(Object.keys(columns).sort()).toEqual(BEFORE);
+  expect(Object.keys(finalColumns).sort()).toEqual(EVERYTHING);
+  for (const table of BEFORE) {
     const seen = new Set(owners[table].values());
     expect({ table, a: seen.has(A.id), b: seen.has(B.id) }).toEqual({ table, a: true, b: true });
   }
@@ -269,19 +279,19 @@ describe("equivalencia con las políticas anteriores", () => {
 });
 
 describe("matriz de aislamiento con el esquema vigente", () => {
-  const CUSTOMER = [...PROGRAM, "customers", "loyalty_cards", "products"].sort();
-  const BARISTA = [...PROGRAM, "nfc_devices", "products", "staff_branch_access", "staff_members"].sort();
+  const CUSTOMER = [...PROGRAM, "customers", "loyalty_cards"].sort();
+  const BARISTA = [...PROGRAM, "staff_branch_access", "staff_members"].sort();
   const MANAGER = [...BARISTA, "ledger_events", "purchase_items", "purchases"].sort();
   const cases: [string, string[], string[]][] = [
     ["anónimo", [], []],
     ["cuenta sin relación", [], []],
     ["cliente A", CUSTOMER, []],
-    // Conserva su registro y el programa para poder reactivarse; no su tarjeta ni el catálogo.
+    // Conserva su registro y el programa para poder reactivarse; no su tarjeta.
     ["cliente A desactivado", [...PROGRAM, "customers"].sort(), []],
     ["cliente de A y B", CUSTOMER, CUSTOMER],
     ["barista A", BARISTA, []],
     ["gerente A", MANAGER, []],
-    ["gerente A sin sucursal", [...PROGRAM, "nfc_devices", "products", "staff_members"].sort(), []],
+    ["gerente A sin sucursal", [...PROGRAM, "staff_members"].sort(), []],
     ["admin A", EVERYTHING, []],
     // Sin segundo paso solo ve su propia fila de personal.
     ["admin A en aal1", ["staff_members"], []],
@@ -310,9 +320,10 @@ describe("matriz de aislamiento con el esquema vigente", () => {
     expect([count("cliente A", "customers"), count("cliente A", "loyalty_cards"), count("cliente A", "businesses"), count("cliente A", "branches")]).toEqual([1, 1, 1, 1]);
     expect(total("customers", A)).toBeGreaterThan(1);
     // Regla anterior que se conserva: ni la dueña lee por la API las compras de una sucursal cerrada.
-    const openBranchOnly = ["purchases", "purchase_items"];
+    // Y desde ADR-042 nadie lista las fotos de producto: de Storage queda solo el logotipo.
+    const oneLess = ["purchases", "purchase_items", "storage.objects"];
     for (const table of EVERYTHING) {
-      expect({ table, n: count("dueña A", table) }).toEqual({ table, n: total(table, A) - (openBranchOnly.includes(table) ? 1 : 0) });
+      expect({ table, n: count("dueña A", table) }).toEqual({ table, n: total(table, A) - (oneLess.includes(table) ? 1 : 0) });
     }
     // Tres movimientos en A: sucursal abierta, sucursal cerrada y ajuste sin sucursal.
     expect([total("ledger_events", A), count("gerente A", "ledger_events"), count("gerente A", "purchases"), count("gerente A", "purchase_items")]).toEqual([3, 1, 1, 1]);
@@ -362,18 +373,19 @@ describe("nadie puede listar negocios", () => {
 
 describe("las políticas se calculan una vez por consulta", () => {
   test("ninguna tabla llama funciones de permisos por fila", async () => {
-    expect(await perRowTables()).toEqual([]);
+    expect(await perRowTables(finalColumns)).toEqual([]);
   });
 
   test("la revisión sí detecta las políticas anteriores", () => {
-    expect(perRowBefore).toEqual(EVERYTHING.filter((table) => table !== "businesses"));
+    expect(perRowBefore).toEqual(BEFORE.filter((table) => table !== "businesses"));
   });
 
   test("ninguna política de lectura es para todos, incluye a anon o deja pasar cualquier fila", async () => {
     const policies = await db.admin<{ tabla: string; roles: string; qual: string | null }>(`
       select schemaname || '.' || tablename as tabla, roles::text, qual from pg_policies
       where schemaname in ('public', 'private') and permissive = 'PERMISSIVE' and cmd in ('SELECT', 'ALL')`);
-    expect(policies.length).toBeGreaterThan(20);
+    // Cada tabla legible tiene la suya: la revisión no pasa por falta de políticas.
+    expect([...new Set(policies.map((p) => p.tabla))].sort()).toEqual(EVERYTHING.filter((t) => t !== "storage.objects").map((t) => `public.${t}`));
     for (const p of policies) {
       expect(p).toMatchObject({ roles: "{authenticated}", qual: expect.stringMatching(/uid\(\)|_ids\(/) });
     }

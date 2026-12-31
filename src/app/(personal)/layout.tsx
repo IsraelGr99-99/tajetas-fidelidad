@@ -21,7 +21,6 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     ...(can(role, "manage_staff") ? [
       { label: "Control del negocio", items: [
         { href: "/negocio", label: "Resumen", icon: "chart" as const },
-        { href: "/negocio/catalogo", label: "Catálogo y precios", icon: "products" as const },
       ] },
       { label: "Relaciones y configuración", items: [
         { href: "/negocio/clientes", label: "Clientes", icon: "customers" as const },
@@ -79,7 +78,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       {membership.is_demo && <div className="print:hidden flex justify-center px-4 pt-4">
         <p className="inline-flex items-center gap-2 rounded-full border border-[#2949da]/15 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_6px_16px_-12px_rgb(41_73_218/.6)]">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#7c5cff]" />
-          Entorno de demostración · las empresas, productos y cifras de ejemplo son ficticios
+          Entorno de demostración · las empresas y cifras de ejemplo son ficticias
         </p>
       </div>}
 

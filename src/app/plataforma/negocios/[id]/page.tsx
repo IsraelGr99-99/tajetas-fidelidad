@@ -125,10 +125,10 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
 
         {b.is_demo ? (
           <Section id="demo" title="Negocio de demostración">
-            <p className="mb-4 leading-7 text-slate-700">Su consola avisa que las empresas, productos y cifras son ficticios.</p>
+            <p className="mb-4 leading-7 text-slate-700">Su consola avisa que las empresas y cifras son ficticias.</p>
             <ConfirmAction action={clearDemoAction} fields={{ businessId: b.id }} trigger="Quitar la marca de demostración" title="¿Convertirlo en un negocio real?" confirm="Sí, quitar la marca">
               <p>El aviso de demostración desaparecerá. Desde este panel no se puede volver a poner.</p>
-              <p>No borra nada: revisa que no queden productos, clientes o sellos de prueba.</p>
+              <p>No borra nada: revisa que no queden clientes ni sellos de prueba.</p>
             </ConfirmAction>
           </Section>
         ) : null}

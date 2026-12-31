@@ -8,13 +8,11 @@ const INSERT = "insert into storage.objects (bucket_id, name) values ($1, $2)";
 const otherBusiness = "00000000-0000-4000-8000-0000000000f2";
 
 let db: TestDb;
-let productId: string;
 let owner: { userId: string };
 let outsider: { userId: string };
 
 beforeAll(async () => {
   db = await TestDb.create({ storage: true });
-  productId = await db.productId("Espresso (ejemplo)");
   await db.admin("insert into public.businesses (id, name, slug) values ($1, 'Otro negocio', 'otro-negocio')", [otherBusiness]);
   owner = await db.createStaff("owner");
   outsider = await db.createStaff("owner", { businessId: otherBusiness, branchAccess: false });
@@ -22,7 +20,8 @@ beforeAll(async () => {
 afterAll(async () => { await db?.close(); });
 
 const logoPath = (ext = "png", business: string = IDS.business) => `${business}/${randomUUID()}.${ext}`;
-const photoPath = (ext = "webp") => `${IDS.business}/${productId}/${randomUUID()}.${ext}`;
+/** El bucket de fotos sigue existiendo hasta que se retire a mano: nadie debe poder escribir en él. */
+const photoPath = (ext = "webp") => `${IDS.business}/${randomUUID()}/${randomUUID()}.${ext}`;
 const names = async (name: string) => (await db.admin("select 1 from storage.objects where name = $1", [name])).length;
 const setTheme = (userId: string, path: string | null) =>
   db.rpc(userId, "set_business_card_theme", [IDS.business, "#172b4d", "#f6bb54", "#ffffff", path], "aal2");
@@ -102,17 +101,16 @@ describe("rutas que aceptan las RPC", () => {
     expect(await setTheme(owner.userId, null)).toMatchObject({ ok: true, previous_logo: next });
   });
 
-  test("foto: solo dentro del producto y con el formato generado", async () => {
-    const set = (userId: string, path: string | null) => db.rpc(userId, "set_product_image_path", [productId, path], "aal2");
-    const valid = photoPath();
-    for (const bad of [
-      photoPath("jpg"), photoPath("png"), `${IDS.business}/${randomUUID()}/${randomUUID()}.webp`,
-      `${otherBusiness}/${productId}/${randomUUID()}.webp`, `${valid}\n`, `${IDS.business}/${productId}/${"-".repeat(36)}.webp`,
-    ]) expect(await set(owner.userId, bad)).toMatchObject({ ok: false, code: "invalid_request" });
-    expect(await set(outsider.userId, valid)).toMatchObject({ ok: false, code: "forbidden" });
-    expect(await set(owner.userId, valid)).toMatchObject({ ok: true });
-    expect(await set(owner.userId, null)).toMatchObject({ ok: true, previous_path: valid });
-  });
+});
+
+test("nadie lista las fotos de producto con su sesión; el logotipo propio sí", async () => {
+  const photo = photoPath();
+  const logo = logoPath();
+  await db.service(INSERT, ["product-photos", photo]);
+  await db.service(INSERT, ["business-logos", logo]);
+  const seen = async (userId: string) => (await db.as<{ name: string }>(userId, "select name from storage.objects where name = any($1::text[])", [[photo, logo]], "aal2")).map((r) => r.name);
+  expect(await seen(owner.userId)).toEqual([logo]);
+  expect(await seen(outsider.userId)).toEqual([]);
 });
 
 test("la migración conserva objetos y rutas existentes, que se pueden volver a guardar", async () => {

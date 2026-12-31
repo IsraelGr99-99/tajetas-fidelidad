@@ -144,7 +144,7 @@ describe("aislamiento: ve conteos, nunca datos de clientes", () => {
   test("no es miembro ni lee clientes, tarjetas, movimientos, personal o auditoría", async () => {
     const customer = await db.createCustomer({ email: "secreta.persona@correo.test" });
     const id = await newBusiness();
-    for (const table of ["customers", "loyalty_cards", "ledger_events", "purchases", "staff_members", "staff_invitations", "audit_log", "campaigns", "campaign_versions", "products"]) {
+    for (const table of ["customers", "loyalty_cards", "ledger_events", "purchases", "staff_members", "staff_invitations", "audit_log", "campaigns", "campaign_versions", "purchase_items"]) {
       expect({ table, rows: await db.as(admin, `select id from public.${table}`, [], "aal2") }).toEqual({ table, rows: [] });
     }
     for (const [fn, args] of [
@@ -152,7 +152,6 @@ describe("aislamiento: ve conteos, nunca datos de clientes", () => {
       ["business_summary", [IDS.business]],
       ["list_ledger", [IDS.business, null, 10, null]],
       ["list_staff", [id]],
-      ["admin_catalog", [IDS.business]],
       ["set_business_brand", [id, "Intruso", null, null, null, null, null, null, null]],
       ["invite_staff", [id, mail(), "X", "admin", []]],
     ] as [string, unknown[]][]) {
@@ -197,8 +196,9 @@ describe("alta e invitación del dueño", () => {
       name: "Barbería Ñandú", is_demo: false, enrollment_open: false, has_owner: false,
       program: { version: 1, stamps_required: 8, reward_description: "Un corte de cortesía" },
       owner_invitation: { email, display_name: "Lucía Dueña" },
-      counts: { branches: 1, staff: 0, products: 0, eligible_products: 0, customers: 0, cards: 0 },
+      counts: { branches: 1, staff: 0, customers: 0, cards: 0 },
     });
+    expect(Object.keys((await view(id)).counts as Json).sort()).toEqual(["branches", "cards", "customers", "staff"]);
     const owner = await acceptAsOwner(email);
     const ctx = await db.rpc(owner, "get_staff_context", []);
     expect((ctx.memberships as Json[])[0]).toMatchObject({ business_id: id, role: "owner", is_demo: false });

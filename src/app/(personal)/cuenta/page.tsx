@@ -14,10 +14,9 @@ export const metadata: Metadata = { title: "Cuenta" };
 const CAPABILITY_TEXT: Record<string, string> = {
   earn_with_qr: "Registrar visitas",
   redeem: "Canjear recompensas",
-  earn_without_qr: "Registrar sin QR (búsqueda)",
   reverse: "Revertir movimientos",
   adjust_stamps: "Ajustar sellos",
-  manage_campaigns: "Catálogo y programa",
+  manage_campaigns: "Programa y tarjeta",
   manage_staff: "Equipo y sucursales",
   view_customers_pii: "Consultar clientes",
   view_branch_ledger: "Ver movimientos",

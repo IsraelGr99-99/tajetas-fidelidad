@@ -6,7 +6,6 @@ describe("permisos por rol (espejo de las funciones SQL)", () => {
   test("barista: solo con QR y canje", () => {
     expect(can("barista", "earn_with_qr")).toBe(true);
     expect(can("barista", "redeem")).toBe(true);
-    expect(can("barista", "earn_without_qr")).toBe(false);
     expect(can("barista", "reverse")).toBe(false);
     expect(can("barista", "view_customers_pii")).toBe(false);
   });
@@ -73,7 +72,7 @@ describe("redirección segura después del login", () => {
   test.each([
     ["/inicio", "/inicio"],
     ["/barra", "/barra"],
-    ["/negocio/catalogo", "/negocio/catalogo"],
+    ["/negocio/programa", "/negocio/programa"],
     ["/movimientos?todas=1", "/movimientos?todas=1"],
     ["/cuenta", "/cuenta"],
     ["/plataforma/negocios/1", "/plataforma/negocios/1"],

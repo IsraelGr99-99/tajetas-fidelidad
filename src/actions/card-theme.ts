@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { customerPaths } from "@/domain/customer/business-route";
 import { contrastRatio, isHexColor } from "@/domain/loyalty/branding";
 import { IMAGE_REJECTION_MESSAGES, MAX_IMAGE_BYTES, sanitizeImage } from "@/lib/images/sanitize";
-import { createImageStorage, STORAGE_NOT_CONFIGURED } from "@/lib/images/storage";
+import { createLogoStorage, STORAGE_NOT_CONFIGURED } from "@/lib/images/storage";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -33,14 +33,14 @@ export async function saveCardTheme(_previous: CardThemeState, formData: FormDat
   const file = formData.get("logo");
   const newLogo = !removeLogo && file instanceof File && file.size > 0 ? file : null;
   // Rol, segundo paso y negocio ya se verificaron con la sesión del usuario.
-  const storage = newLogo || removeLogo ? createImageStorage("business-logos", businessId) : null;
+  const storage = newLogo || removeLogo ? createLogoStorage(businessId) : null;
   if ((newLogo || removeLogo) && !storage) return { ok: false, message: STORAGE_NOT_CONFIGURED };
 
   let logoPath: string | null = removeLogo ? null : business.card_logo_path;
   let uploaded: string | null = null;
   if (newLogo && storage) {
     if (newLogo.size > MAX_IMAGE_BYTES) return { ok: false, message: IMAGE_REJECTION_MESSAGES.too_large };
-    const safe = await sanitizeImage(new Uint8Array(await newLogo.arrayBuffer()), newLogo.type, "logo");
+    const safe = await sanitizeImage(new Uint8Array(await newLogo.arrayBuffer()), newLogo.type);
     if (!safe.ok) return { ok: false, message: IMAGE_REJECTION_MESSAGES[safe.reason] };
     const upload = await storage.upload(safe.image);
     if (!upload.ok) return upload;

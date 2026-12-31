@@ -27,7 +27,7 @@ npm run test:e2e   # Playwright contra el build de producción
 - `src/app` — rutas (App Router). `src/components` — UI. `src/domain` — reglas puras y esquemas. `src/lib` — utilidades de servidor.
 - `supabase/migrations` — esquema, RLS y RPC. `supabase/seed.sql` — datos iniciales sin PII.
 - `tests/db` — pruebas de base de datos (PGlite + stub de Supabase Auth). `tests/e2e` — Playwright.
-- `docs/` — arquitectura, decisiones, seguridad, privacidad, NFC, configuración externa y hoja de ruta.
+- `docs/` — arquitectura, decisiones, seguridad, privacidad, configuración externa y hoja de ruta.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -17,7 +17,6 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 
 export type Capability =
   | "earn_with_qr"
-  | "earn_without_qr"
   | "redeem"
   | "reverse"
   | "adjust_stamps"
@@ -29,13 +28,13 @@ export type Capability =
 
 const CAPABILITIES: Record<StaffRole, readonly Capability[]> = {
   barista: ["earn_with_qr", "redeem"],
-  manager: ["earn_with_qr", "earn_without_qr", "redeem", "reverse", "view_branch_ledger"],
+  manager: ["earn_with_qr", "redeem", "reverse", "view_branch_ledger"],
   admin: [
-    "earn_with_qr", "earn_without_qr", "redeem", "reverse", "adjust_stamps",
+    "earn_with_qr", "redeem", "reverse", "adjust_stamps",
     "manage_campaigns", "manage_staff", "view_customers_pii", "view_branch_ledger", "view_audit_log",
   ],
   owner: [
-    "earn_with_qr", "earn_without_qr", "redeem", "reverse", "adjust_stamps",
+    "earn_with_qr", "redeem", "reverse", "adjust_stamps",
     "manage_campaigns", "manage_staff", "view_customers_pii", "view_branch_ledger", "view_audit_log",
   ],
 };
