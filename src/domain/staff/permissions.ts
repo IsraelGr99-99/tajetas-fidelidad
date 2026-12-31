@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { accessSchema, subscriptionSchema } from "@/domain/subscription/subscription";
 
 /**
  * Roles y capacidades del personal. Refleja las reglas de las funciones SQL
@@ -69,6 +70,10 @@ export const membershipSchema = z.object({
   /** Owner/admin que ya inscribió su app de autenticación (solo falta confirmar el código). */
   mfa_enrolled: z.boolean().default(false),
   branches: z.array(branchSchema),
+  /** Acceso efectivo (ADR-043). Quien no es dueño recibe `full` durante la gracia. */
+  access: accessSchema.default("full"),
+  /** Solo el dueño con segundo paso; el resto del personal recibe null. */
+  subscription: subscriptionSchema.nullable().default(null),
 });
 
 export const staffContextSchema = z.discriminatedUnion("ok", [

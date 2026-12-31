@@ -5,6 +5,7 @@ import { emailSchema } from "@/domain/customer/contact";
 import { missingProgramData } from "@/domain/loyalty/campaign";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { stampsText } from "@/domain/loyalty/stamps";
+import { platformSubscriptionSchema, subscriptionSchema } from "@/domain/subscription/subscription";
 
 /**
  * Contratos y reglas de presentación del panel de plataforma (ADR-038). Los límites son
@@ -44,6 +45,7 @@ export const platformListSchema = z.object({
   businesses: z.array(z.object({
     id: z.uuid(), slug: z.string(), name: z.string(), is_demo: z.boolean(), enrollment_open: z.boolean(),
     created_at: z.string(), has_owner: z.boolean(), branches: count, customers: count, cards: count,
+    subscription: subscriptionSchema.nullable().default(null),
   })),
 });
 
@@ -55,6 +57,7 @@ export const platformBusinessSchema = z.object({
   has_owner: z.boolean(),
   owner_invitation: z.object({ email: z.string(), display_name: z.string(), created_at: z.string() }).nullable(),
   counts: z.object({ branches: count, staff: count, customers: count, cards: count }),
+  subscription: platformSubscriptionSchema.nullable().default(null),
 });
 export type PlatformBusiness = z.infer<typeof platformBusinessSchema>;
 
@@ -98,18 +101,32 @@ const PLATFORM_ERRORS: Record<string, string> = {
   forbidden: "Tu cuenta ya no administra la plataforma.",
   mfa_required: "Confirma tu verificación en dos pasos y vuelve a intentarlo.",
   not_found: "Ese negocio ya no existe.",
-  slug_taken: "Ese enlace ya lo usa otro negocio. Escribe uno distinto.",
   has_cards: "Ya hay tarjetas con este enlace: cambiarlo dejaría sin servicio los códigos QR y los pases entregados.",
   privacy_incomplete: "Faltan datos de privacidad. Complétalos en Marca y textos antes de abrir el registro.",
   legal_review_required: "Confirma que un abogado revisó el aviso de privacidad de este negocio.",
   owner_exists: "Este negocio ya tiene dueño. Su equipo se administra desde su propia consola.",
   owner_is_platform_admin: "Ese correo administra la plataforma, así que no puede ser dueño de un negocio: vería los datos de sus clientes. Usa el correo del cliente.",
+  stale_state: "La suscripción cambió mientras la revisabas. Mira el estado actual y vuelve a intentarlo.",
+  invalid_state: "Ese cambio no aplica al estado actual de la suscripción.",
+  billing_managed: "Este negocio tiene un cobro activo. Cámbialo primero en el proveedor de pagos.",
   invitation_closed: "Ya no hay una invitación pendiente. Actualiza la página.",
 };
 
 export function platformErrorMessage(code: unknown): string {
   return (typeof code === "string" && PLATFORM_ERRORS[code]) || rpcErrorMessage(code);
 }
+
+const reason = plain(5, 300, "Explica el motivo (mínimo 5 caracteres).");
+
+export const signupSwitchSchema = z.object({ open: z.enum(["true", "false"]), reason });
+
+export const subscriptionActionSchema = z.object({
+  businessId: z.uuid(),
+  version: z.string().regex(/^\d{1,9}$/).transform(Number),
+  action: z.enum(["extend_trial", "courtesy", "suspend", "resume"]),
+  reason,
+  days: z.string().regex(/^\d{1,2}$/, "Escribe un número entre 1 y 90.").transform(Number).refine((n) => n >= 1 && n <= 90, "Escribe un número entre 1 y 90.").optional(),
+}).refine((v) => (v.action === "extend_trial") === (v.days !== undefined), { path: ["days"], message: "Escribe cuántos días." });
 
 /** Enlace público de un negocio. Lanza si el slug no es válido: nunca se imprime un enlace roto. */
 export function businessPublicUrl(appUrl: string, slug: string): string {

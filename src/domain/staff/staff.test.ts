@@ -32,6 +32,8 @@ const membership: Membership = {
   is_demo: true,
   mfa_pending: false,
   mfa_enrolled: false,
+  access: "full",
+  subscription: null,
   branches: [
     { id: "00000000-0000-4000-8000-0000000000b1", slug: "a", name: "A" },
     { id: "00000000-0000-4000-8000-0000000000b2", slug: "b", name: "B" },

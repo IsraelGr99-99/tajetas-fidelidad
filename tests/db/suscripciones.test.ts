@@ -292,8 +292,8 @@ describe("panel de plataforma", () => {
     const call = (action: string | null, reason: string | null, version: number | null, n: number | null) =>
       db.rpc(platform, "platform_set_subscription", [id, action, reason, version, n]);
     for (const args of [["suspend", " ", 1, null], ["suspend", null, 1, null], ["borrar", "Motivo largo", 1, null], [null, "Motivo largo", 1, null], ["suspend", "Motivo largo", null, null],
-      ["extend_trial", "Motivo largo", 1, null], ["extend_trial", "Motivo largo", 1, 0], ["extend_trial", "Motivo largo", 1, 91], ["suspend", "Motivo largo", 1, 5]] as const) {
-      expect({ args, r: await call(...args) }).toEqual({ args, r: { ok: false, code: "invalid_request" } });
+      ["extend_trial", "Motivo largo", 1, null], ["extend_trial", "Motivo largo", 1, 0], ["extend_trial", "Motivo largo", 1, 91], ["suspend", "Motivo largo", 1, 5]]) {
+      expect({ args, r: await call(...(args as Parameters<typeof call>)) }).toEqual({ args, r: { ok: false, code: "invalid_request" } });
     }
     expect(await call("extend_trial", "Doble clic", 1, 5)).toMatchObject({ ok: true });
     expect(await call("extend_trial", "Doble clic", 1, 5)).toEqual({ ok: false, code: "stale_state" });

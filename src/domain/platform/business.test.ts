@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   type PlatformBusiness, businessPublicUrl, createBusinessSchema, isLocalUrl, launchChecklist, ownerInviteMessage,
-  platformBusinessSchema, platformContextSchema, platformErrorMessage, slugSchema,
+  platformBusinessSchema, platformContextSchema, platformErrorMessage, signupSwitchSchema, slugSchema, subscriptionActionSchema,
 } from "./business";
 import { GENERIC_REWARD } from "@/domain/loyalty/campaign";
 
@@ -31,7 +31,7 @@ const business: PlatformBusiness = {
   id: "00000000-0000-4000-8000-000000000001", slug: "sol", name: "Sol", is_demo: false, enrollment_open: false, created_at: "2026-12-31T00:00:00Z",
   has_logo: false, brand_headline: null, brand_description: null, privacy_responsible: null, privacy_address: null, privacy_email: null,
   program: { version: 1, stamps_required: 10, reward_description: GENERIC_REWARD, stamp_conditions: null }, has_owner: false, owner_invitation: null,
-  counts: { branches: 1, staff: 0, customers: 0, cards: 0 },
+  counts: { branches: 1, staff: 0, customers: 0, cards: 0 }, subscription: null,
 };
 const pending = (b: PlatformBusiness) => launchChecklist(b).filter((s) => !s.done).map((s) => s.id);
 
@@ -90,4 +90,15 @@ test("el mensaje para el dueño lleva el enlace de acceso y su correo", () => {
   const text = ownerInviteMessage({ businessName: "Sol", ownerName: "Ana", email: "ana@correo.test", loginUrl: "https://x.test/entrar" });
   expect(text).toContain("https://x.test/entrar");
   expect(text).toContain("ana@correo.test");
+});
+
+test("acciones de suscripción: motivo obligatorio y días solo al extender", () => {
+  const base = { businessId: business.id, version: "3", action: "suspend", reason: "No cumple las reglas" };
+  const ok = (change: object) => subscriptionActionSchema.safeParse({ ...base, ...change }).success;
+  expect(subscriptionActionSchema.parse(base)).toEqual({ ...base, version: 3 });
+  expect(ok({ action: "extend_trial", days: "14" })).toBe(true);
+  for (const bad of [{ reason: "  " }, { reason: "<b>malo</b>" }, { days: "5" }, { action: "extend_trial" }, { action: "extend_trial", days: "0" }, { action: "extend_trial", days: "91" }, { action: "borrar" }, { version: "" }]) {
+    expect({ bad, ok: ok(bad) }).toEqual({ bad, ok: false });
+  }
+  expect(signupSwitchSchema.safeParse({ open: "true", reason: "" }).success).toBe(false);
 });
