@@ -88,7 +88,8 @@ export const REMOTE_LABELS: Record<string, string> = {
 };
 
 const SYNC_ERRORS: Record<string, string> = {
-  stripe_unreachable: "Stripe no respondió.", stripe_auth: "Stripe rechazó la llave configurada.", stripe_permission: "A la llave restringida le falta un permiso.",
+  stripe_unreachable: "Stripe no respondió.", stripe_error: "Stripe respondió con un error.", mode_mismatch: "El negocio se dio de alta en Stripe con llaves del otro modo (prueba o real).",
+  billing_none: "Este negocio no tiene nada en Stripe todavía.", db_unavailable: "No hubo conexión con la base de datos.", stripe_auth: "Stripe rechazó la llave configurada.", stripe_permission: "A la llave restringida le falta un permiso.",
   stripe_rate_limited: "Stripe pidió esperar por exceso de consultas.", external_id_conflict: "La suscripción de Stripe no coincide con la guardada para este negocio.",
   subscription_missing: "La suscripción guardada ya no aparece en Stripe para este cliente.",
 };

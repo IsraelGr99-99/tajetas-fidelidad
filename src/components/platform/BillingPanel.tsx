@@ -26,7 +26,7 @@ export function BillingPanel({ businessId, billing: b, suspended }: { businessId
         {b.livemode ? null : <Chip tone="neutral">Modo de prueba</Chip>}
         {b.checkout_open ? <Chip tone="neutral">Página de pago abierta</Chip> : null}
       </div>
-      {b.sync_error ? <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-950"><strong>No se pudo sincronizar.</strong> {syncErrorMessage(b.sync_error)}{b.sync_error_at ? <> {when(b.sync_error_at)}</> : null}. El acceso del negocio no cambió.</p> : null}
+      {b.sync_error ? <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-950"><strong>No se pudo sincronizar.</strong> {syncErrorMessage(b.sync_error)} El acceso del negocio no cambió.{b.sync_error_at ? <span className="block">{when(b.sync_error_at)}</span> : null}</p> : null}
       {suspended && live ? <p className="text-sm leading-6 text-slate-700">Suspendido: sus mensualidades nuevas se anulan en Stripe. Una factura emitida antes de suspender puede seguir intentándose; si no quieres cobrarla, anúlala en Stripe.</p> : null}
       {b.notices.length ? <ul className="space-y-3">
         {b.notices.map((n) => <li key={n.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
