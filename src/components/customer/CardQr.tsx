@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type QrResult, issueQrAction } from "@/app/tarjeta/actions";
 import { PassportCard } from "@/components/loyalty/PassportCard";
 import { browserPage, createPollMemory, startCardPoller } from "@/domain/customer/card-polling";
@@ -240,26 +240,11 @@ export function CardQr({
       ) : null}
 
       {view.state === "celebrate" ? (
-        <div role="status" className="mt-5 space-y-4">
-          <div className="text-center">
-            <p className="font-display text-3xl">{view.message}</p>
-            <p className="mt-1">{view.detail}</p>
-          </div>
-          <PassportCard
-            theme={theme}
-            hideCover
-            program={program}
-            stampsBalance={view.after}
-            stampsRequired={view.required}
-            rewardsAvailable={view.rewards}
-            rewardDescription={view.nextReward ?? "Tu recompensa"}
-            highlightFrom={view.after > view.before ? view.before : view.after}
-            highlightReward={view.reward}
-          />
+        <Celebration view={view} theme={theme} program={program}>
           <button type="button" onClick={goHome} style={main} className="btn btn-primario w-full">
             Listo
           </button>
-        </div>
+        </Celebration>
       ) : null}
 
       {view.state === "confirm_redeem" ? (
@@ -313,5 +298,31 @@ export function CardQr({
         </div>
       ) : null}
     </section>
+  );
+}
+
+type CelebrateView = Extract<View, { state: "celebrate" }>;
+
+/** El sello recién puesto. Sin la portada: el avance debe verse sin desplazarse. */
+export function Celebration({ view, theme, program, children }: { view: Omit<CelebrateView, "state">; theme: CardTheme; program: ComponentProps<typeof PassportCard>["program"]; children: ReactNode }) {
+  return (
+    <div role="status" className="mt-5 space-y-4">
+      <div className="text-center">
+        <p className="font-display text-3xl">{view.message}</p>
+        <p className="mt-1">{view.detail}</p>
+      </div>
+      <PassportCard
+        theme={theme}
+        hideCover
+        program={program}
+        stampsBalance={view.after}
+        stampsRequired={view.required}
+        rewardsAvailable={view.rewards}
+        rewardDescription={view.nextReward ?? "Tu recompensa"}
+        highlightFrom={view.after > view.before ? view.before : view.after}
+        highlightReward={view.reward}
+      />
+      {children}
+    </div>
   );
 }

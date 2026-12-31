@@ -13,7 +13,7 @@ vi.mock("@/actions/card-theme", () => ({ saveCardTheme: async () => ({ ok: false
 
 const { PassportCard } = await import("@/components/loyalty/PassportCard");
 const { StampMark } = await import("@/components/loyalty/StampMark");
-const { CardQr } = await import("@/components/customer/CardQr");
+const { CardQr, Celebration } = await import("@/components/customer/CardQr");
 const { ProgramIntro } = await import("@/components/customer/ProgramIntro");
 const { PublicHeader } = await import("@/components/customer/PublicHeader");
 const { PosterSheet } = await import("@/components/business/PosterSheet");
@@ -56,7 +56,11 @@ test("tarjeta del cliente: los colores del negocio, y al celebrar el sello la po
   expect(page).not.toContain(theme.coverUrl);
   // El recuadro del código no toma ningún color del negocio.
   expect(page).toMatch(/aspect-square[^"]*bg-papel/);
-  expect(card({ hideCover: true })).not.toContain(theme.coverUrl);
+  const view = { message: "¡Sello registrado!", detail: "", before: 1, after: 2, required: 6, rewards: 0, nextReward: null, reward: false } as unknown as ComponentProps<typeof Celebration>["view"];
+  const party = html(createElement(Celebration, { view, theme, program: "open" } as ComponentProps<typeof Celebration>, "Listo"));
+  expect(party).toContain("2 de 6 sellos");
+  expect(party).toContain(theme.wideLogoUrl);
+  expect(party).not.toContain(theme.coverUrl);
 });
 
 test("página pública: encabezado y tarjeta con la marca; sin programa, la foto completa", () => {
