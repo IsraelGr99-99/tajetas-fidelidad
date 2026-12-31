@@ -121,7 +121,7 @@ describe("subida del logotipo", () => {
     state.replaced = [OLD_LOGO];
     expect(await run(null, ["logo"])).toMatchObject({ ok: true });
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_images: { logo: null } });
-    expect(calls).toEqual([expect.stringMatching(/^rpc /), `remove ${OLD_LOGO}`]);
+    expect(calls).toEqual([expect.stringMatching(/^rpc /), `remove ${OLD_LOGO}`, `wallet ${BUSINESS}`]);
   });
 });
 
