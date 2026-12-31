@@ -64,7 +64,7 @@ export default async function PlatformHomePage({ searchParams }: { searchParams:
             </li>)}
           </ul> : null}
           {attention.total ? <>
-            <p className="mt-2 text-sm leading-6 text-slate-700">Primero lo más urgente.{attention.total > attention.items.length ? ` Estos son ${attention.items.length} de ${attention.total} negocios.` : ""}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-700">{service.length ? "Negocios, primero" : "Primero"} lo más urgente.{attention.total > attention.items.length ? ` Estos son ${attention.items.length} de ${attention.total} negocios.` : ""}</p>
             <div className="mt-4"><AttentionList items={attention.items} now={now} /></div>
             <h3 className="mt-6 text-sm font-bold text-slate-950">Ver por motivo</h3>
             <ul className="mt-2 flex flex-wrap gap-2">

@@ -97,7 +97,7 @@ describe("quién puede consultar", () => {
   });
 
   test("las reglas internas no se ejecutan desde la API", async () => {
-    for (const call of ["platform_attention(null)", "platform_filter_ids('demo')", `platform_usage_json('${IDS.business}')`, "audit_platform_read('platform.home')"])
+    for (const call of ["platform_attention(null)", "platform_filter_matches('demo')", `platform_usage_json('${IDS.business}')`, "audit_platform_read('platform.home')"])
       await expect(db.as(admin, `select * from private.${call}`, [], "aal2")).rejects.toThrow(/permission denied/);
   });
 

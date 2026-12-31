@@ -175,7 +175,7 @@ end $$;
 -- 3. Lista con uso, filtros y orden
 -- ---------------------------------------------------------------------------
 /** Negocios que cumplen un filtro. Las mismas reglas que cuenta la portada. */
-create function private.platform_filter_ids(p_filter text) returns setof uuid
+create function private.platform_filter_matches(p_filter text) returns setof uuid
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if p_filter = 'attention' then
@@ -227,7 +227,7 @@ begin
     where (coalesce(v_q, '') = '' or position(v_q in private.search_key(b.name)) > 0 or position(v_q in b.slug) > 0
         or b.id in (select private.businesses_by_owner_email(p_search)))
       and (p_state is null or coalesce(private.subscription_state(s, now()), 'closed') = p_state)
-      and (p_filter is null or b.id in (select private.platform_filter_ids(p_filter)))
+      and (p_filter is null or b.id in (select private.platform_filter_matches(p_filter)))
   ), pagina as materialized (
     select f.id, row_number() over (order by f.k desc nulls last, f.created_at desc, f.id) as n
     from filtro f order by f.k desc nulls last, f.created_at desc, f.id limit v_limit offset v_offset
@@ -362,7 +362,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 revoke all on function
   private.mx_day_start(integer, timestamptz), private.trial_outcome(private.subscriptions, timestamptz), private.platform_usage_json(uuid),
-  private.platform_attention(uuid[]), private.platform_attention_json(uuid), private.audit_platform_read(text), private.platform_filter_ids(text), private.audit_uuid(text),
+  private.platform_attention(uuid[]), private.platform_attention_json(uuid), private.audit_platform_read(text), private.platform_filter_matches(text), private.audit_uuid(text),
   public.platform_home(), public.platform_search_businesses(text, text, text, text, integer, integer), public.platform_service_status(),
   public.platform_audit_log(text, uuid, text, date, date, bigint, integer)
 from public, anon, authenticated, service_role;

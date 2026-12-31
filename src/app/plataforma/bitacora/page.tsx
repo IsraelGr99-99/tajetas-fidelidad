@@ -81,7 +81,7 @@ function Entry({ entry: e }: { entry: AuditEntry }) {
       <p className="text-sm leading-6 text-slate-700"><time dateTime={e.at}>{formatDateTime(e.at)}</time></p>
       <div className="min-w-0 text-sm leading-6 text-slate-700">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base font-bold text-slate-950">{title}{e.outcome === "success" ? null : <Chip tone="warn">{e.outcome === "error" ? "Falló" : "Rechazado"}</Chip>}</p>
-        {e.business_id ? <p className="break-words">Negocio: {e.business_name ? <Link prefetch={false} href={`${PLATFORM_BUSINESSES_PATH}/${e.business_id}`} className="inline-block py-1 font-semibold text-[#2949da] underline underline-offset-4">{e.business_name}</Link> : "ya eliminado"}</p> : null}
+        {e.business_id ? <p className="break-words">Negocio: {e.business_name ? <Link prefetch={false} href={`${PLATFORM_BUSINESSES_PATH}/${e.business_id}`} className="inline-flex min-h-11 items-center font-semibold text-[#2949da] underline underline-offset-4">{e.business_name}</Link> : "ya eliminado"}</p> : null}
         {detail ? <p className="break-words">{detail}</p> : null}
         {e.reason ? <p className="break-words"><span className="font-semibold text-slate-950">Motivo:</span> {e.reason}</p> : null}
         <p className="[overflow-wrap:anywhere]">Por: {auditActor(e)}</p>

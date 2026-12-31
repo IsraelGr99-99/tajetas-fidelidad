@@ -44,7 +44,7 @@ export function BusinessSearch({ query, now, children }: { query: ReturnType<typ
           : q || narrowed ? <Link href={PLATFORM_BUSINESSES_PATH} className="workspace-action-secondary">Quitar filtros</Link> : null}
       </div>
       <details open={narrowed} className="rounded-2xl border border-slate-200 bg-white/80">
-        <summary className="flex min-h-11 items-center px-4 text-sm font-bold text-slate-900">Filtros y orden</summary>
+        <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-bold text-slate-900">Filtros y orden</summary>
         <div className="grid gap-4 border-t border-slate-200 p-4 sm:grid-cols-3">
           <FilterSelect id="estado" label="Suscripción" options={STATES} value={state ?? ""} empty="Todos los estados" />
           <FilterSelect id="ver" label="Mostrar" options={BUSINESS_FILTERS} value={BUSINESS_FILTERS.find((f) => f.code === filter)?.url ?? ""} empty="Todos los negocios" />
