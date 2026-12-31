@@ -113,6 +113,25 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
   5. Comprueba `/movimientos` con una compra antigua (importe visible), un canje de una recompensa con «Valor máximo» y un sello nuevo.
 
   **Fotos de producto.** Las migraciones no borran archivos. El bucket `product-photos` es público: hasta retirarlo, quien conserve la dirección de una foto puede abrirla. Descarga las que quieras guardar; luego, en Storage → `product-photos`, usa *Empty bucket* y *Delete bucket* (o `emptyBucket` y `deleteBucket` de la API con la llave secreta). No borres filas de `storage.objects` con SQL: los archivos quedarían ocupando espacio sin forma de encontrarlos. No toques `business-logos`.
+- **Suscripciones y registro (`20270104100000_suscripciones.sql`, ADR-043):** orden **primero la migración y después la app**. Necesita `20270103100000` aplicada; no necesita `20270103110000`, la que borra las tablas de venta.
+  1. Si `20270103110000` sigue pendiente, no uses `supabase db push`: aplicaría también esa. Aplica solo este archivo y regístralo con `supabase migration repair --status applied 20270104100000`.
+  2. Respalda y aplícala con poco uso. No cambia filas de negocios, tarjetas ni movimientos: **todos los negocios existentes quedan en cortesía**, sin vencimiento. Si alguna función no tiene la forma esperada, se detiene sin cambiar nada.
+  3. Comprueba: `select status, count(*) from private.subscriptions group by 1;` muestra solo `courtesy`, con el total de negocios, y `select signups_open from private.platform_settings;` devuelve `f`.
+  4. Publica la app. Con la app anterior solo deja de funcionar `/negocio/nuevo`, que ya no existe en la nueva.
+  5. El registro sigue cerrado. Antes de abrirlo en `/plataforma`: textos legales definitivos en `/terminos` y `/privacidad` (y sus versiones en `src/domain/business/onboarding.ts`), CAPTCHA activo, `TRUSTED_IP_HEADER` y límites de correo suficientes. Las plantillas *Confirm sign up* y *Magic link* de Supabase deben incluir `{{ .Token }}`: la primera llega a quien se registra por primera vez.
+  6. **Los negocios que des de alta desde el panel empiezan con 14 días de prueba**, contados desde que los creas. Mientras no haya cobro, da cortesía a los que ya acordaste.
+
+  Se comprobó en Supabase local, con el mismo recorrido de sellos, canje y reverso: la app nueva sin la migración funciona y muestra el registro cerrado, y la app anterior con la migración aplicada también funciona.
+
+  **Para volver atrás:** publica la app anterior; la migración se queda. Si ya hay negocios vencidos o suspendidos, la app anterior no conoce esos rechazos y mostrará un error genérico. Para que nadie quede limitado, en el SQL Editor:
+
+  ```sql
+  update private.platform_settings set signups_open = false;
+  update private.subscriptions set status = 'courtesy', trial_ends_at = null, suspended_at = null, version = version + 1
+  where external_subscription_id is null;
+  ```
+
+  Esto quita las fechas de prueba: guarda antes una copia de la tabla. No borres `private.business_signups`: es la constancia de aceptación de los términos.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo con un negocio neutro y su programa; `db push` no ejecuta el seed. No uses `db reset` remoto ni sustituyas datos existentes.
@@ -136,6 +155,7 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
 - [ ] Migración `20270102100000_sello_simple.sql` aplicada **antes** de publicar esta versión de la app, y un sello dado sin producto ni folio.
 - [ ] Migración `20270103100000_retira_funciones_de_venta.sql` aplicada **después** de publicar esta versión de la app. Sellos, canjes, reversos y movimientos anteriores funcionan.
 - [ ] Migración `20270103110000_elimina_tablas_de_venta.sql`: **solo** con autorización del dueño y un respaldo ya restaurado aparte. Puede quedar pendiente.
+- [ ] Migración `20270104100000_suscripciones.sql` aplicada **antes** de publicar esta versión de la app: todos los negocios en cortesía y `/registro` responde que todavía no está abierto.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.
@@ -147,6 +167,7 @@ Despliega solo commits de `main` con la CI en verde. La protección de rama se d
 
 ## 7. Qué no está listo para producción
 Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de-ruta.md`. En resumen:
+- Cobro de la suscripción y textos legales definitivos; el registro de negocios sigue cerrado hasta tenerlos.
 - Pruebas de concurrencia en el proyecto de la nube: las de sellos y canjes solo se hicieron en Supabase local.
 - Alertas de fraude interno.
 - Aviso de privacidad revisado legalmente.

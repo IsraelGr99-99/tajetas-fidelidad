@@ -333,3 +333,32 @@ Completa ADR-041 y ADR-035: el producto es solo sellos, y lo que quedaba del cam
 - **Costo.** Volver a vender por catálogo exigiría rehacerlo. Con la primera migración aplicada, la app anterior pierde su pantalla Catálogo; con la segunda, no se puede volver a ella sin restaurar el respaldo.
 - **Orden de despliegue:** app, primera migración y, aparte y con autorización, la segunda. Ver `docs/despliegue.md`.
 - Pruebas: `tests/db/retiro-ventas.test.ts` aplica ambas sobre una base vacía y sobre otra con compras, reversos, canjes y topes; comprueba el aborto y la confirmación, y que ninguna función, política, vista, restricción o trigger nombre algo eliminado. No hay dependencias nuevas.
+
+## 2026-12-30 · ADR-043 Suscripción por negocio y registro autoservicio
+Primer paso para cobrar el servicio: cada negocio tiene una suscripción y puede registrarse solo. No incluye cobro. Atiende las secciones 5, 6 y 8 de la auditoría SaaS y sustituye el alta DEMO de `/negocio/nuevo`.
+
+- **Decisiones del dueño.** Un solo plan. 14 días de prueba sin tarjeta; si no se paga, 7 días de gracia con todo funcionando; después 60 días en que solo se canjea lo ya ganado; después, cerrado. Cerrado conserva los datos. El precio no está definido y no aparece en ninguna pantalla.
+- **El acceso se calcula, no se guarda.** `private.subscriptions` tiene hechos (estado y fechas) y `private.subscription_access` los convierte en `full`, `grace`, `redeem_only` o `closed` al consultar. Sin cron no hay un "vencido" atrasado. Los plazos son horas exactas, no días de calendario, así que no dependen de la zona horaria. Cada fecha es el primer instante del estado siguiente:
+
+| Situación | Gracia | Solo canje | Cerrado |
+|---|---|---|---|
+| Prueba (336 h) | al terminar | +168 h | +1608 h |
+| Pago vencido | desde el primer cobro fallido | +168 h | +1608 h |
+| Cancelada o cancelación programada | no hay | al terminar lo pagado | +1440 h |
+| Suspendida por la plataforma | no hay | al suspender | +1440 h |
+
+  Cortesía y activa no vencen solas. Si coinciden varias, vale la más restrictiva. Un negocio sin fila cuenta como cerrado: un alta mal hecha no regala servicio.
+- **Lo hace cumplir la base.** Todas las RPC de escritura llaman a `private.subscription_blocks`; la matriz está en `docs/arquitectura.md`. El personal recibe `subscription_required` y el cliente `program_paused`. Desactivar personal, bajar un rol, cerrar el registro de clientes, pausar una cuenta y eliminar datos funcionan siempre.
+- **Candados.** Orden: cliente, tarjeta, suscripción (compartido), código. Quien cambia la suscripción no toma otro candado después. Así, un sello simultáneo a una suspensión se registra completo antes o se rechaza completo después.
+- **La migración modifica 24 puntos de funciones vigentes** en lugar de copiar unas 1500 líneas. Si una función no tiene la forma esperada, falla sin cambiar nada. Se descartó un trigger sobre `ledger_events`: habría rechazado después de gastar el código y sin una respuesta clara.
+- **Negocios existentes:** cortesía. Los que cree la plataforma desde ahora empiezan su prueba al crearse, no cuando el dueño acepta.
+- **Registro** (`/registro`): correo, código, segundo factor y datos del negocio. `private.create_business` es la única función de alta, para el registro y para `platform_create_business`, en una transacción. Una prueba por persona y por correo; quien ya fue dueño de un negocio en prueba no saca otra. Repetir el mismo envío devuelve el mismo negocio.
+- **Interruptor global cerrado**, que solo cambia el administrador con motivo. Cerrarlo gana a las altas que todavía no terminan. Si la app no puede leerlo, lo trata como cerrado.
+- **Términos y aviso** en borrador visible, sin razón social ni domicilio. Se guarda la versión y la fecha aceptadas. Quien llega por invitación del panel no pasa por esa casilla: falta pedirla antes de cobrar.
+- **El dueño abre el registro de sus clientes** (`set_customer_enrollment`, en `/negocio/marca`). Es quien responde por esos datos, y depender del administrador haría que nadie pudiera empezar solo. Requisitos iguales a ADR-033: responsable, domicilio, correo y confirmar la revisión legal, que queda en la bitácora. Solo el owner con `aal2`. Con el registro abierto ya no se pueden vaciar esos datos.
+- **Se retiran** `create_demo_business` y `/negocio/nuevo`: creaban negocios DEMO que había que convertir a mano y evitarían la regla de una prueba por persona.
+- **Quién ve la suscripción.** Solo el owner con segundo paso ve estado y fechas (`/negocio/suscripcion`). El personal ve que el programa está en pausa. El cliente ve que por ahora no se suman sellos y que puede canjear lo ganado. El administrador de plataforma ve estados y conteos, nunca clientes.
+- **Dónde se conecta el cobro.** El webhook del paso siguiente llama, desde el servidor, a `billing_sync_subscription`, que ya valida identificadores únicos, conserva el inicio de la gracia ante cobros fallidos repetidos y no levanta una suspensión. En la app, el botón va en la sección «Pago» de `src/components/subscription/SubscriptionDetail.tsx`. Falta ahí la verificación de firma, guardar los eventos ya procesados y resolver los que lleguen en desorden: la función aplica el estado que recibe, así que el webhook debe consultar el vigente al proveedor. No se guarda ningún dato de tarjeta.
+- **Costos.** Una lectura más por escritura. En solo canje no se corrigen marca ni aviso de privacidad sin que el administrador dé cortesía o extienda la prueba.
+- **Orden de despliegue:** primero la migración y después la app. Ver `docs/despliegue.md`.
+- Pruebas: `tests/db/suscripciones.test.ts`, `tests/db/registro.test.ts`, `src/domain/subscription/subscription.test.ts`, `src/lib/signup.test.ts`, `tests/subscription-screens.test.ts` y `tests/e2e/signup.spec.ts`. No hay dependencias nuevas.

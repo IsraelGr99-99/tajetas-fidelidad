@@ -392,4 +392,19 @@ describe("la migración sobre datos existentes", () => {
       await old.close();
     }
   });
+
+  test("no depende de la migración que borra las tablas de venta: sirve antes y después de ella", async () => {
+    const DESTRUCTIVE = "20270103110000_elimina_tablas_de_venta.sql";
+    const old = await TestDb.create({ stopBefore: DESTRUCTIVE });
+    try {
+      await old.admin("insert into public.businesses (slug, name) values ('uno', 'Uno')");
+      await old.applyMigration(MIGRATION);
+      const access = "select private.business_access(id) as access from public.businesses";
+      expect(await old.admin(access)).toEqual([{ access: "full" }]);
+      await old.applyMigration(DESTRUCTIVE);
+      expect(await old.admin(access)).toEqual([{ access: "full" }]);
+    } finally {
+      await old.close();
+    }
+  });
 });
