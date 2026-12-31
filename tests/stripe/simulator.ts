@@ -87,7 +87,7 @@ export class StripeSimulator {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const raw = Buffer.concat(chunks).toString();
-    if (!url.pathname.startsWith("/v1/")) return this.page(req, res, url, raw);
+    if (!url.pathname.startsWith("/v1/")) return this.page(req, res, url);
 
     const line = `${req.method} ${url.pathname}`;
     this.log.push(line);
@@ -310,8 +310,8 @@ export class StripeSimulator {
     return response.status;
   }
 
-  // ---- Páginas alojadas (para el recorrido en navegador) y control ----
-  private page(req: IncomingMessage, res: ServerResponse, url: URL, raw: string) {
+  // ---- Páginas alojadas, para el recorrido en navegador ----
+  private page(req: IncomingMessage, res: ServerResponse, url: URL) {
     const html = (body: string) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(`<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>Stripe simulado</title><body><h1>Stripe simulado</h1>${body}</body></html>`);
@@ -321,16 +321,6 @@ export class StripeSimulator {
       res.end();
     };
     const form = (action: string, label: string) => `<form method="post" action="${action}"><button>${label}</button></form>`;
-    if (url.pathname === "/_control" && req.method === "POST") {
-      const { action, args } = JSON.parse(raw) as { action: string; args: unknown[] };
-      const real = args.map((arg) => (typeof arg === "string" && this.subscriptions.get(arg)) || arg);
-      const result = action === "state" ? { subscriptions: [...this.subscriptions.values()], sessions: [...this.sessions.values()], events: this.events }
-        : (this[action as "renew"] as (...a: unknown[]) => unknown)(...real);
-      return void Promise.resolve(result).then((r) => {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(r ?? null));
-      });
-    }
     const pay = /^\/pagar\/(\w+)(?:\/(si))?$/.exec(url.pathname);
     if (pay) {
       const session = this.sessions.get(pay[1]);

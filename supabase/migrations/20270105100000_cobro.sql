@@ -399,6 +399,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_acc private.billing_accounts;
   v_before text;
+  v_current text;
+  v_replaced boolean;
   v_result jsonb := jsonb_build_object('ok', true, 'changed', false);
   v_error text;
 begin
@@ -416,16 +418,19 @@ begin
     return jsonb_build_object('ok', false, 'code', 'invalid_request');
   end if;
 
-  select status into v_before from private.subscriptions where business_id = p_business_id for update;
+  select status, external_subscription_id into v_before, v_current from private.subscriptions where business_id = p_business_id for update;
+  -- Otra consulta simultánea ya cerró esta y aplicó la que la reemplaza: no queda nada que cerrar.
+  v_replaced := coalesce(p_status = 'canceled' and v_current <> p_subscription_id, false);
   -- Una suscripción ya terminada no le quita la cortesía ni la prueba que la plataforma haya dado después.
-  if p_status is not null and not (p_status = 'canceled' and v_before in ('courtesy', 'trial')) then
+  if p_status is not null and not v_replaced and not (p_status = 'canceled' and v_before in ('courtesy', 'trial')) then
     v_result := public.billing_sync_subscription(p_business_id, v_acc.customer_id, p_subscription_id, p_status, p_current_period_end,
       p_cancel_at_period_end, p_past_due_since, p_ended_at);
     if not (v_result ->> 'ok')::boolean then v_error := v_result ->> 'code'; end if;
   end if;
 
-  update private.billing_accounts set applied_ticket = p_ticket, synced_at = now(), remote_status = p_remote_status,
-    first_charge_at = p_first_charge_at, sync_error = v_error, sync_error_at = case when v_error is not null then now() end,
+  update private.billing_accounts set applied_ticket = p_ticket, synced_at = now(),
+    remote_status = case when v_replaced then remote_status else p_remote_status end,
+    first_charge_at = case when v_replaced then first_charge_at else p_first_charge_at end, sync_error = v_error, sync_error_at = case when v_error is not null then now() end,
     checkout_open = checkout_open and not private.billing_is_live(p_remote_status)
   where business_id = p_business_id;
   -- Los avisos de estado recibidos antes de tomar el último número quedan atendidos: esta consulta ya los incluye.
@@ -505,7 +510,8 @@ begin
   ), marked as (
     update private.billing_accounts a set reconcile_at = now() from next where a.business_id = next.business_id returning a.business_id
   ) select coalesce(array_agg(business_id), '{}') into v_ids from marked;
-  update private.billing_reconciliation set last_started_at = now() returning * into v_rec;
+  -- El `where` no sobra: la API de Supabase rechaza un UPDATE sin él (safeupdate).
+  update private.billing_reconciliation set last_started_at = now() where id returning * into v_rec;
   delete from private.billing_events where received_at < now() - interval '120 days';
   return jsonb_build_object('ok', true, 'business_ids', to_jsonb(v_ids), 'sweep_due', v_rec.swept_at is null or v_rec.swept_at < now() - interval '20 hours',
     'sweep_cursor', v_rec.sweep_cursor,
@@ -527,7 +533,8 @@ language plpgsql security definer set search_path = '' as $$
 begin
   update private.billing_reconciliation set last_error = left(p_error, 60),
     last_finished_at = case when p_error is null then now() else last_finished_at end,
-    sweep_cursor = p_sweep_cursor, swept_at = case when p_sweep_done then now() else swept_at end;
+    sweep_cursor = p_sweep_cursor, swept_at = case when p_sweep_done then now() else swept_at end
+    where id;
   return jsonb_build_object('ok', true);
 end $$;
 

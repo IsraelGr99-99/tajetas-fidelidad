@@ -267,6 +267,18 @@ describe("estados de Stripe", () => {
     expect(await local(id)).toMatchObject({ status: "active", external_subscription_id: next.id });
   });
 
+  test("al volver a contratar, dos consultas simultáneas no chocan por la suscripción vieja", async () => {
+    const { id, sub } = await contracted();
+    sim.end(sub);
+    await syncBusiness(deps(), id, "webhook");
+    const next = sim.addSubscription(sub.customer, { metadata: { business_id: id } });
+    sim.slowReads = { match: /GET \/v1\/subscriptions/, ms: 150, times: 3 };
+    const results = await Promise.all([1, 2, 3].map(() => syncBusiness(deps(), id, "webhook")));
+    for (const r of results) expect(r).toMatchObject({ ok: true, live: true });
+    expect(await local(id)).toMatchObject({ status: "active", external_subscription_id: next.id });
+    expect(await account(id)).toMatchObject({ sync_error: null, remote_status: "active" });
+  });
+
   test("otro precio, otro negocio y duplicadas: no se aplican y quedan como pendiente", async () => {
     const id = await business("trial", { trial_ends_at: "now() - interval '10 days'" });
     await start(id, true);
@@ -612,6 +624,13 @@ describe("dueño", () => {
 });
 
 describe("permisos", () => {
+  // La API de Supabase carga `safeupdate`: un UPDATE o DELETE sin WHERE falla ahí, aunque aquí y en psql funcione.
+  test("ninguna función escribe sin WHERE", async () => {
+    const rows = await db.admin<{ fn: string; src: string }>("select p.oid::regprocedure::text as fn, p.prosrc as src from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)");
+    const bad = rows.flatMap(({ fn, src }) => src.replace(/--.*$/gm, "").split(";").filter((s) => /\b(update\s+[\w.]+(\s+\w+)?\s+set|delete\s+from)\b/i.test(s) && !/\bwhere\b/i.test(s)).map(() => fn));
+    expect(bad).toEqual([]);
+  });
+
   test("las RPC billing_* son solo del servidor y las tablas no se leen por la API", async () => {
     const rows = await db.admin<{ fn: string; anon: boolean; auth: boolean; service: boolean }>(`
       select p.oid::regprocedure::text as fn, has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth, has_function_privilege('service_role', p.oid, 'execute') as service
