@@ -52,10 +52,12 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               <li><span>02</span> Presenta tu tarjeta al comprar</li>
               <li><span>03</span> Revisa tu avance cuando quieras</li>
             </ol>
-            <div className={styles.storyCard}>
-              <SampleCard theme={theme} rule={rule} />
-            </div>
-            <p className={styles.storyNote}>Vista de ejemplo. Tus sellos reales aparecen después de entrar.</p>
+            {rule && <>
+              <div className={styles.storyCard}>
+                <SampleCard theme={theme} rule={rule} />
+              </div>
+              <p className={styles.storyNote}>Vista de ejemplo. Tus sellos reales aparecen después de entrar.</p>
+            </>}
           </div>
         </aside>
 

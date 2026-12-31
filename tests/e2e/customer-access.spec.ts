@@ -78,8 +78,9 @@ test("desde la página del negocio se llega al acceso", async ({ page }) => {
 test("el acceso distingue la tarjeta de ejemplo del formulario real sin desbordarse", async ({ page }) => {
   await page.goto(`${BUSINESS_PATH}/tarjeta/acceso`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1, name: "Entra o crea tu tarjeta" })).toBeVisible();
-  await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toBeVisible();
-  await expect(page.getByText("Tus sellos reales aparecen después de entrar.")).toBeVisible();
+  // La tarjeta de ejemplo usa la regla vigente: sin base no hay regla y no se promete nada (QA-05).
+  await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toHaveCount(supabaseConfigured ? 1 : 0);
+  await expect(page.getByText("Tus sellos reales aparecen después de entrar.")).toHaveCount(supabaseConfigured ? 1 : 0);
   if (supabaseConfigured) await expect(page.getByRole("textbox", { name: "Tu correo" })).toBeVisible();
   else await expect(page.getByRole("alert").filter({ hasText: "Tarjetas no disponibles." })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

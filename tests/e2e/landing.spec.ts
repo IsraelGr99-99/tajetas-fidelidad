@@ -73,7 +73,8 @@ test("la página de un negocio presenta su programa y marca la tarjeta como ejem
   await page.goto(BUSINESS_PATH);
   await expect(page).toHaveTitle(/Programa de fidelidad de /);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toBeVisible();
+  // La tarjeta de ejemplo usa la regla vigente: sin base no hay regla y no se promete nada (QA-05).
+  await expect(page.getByRole("figure", { name: /Tarjeta de fidelidad de ejemplo/ })).toHaveCount(supabaseConfigured ? 1 : 0);
   await expect(page.getByRole("link", { name: "Mi tarjeta", exact: true })).toHaveAttribute("href", `${BUSINESS_PATH}/tarjeta/acceso`);
   await expect(page.getByRole("link", { name: "Aviso de privacidad" })).toHaveAttribute("href", `${BUSINESS_PATH}/privacidad`);
   // Sin base conectada no se ofrece un registro que no puede funcionar.
