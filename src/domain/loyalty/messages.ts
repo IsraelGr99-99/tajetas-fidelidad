@@ -36,6 +36,13 @@ export const RPC_ERROR_MESSAGES: Record<string, string> = {
   invitation_closed: "Esa invitación ya fue aceptada o revocada.",
   cannot_modify_self: "No puedes cambiar tu propio rol o estado. Pídeselo a otra persona con permisos.",
   last_owner: "Debe quedar al menos un propietario activo.",
+  // Suscripción (ADR-043). `program_paused` es la versión para el cliente: no habla de pagos.
+  subscription_required: "El programa está en pausa y por ahora no permite esto. El propietario puede ver el motivo en Suscripción.",
+  program_paused: "Por ahora este programa no permite esto. Tu tarjeta y lo que ganaste siguen guardados.",
+  slug_reserved: "Ese enlace está reservado. Escribe uno distinto.",
+  slug_taken: "Ese enlace ya lo usa otro negocio. Escribe uno distinto.",
+  privacy_incomplete: "Completa el responsable, el domicilio y el correo de privacidad en Marca y textos.",
+  legal_review_required: "Confirma que un abogado revisó tu aviso de privacidad.",
 };
 
 export function rpcErrorMessage(code: unknown): string {

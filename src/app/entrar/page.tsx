@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PLATFORM_PATH, isPlatformPath, safeNextPath } from "@/domain/staff/routes";
 import { isPlatformAdmin } from "@/lib/platform/session";
+import { getSignupStatus } from "@/lib/signup";
 import { getStaffSession } from "@/lib/staff/session";
 import { ProductScreen } from "@/components/marketing/ProductScreen";
 import { LoginForm } from "./LoginForm";
@@ -21,6 +22,8 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
   const session = await getStaffSession();
   if (session.status === "staff") redirect(next);
   if (session.status === "no_access" && (await isPlatformAdmin())) redirect(PLATFORM_PATH);
+
+  const signupOpen = (await getSignupStatus()) === "open";
 
   return <div className={`${styles.page} console-shell`}>
     <div className={styles.aurora} aria-hidden="true"><i /><i /><i /></div>
@@ -51,7 +54,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
           <span><strong>¿Eres cliente?</strong> Este acceso es para el personal del negocio.</span>
           <span className={styles.customerCta}>Abrir mi tarjeta de cliente <span aria-hidden="true">→</span></span>
         </Link>
-        <p className={styles.help}>¿Aún no tienes cuenta? Pide una invitación al administrador de tu negocio. Para contratar Loyalty, <a href={CONTACT}>solicita una demo guiada a iautomexa</a>.</p>
+        <p className={styles.help}>¿Aún no tienes cuenta? Pide una invitación al administrador de tu negocio{signupOpen ? <>, o <Link href="/registro">registra tu negocio</Link> si eres la persona dueña</> : null}. Para conocer Loyalty, <a href={CONTACT}>solicita una demo guiada a iautomexa</a>.</p>
       </section>
 
       <section className={styles.story} aria-label="Sobre Loyalty">

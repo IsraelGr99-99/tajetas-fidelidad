@@ -242,6 +242,7 @@ describe("add_stamp: quién puede", () => {
 
   test("otro negocio no puede usar la sucursal ni el apartado", async () => {
     const [b] = await db.admin<{ id: string }>("insert into public.businesses (slug, name) values ('otro-negocio', 'Otro') returning id");
+    await db.setSubscription(b.id);
     const [branch] = await db.admin<{ id: string }>("insert into public.branches (business_id, slug, name) values ($1, 'centro', 'Centro') returning id", [b.id]);
     const outsider = await db.createStaff("owner", { businessId: b.id });
     const c = await db.createCustomer();

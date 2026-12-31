@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { customerPaths } from "@/domain/customer/business-route";
+import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { contrastRatio, isHexColor } from "@/domain/loyalty/branding";
 import { IMAGE_REJECTION_MESSAGES, MAX_IMAGE_BYTES, sanitizeImage } from "@/lib/images/sanitize";
 import { createLogoStorage, STORAGE_NOT_CONFIGURED } from "@/lib/images/storage";
@@ -52,6 +53,7 @@ export async function saveCardTheme(_previous: CardThemeState, formData: FormDat
   });
   if (error || !data?.ok) {
     if (uploaded) await storage?.remove(uploaded);
+    if (!error && data?.code === "subscription_required") return { ok: false, message: rpcErrorMessage(data.code) };
     return { ok: false, message: "No se pudo guardar el diseño. Verifica la migración y tu verificación en dos pasos." };
   }
   if (data.previous_logo && data.previous_logo !== logoPath) await storage?.remove(data.previous_logo);

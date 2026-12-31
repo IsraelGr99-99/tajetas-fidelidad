@@ -6,11 +6,13 @@ import { Chip } from "@/components/platform/Chip";
 import { ConfirmAction } from "@/components/platform/ConfirmAction";
 import { FeedbackProvider } from "@/components/platform/Feedback";
 import { OwnerInvitation } from "@/components/platform/OwnerInvitation";
+import { SubscriptionPanel } from "@/components/platform/SubscriptionPanel";
 import { SlugForm } from "@/components/platform/SlugForm";
 import { Notice } from "@/components/staff/OperationParts";
 import { customerPaths } from "@/domain/customer/business-route";
 import { launchChecklist, missingPrivacy, ownerInviteMessage } from "@/domain/platform/business";
 import { LOGIN_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
+import { STATE_LABELS, STATE_TONES } from "@/domain/subscription/subscription";
 import { serverEnv } from "@/lib/env";
 import { formatDate } from "@/lib/format";
 import { readPlatformBusiness } from "@/lib/platform/business";
@@ -41,6 +43,7 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
         {back}
         <h1 className="mt-2 break-words text-3xl text-tabaco sm:text-4xl">{b.name}</h1>
         <div className="mt-3 flex flex-wrap gap-2">
+          {b.subscription ? <Chip tone={STATE_TONES[b.subscription.state]}>{STATE_LABELS[b.subscription.state]}</Chip> : null}
           {b.is_demo ? <Chip tone="neutral">Demostración</Chip> : null}
           <Chip tone={b.has_owner ? "ok" : "warn"}>{b.has_owner ? "Con dueño" : "Sin dueño"}</Chip>
           <Chip tone={b.enrollment_open ? "ok" : "neutral"}>{b.enrollment_open ? "Registro abierto" : "Registro cerrado"}</Chip>
@@ -80,6 +83,10 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
                 email: invitation.email, displayName: invitation.display_name, sentOn: formatDate(invitation.created_at),
                 message: ownerInviteMessage({ businessName: b.name, ownerName: invitation.display_name, email: invitation.email, loginUrl: new URL(LOGIN_PATH, appUrl).toString() }),
               } : null} />}
+        </Section>
+
+        <Section id="suscripcion" title="Suscripción">
+          {b.subscription ? <SubscriptionPanel businessId={b.id} subscription={b.subscription} /> : <p className="leading-7 text-slate-700">No se pudo consultar. Verifica que la migración de suscripciones esté aplicada.</p>}
         </Section>
 
         <Section id="registro" title="Registro de clientes">

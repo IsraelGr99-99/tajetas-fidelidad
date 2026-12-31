@@ -15,6 +15,8 @@ const content = {
   es: {
     nav: ["Sistema", "Funciones", "Tarjetas", "Wallet", "Preguntas"],
     cta: "Solicitar demo guiada",
+    signup: "Registrar mi negocio",
+    signupNote: "14 días de prueba, sin tarjeta de pago.",
     explore: "Ver cómo funciona",
     brandLine: "Una tecnología de",
     menu: "Menú",
@@ -121,6 +123,8 @@ const content = {
   en: {
     nav: ["System", "Features", "Cards", "Wallet", "FAQ"],
     cta: "Request a guided demo",
+    signup: "Register my business",
+    signupNote: "14-day trial, no payment card. Sign-up is in Spanish.",
     explore: "See how it works",
     brandLine: "Technology by",
     menu: "Menu",
@@ -259,7 +263,7 @@ function PassCard({ business, label, progress, reward, filled, goal, className =
   </div>;
 }
 
-export function LoyaltyLanding({ locale }: { locale: Locale }) {
+export function LoyaltyLanding({ locale, signupOpen = false }: { locale: Locale; /** Solo con el registro abierto en la base (ADR-043). */ signupOpen?: boolean }) {
   const t = content[locale];
   const home = locale === "es" ? "/" : "/en";
   const otherLocale = locale === "es" ? "/en" : "/";
@@ -299,9 +303,11 @@ export function LoyaltyLanding({ locale }: { locale: Locale }) {
           </h1>
           <p data-hero-fade className={styles.lead}>{t.lead}</p>
           <div data-hero-fade className={styles.heroActions}>
-            <a className={`${styles.button} ${styles.buttonPrimary} ${styles.buttonLarge}`} href={CONTACT}>{t.cta} <Arrow diagonal /></a>
+            {signupOpen ? <Link className={`${styles.button} ${styles.buttonPrimary} ${styles.buttonLarge}`} href="/registro">{t.signup} <Arrow /></Link> : null}
+            <a className={`${styles.button} ${signupOpen ? styles.buttonGhost : styles.buttonPrimary} ${styles.buttonLarge}`} href={CONTACT}>{t.cta} <Arrow diagonal /></a>
             <a className={`${styles.button} ${styles.buttonGhost} ${styles.buttonLarge}`} href="#sistema">{t.explore} <Arrow /></a>
           </div>
+          {signupOpen ? <p data-hero-fade className="mt-4 text-sm font-semibold text-slate-700">{t.signupNote}</p> : null}
         </div>
         <figure data-hero-stage className={styles.heroStage} aria-label={t.heroFigure}>
           <div data-hero-device className={styles.heroLaptop}>
@@ -485,7 +491,8 @@ export function LoyaltyLanding({ locale }: { locale: Locale }) {
           <h2 id="final-title">{t.finalTitle}</h2>
           <p>{t.finalText}</p>
           <div className={styles.finalActions}>
-            <a href={CONTACT} className={`${styles.button} ${styles.buttonLight} ${styles.buttonLarge}`}>{t.cta} <Arrow diagonal /></a>
+            {signupOpen ? <Link href="/registro" className={`${styles.button} ${styles.buttonLight} ${styles.buttonLarge}`}>{t.signup} <Arrow /></Link> : null}
+            <a href={CONTACT} className={`${styles.button} ${signupOpen ? styles.buttonGhostDark : styles.buttonLight} ${styles.buttonLarge}`}>{t.cta} <Arrow diagonal /></a>
             <a href="#sistema" className={`${styles.button} ${styles.buttonGhostDark} ${styles.buttonLarge}`}>{t.explore} <Arrow /></a>
           </div>
         </div>

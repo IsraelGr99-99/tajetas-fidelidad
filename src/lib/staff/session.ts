@@ -11,6 +11,23 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const BRANCH_COOKIE = "cn_sucursal";
 export const BUSINESS_COOKIE = "loyalty_business";
 
+/** Recuerda una preferencia de la consola. En HTTP local el atributo Secure impediría conservarla; en HTTPS sí se exige. */
+async function remember(name: string, value: string) {
+  const origin = (await headers()).get("origin");
+  (await cookies()).set(name, value, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !origin?.startsWith("http://"),
+    path: "/", maxAge: 60 * 60 * 24 * 30,
+  });
+}
+
+/** Negocio con el que se trabaja. Al cambiarlo, la sucursal anterior deja de aplicar. */
+export async function rememberBusiness(businessId: string) {
+  await remember(BUSINESS_COOKIE, businessId);
+  (await cookies()).delete(BRANCH_COOKIE);
+}
+
+export const rememberBranch = (branchId: string) => remember(BRANCH_COOKIE, branchId);
+
 export type StaffSession =
   | { status: "not_configured" }
   | { status: "anonymous" }

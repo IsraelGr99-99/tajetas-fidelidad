@@ -21,7 +21,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /** Acciones a la vista, por encima de la barra inferior. Ocupan su propio espacio: al final de la página no tapan nada. */
 const ACTION_BAR = "sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 space-y-2 rounded-3xl border border-slate-200 bg-white p-3 shadow-[0_-8px_24px_-16px_rgb(11_18_32/.35)] lg:bottom-4";
 /** Errores definitivos: no tiene sentido reintentar con el mismo apartado. */
-const FINAL = new Set(["invalid_quantity", "daily_limit", "self_service_forbidden", "no_active_campaign", "card_inactive", "card_not_found", "idempotency_conflict", "token_invalid", "no_reward_available"]);
+const FINAL = new Set(["invalid_quantity", "daily_limit", "self_service_forbidden", "no_active_campaign", "card_inactive", "card_not_found", "idempotency_conflict", "token_invalid", "no_reward_available", "subscription_required"]);
 
 /**
  * Pantalla única de barra. El QR decide el flujo:

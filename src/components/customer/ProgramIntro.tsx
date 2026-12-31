@@ -8,7 +8,7 @@ import { type BusinessProfile, publicTexts } from "@/domain/customer/business-pr
  * Los textos son datos del negocio: React los escapa; nunca se interpretan como HTML.
  */
 export function ProgramIntro({ profile, accessHref, preview }: {
-  profile: Pick<BusinessProfile, "theme" | "enrollmentOpen" | "configured"> & { brand: Pick<BusinessProfile["brand"], "headline" | "description" | "cta" | "terms"> };
+  profile: Pick<BusinessProfile, "theme" | "enrollmentOpen" | "configured"> & Partial<Pick<BusinessProfile, "program">> & { brand: Pick<BusinessProfile["brand"], "headline" | "description" | "cta" | "terms"> };
   accessHref?: string;
   /** Vista previa: una columna, sin enlaces y con el botón siempre visible. */
   preview?: boolean;
@@ -35,6 +35,11 @@ export function ProgramIntro({ profile, accessHref, preview }: {
           <span className={button} style={buttonStyle}>{texts.cta}</span>
         ) : !profile.configured ? (
           <p role="status" className="mt-9 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950"><strong>Integración no configurada.</strong> Este entorno no tiene conexión con el servicio de tarjetas.</p>
+        ) : profile.enrollmentOpen && accessHref && (profile.program ?? "open") !== "open" ? (
+          <>
+            <p role="status" className="mt-9 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">Por ahora no hay tarjetas nuevas. Si ya tienes la tuya, tus sellos y recompensas siguen guardados.</p>
+            <Link href={accessHref} className={button} style={buttonStyle}>Entrar a mi tarjeta</Link>
+          </>
         ) : profile.enrollmentOpen && accessHref ? (
           <Link href={accessHref} className={button} style={buttonStyle}>{texts.cta}</Link>
         ) : (

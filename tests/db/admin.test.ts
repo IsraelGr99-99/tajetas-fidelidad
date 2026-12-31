@@ -15,6 +15,7 @@ beforeAll(async () => {
   manager = await db.createStaff("manager");
   barista = await db.createStaff("barista");
   [{ id: otherBusiness }] = await db.admin<{ id: string }>("insert into public.businesses (slug, name) values ('otro', 'Otro') returning id");
+  await db.setSubscription(otherBusiness);
 });
 afterAll(async () => {
   await db?.close();

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { UNCONFIGURED_PROFILE, type BusinessProfile } from "@/domain/customer/business-profile";
 import { isValidBusinessSlug } from "@/domain/customer/business-route";
+import { programStateSchema } from "@/domain/subscription/subscription";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
@@ -15,6 +16,8 @@ type BusinessRow = {
   card_background_color: string; card_secondary_color: string; card_text_color: string; card_logo_path: string | null;
   brand_headline: string | null; brand_description: string | null; brand_cta: string | null; brand_terms: string | null;
   privacy_responsible: string | null; privacy_address: string | null; privacy_email: string | null;
+  /** Solo en `get_public_business`. */
+  program?: unknown;
 };
 
 function toProfile(supabase: Client, data: BusinessRow): BusinessProfile {
@@ -32,6 +35,7 @@ function toProfile(supabase: Client, data: BusinessRow): BusinessProfile {
     },
     // Las RPC de alta lo vuelven a comprobar (ADR-033); aquí solo decide qué se muestra.
     enrollmentOpen: data.customer_enrollment_open === true,
+    program: programStateSchema.default("open").parse(data.program),
     configured: true,
   };
 }

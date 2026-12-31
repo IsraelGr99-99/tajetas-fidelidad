@@ -66,8 +66,10 @@ describe("textos y datos de privacidad por negocio", () => {
     ["correo inválido", { email: "correo" }],
   ])("rechaza %s sin cambiar nada", async (_, values) => {
     const owner = await db.createStaff("owner");
+    // El registro del negocio de ejemplo está abierto: sus datos de privacidad no se pueden vaciar (ADR-043).
+    const [{ email }] = await db.admin<{ email: string | null }>("select privacy_email as email from public.businesses where id = $1", [IDS.business]);
     const before = await read();
-    expect(await db.rpc(owner.userId, "set_business_brand", args(values))).toEqual({ ok: false, code: "invalid_request" });
+    expect(await db.rpc(owner.userId, "set_business_brand", args({ email, ...values }))).toEqual({ ok: false, code: "invalid_request" });
     expect(await read()).toEqual(before);
   });
 

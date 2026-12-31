@@ -147,7 +147,7 @@ export async function reactivateMyAccountAction(businessSlug: string, _prev: For
   const { data, error } = await supabase.rpc("reactivate_my_customer_account", {
     p_business_slug: businessSlug, p_privacy_version: PRIVACY_VERSION,
   });
-  if (!error && data?.code === "enrollment_closed") return { error: rpcErrorMessage(data.code) };
+  if (!error && ["enrollment_closed", "program_paused"].includes(data?.code)) return { error: rpcErrorMessage(data.code) };
   if (error || !data?.ok) return { error: "No pudimos reactivar tu tarjeta. Inténtalo de nuevo." };
   revalidatePath(customerPaths(businessSlug).card);
   redirect(`${customerPaths(businessSlug).card}?reactivada=1`);

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionState } from "@/actions/management";
-import { createBusinessSchema, ownerSchema, platformErrorMessage, slugSchema } from "@/domain/platform/business";
+import { createBusinessSchema, ownerSchema, platformErrorMessage, signupSwitchSchema, slugSchema, subscriptionActionSchema } from "@/domain/platform/business";
 import { PLATFORM_PATH } from "@/domain/staff/routes";
 import { requirePlatformAdmin } from "@/lib/platform/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -28,7 +28,10 @@ async function call(fn: string, args: Record<string, unknown>): Promise<Result> 
   if (!supabase) return { ok: false, state: fail("El servicio no está configurado.") };
   const { data, error } = await supabase.rpc(fn, args);
   if (error) return { ok: false, state: fail("No se pudo contactar al servidor. Intenta de nuevo.") };
-  if (!data?.ok) return { ok: false, state: { ...fail(platformErrorMessage(data?.code)), fieldErrors: data?.code === "slug_taken" ? { slug: platformErrorMessage("slug_taken") } : undefined } };
+  if (!data?.ok) {
+    const message = platformErrorMessage(data?.code);
+    return { ok: false, state: fail(message, data?.code === "slug_taken" || data?.code === "slug_reserved" ? { slug: message } : undefined) };
+  }
   return { ok: true, data };
 }
 
@@ -96,4 +99,31 @@ export async function clearDemoAction(_prev: ActionState, formData: FormData): P
   const id = businessId(formData);
   if (!id.success) return INVALID;
   return change("platform_clear_demo", { p_business_id: id.data }, "Listo: este negocio ya no se muestra como demostración.");
+}
+
+const firstIssue = (error: z.ZodError) => fail(error.issues[0]?.message ?? "Revisa los datos.");
+
+/** Interruptor global del registro de negocios (ADR-043). */
+export async function setSignupsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const parsed = signupSwitchSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return firstIssue(parsed.error);
+  const open = parsed.data.open === "true";
+  return change("platform_set_signups", { p_open: open, p_reason: parsed.data.reason },
+    open ? "Registro de negocios abierto. Ya aparece en la portada." : "Registro de negocios cerrado. Los negocios que ya existen no cambian.");
+}
+
+const SUBSCRIPTION_DONE = {
+  extend_trial: "Prueba extendida.",
+  courtesy: "Listo: este negocio queda en cortesía, sin vencimiento.",
+  suspend: "Negocio suspendido. Sus clientes todavía pueden canjear lo que ya ganaron.",
+  resume: "Negocio reactivado.",
+};
+
+export async function setSubscriptionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const parsed = subscriptionActionSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return firstIssue(parsed.error);
+  const d = parsed.data;
+  return change("platform_set_subscription", { p_business_id: d.businessId, p_action: d.action, p_reason: d.reason, p_version: d.version, p_days: d.days ?? null }, SUBSCRIPTION_DONE[d.action]);
 }

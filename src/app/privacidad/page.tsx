@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
-import { PrivacyDocument } from "@/components/legal/PrivacyDocument";
+import { LegalDocument } from "@/components/legal/PrivacyDocument";
+import { PLATFORM_PRIVACY_VERSION } from "@/domain/business/onboarding";
 
 export const metadata: Metadata = { title: "Aviso de privacidad" };
 
 /**
  * Página de la plataforma, no de un negocio: el aviso de cada uno está en /c/[slug]/privacidad.
- * BORRADOR (LFPDPPP). Si cambia el contenido sustancial, actualizar PRIVACY_VERSION.
+ * BORRADOR (LFPDPPP). Si cambia el contenido sustancial, actualizar PLATFORM_PRIVACY_VERSION.
  */
 export default function PlatformPrivacyPage() {
   return (
-    <PrivacyDocument title="Aviso de privacidad" back={{ href: "/", label: "Loyalty de iautomexa" }}>
+    <LegalDocument title="Aviso de privacidad" version={PLATFORM_PRIVACY_VERSION} back={{ href: "/", label: "Loyalty de iautomexa" }}>
       <section>
         <h2>Sobre esta página</h2>
         <p>Loyalty es una plataforma de iautomexa que varios negocios usan para ofrecer tarjetas de sellos a sus clientes. Esta página explica, en general, qué datos pasan por la plataforma.</p>
@@ -23,12 +24,13 @@ export default function PlatformPrivacyPage() {
         <ul>
           <li>De clientes: un medio de contacto (correo o teléfono), un nombre corto opcional y el historial de sellos y recompensas.</li>
           <li>De personal: correo de acceso, nombre, rol y las operaciones que registra.</li>
+          <li>De quien registra un negocio: correo, nombre, y la versión y fecha de los textos que aceptó. También una huella derivada del correo, para dar una sola prueba por persona.</li>
         </ul>
       </section>
       <section>
         <h2>Datos por completar</h2>
         <p>Razón social, domicilio y correo de contacto de iautomexa para asuntos de privacidad: pendientes de definir en la revisión legal.</p>
       </section>
-    </PrivacyDocument>
+    </LegalDocument>
   );
 }

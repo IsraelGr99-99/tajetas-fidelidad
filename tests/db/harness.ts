@@ -214,6 +214,20 @@ export class TestDb {
     return this.rpc(staffUserId, "add_stamp", [branch, hold, opts.quantity ?? 1, opts.key ?? idemKey()]);
   }
 
+  /**
+   * Suscripción de un negocio insertado directo en la tabla: sin fila, la base lo trata como cerrado (ADR-043).
+   * `at` permite fechas SQL relativas, por ejemplo `trial_ends_at: "now() - interval '8 days'"`.
+   */
+  async setSubscription(businessId: string, status = "courtesy", at: Record<string, string> = {}) {
+    const columns = ["trial_ends_at", "current_period_end", "past_due_since", "cancel_at_period_end", "ended_at", "suspended_at"];
+    const value = (c: string) => at[c] ?? (c === "cancel_at_period_end" ? "false" : "null");
+    await this.admin(
+      `insert into private.subscriptions (business_id, status, ${columns.join(", ")}) values ($1, $2, ${columns.map(value).join(", ")})
+       on conflict (business_id) do update set status = excluded.status, ${columns.map((c) => `${c} = excluded.${c}`).join(", ")}`,
+      [businessId, status],
+    );
+  }
+
   /** Emite un token QR como lo haría la app: token aleatorio, se registra solo su hash. */
   async scanToken(customerUserId: string, cardId: string, purpose: "identify" | "redeem" = "identify") {
     const token = randomUUID() + randomUUID();

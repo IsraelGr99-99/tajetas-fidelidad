@@ -34,7 +34,11 @@ Lo hace el administrador de la plataforma en `/plataforma` (ADR-038). Cómo se n
 
 El enlace se puede cambiar mientras no haya ninguna tarjeta; después no, porque los códigos impresos y los pases dependen de él. Si lo cambias, vuelve a descargar el QR. El código usa `NEXT_PUBLIC_APP_URL`: imprímelo desde producción, con el dominio definitivo.
 
-`/negocio/nuevo` sigue creando negocios DEMO. Para convertir uno en real, usa «Quitar la marca de demostración» en su detalle; no borra datos de prueba.
+Desde ADR-043, el negocio empieza con 14 días de prueba al crearlo. En su detalle puedes extenderla, dar cortesía, suspender o reactivar, siempre con motivo.
+
+También puede registrarse la propia persona dueña en `/registro`, si el administrador lo abrió en `/plataforma`. Crea sucursal y programa, y deja cerrado el registro de clientes. La persona dueña lo abre en `/negocio/marca` con los mismos requisitos del paso 6: datos de privacidad completos y confirmar la revisión legal.
+
+Ya no se crean negocios DEMO desde la app. Para convertir uno existente en real, usa «Quitar la marca de demostración» en su detalle; no borra datos de prueba.
 
 Mientras el registro está cerrado tampoco se muestra el formulario de acceso a quienes ya tenían tarjeta.
 

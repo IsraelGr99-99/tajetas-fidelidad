@@ -95,7 +95,7 @@ update private.platform_admins set active = false where user_id = '<uuid>';
 - **No ve datos de clientes.** Las RPC devuelven conteos y la configuración del negocio. Sí ve el correo de la invitación que él mismo creó y los datos de privacidad, que son públicos. Por RLS no lee clientes, tarjetas, movimientos ni personal.
 - No puede invitarse a sí mismo como dueño (`owner_is_platform_admin`). Usa para esto una cuenta distinta de la de cualquier negocio.
 - Este límite es de la app: quien además tenga acceso al SQL Editor de Supabase puede leer todo.
-- Después de abrir el registro, el dueño todavía puede vaciar sus datos de privacidad. El panel lo avisa, pero no cierra el registro solo.
+- Con el registro de clientes abierto no se pueden vaciar los datos de privacidad (`privacy_incomplete`, desde ADR-043).
 
 Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tests/e2e/staff-auth.spec.ts`.
 
@@ -103,7 +103,7 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 
 | Amenaza | Control | Verificación |
 |---|---|---|
-| Acceso anónimo | `anon` no lee ninguna tabla y solo ejecuta `get_public_business`: un negocio por enlace exacto, sin poder listar (ADR-039) | `security.test.ts`, `audit-fixes.test.ts` (inventario), `rls-por-conjunto.test.ts` |
+| Acceso anónimo | `anon` no lee ninguna tabla y solo ejecuta `get_public_business`, un negocio por enlace exacto sin poder listar (ADR-039), y `get_signup_status`, que solo dice si el registro está abierto | `security.test.ts`, `audit-fixes.test.ts` (inventario), `rls-por-conjunto.test.ts` |
 | Lectura entre negocios | Políticas RLS por conjunto en todas las tablas legibles; matriz de 19 tipos de persona y dos negocios | `rls-por-conjunto.test.ts` |
 | IDOR/BOLA | Cada RPC deriva la empresa del objeto y valida rol y sucursal; lo ajeno responde `not_found` | `security.test.ts`, `admin.test.ts` |
 | Repetición de QR | Token de 256 bits, solo hash en BD, TTL ≤ 5 min, un uso; el apartado queda ligado a barista y sucursal | `loyalty.test.ts`, `bar-flow.test.ts` |
@@ -112,7 +112,9 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 | Fraude interno | Sin auto-acreditación; nadie da un sello sin escanear el QR del cliente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
 | Robo de credenciales de administración | MFA TOTP obligatoria: owner/admin sin `aal2` + factor verificado no tienen rol en la base (RPC, RLS, Storage y barra) | `mfa.test.ts`, `audit-fixes.test.ts` |
 | Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile en Supabase Auth (activar), exigido en el build con `REQUIRE_CAPTCHA=true`; límite por dispositivo que falla cerrado sin IP de confianza | `staff-login.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts` |
-| Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna modificable solo por `service_role` o `platform_set_enrollment`, que exige datos de privacidad y confirmación legal auditada | `enrollment-closed.test.ts`, `plataforma.test.ts` |
+| Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna modificable solo por `service_role`, `platform_set_enrollment` o, por el owner con `aal2`, `set_customer_enrollment`; las dos últimas exigen datos de privacidad y confirmación legal auditada | `enrollment-closed.test.ts`, `plataforma.test.ts`, `registro.test.ts` |
+| Usar el servicio sin suscripción | Cada RPC de escritura consulta el acceso en la base; la app solo lo muestra. `private.subscriptions` no se expone por la API y solo la cambian el administrador o `service_role` | `suscripciones.test.ts` |
+| Abuso del registro de negocios | Interruptor cerrado por defecto; `aal2`, una prueba por persona y por correo, enlaces reservados y límites (sección siguiente) | `registro.test.ts`, `signup.spec.ts` |
 | Abuso del panel de plataforma | Tabla privada, `aal2` + factor, 404 para los demás, solo conteos, límites y auditoría de cada cambio | `plataforma.test.ts`, `session.test.ts` |
 | XSS | CSP con nonce y `strict-dynamic`; sin HTML de usuarios; el QR es SVG generado en el servidor | `landing.spec.ts` (sin violaciones de CSP) |
 | Archivos maliciosos o con datos personales en imágenes | Imagen rehecha en el servidor; escritura en Storage solo con `service_role`; tipos permitidos por bucket | `sanitize.test.ts`, `image-upload.test.ts`, `storage.test.ts` |
@@ -120,6 +122,16 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 | Alteración del historial | Triggers append-only (ledger, auditoría, versiones de campaña) para los roles de la app | `security.test.ts` |
 | Fuga de PII | El barista ve contacto enmascarado; la auditoría no guarda tokens ni búsquedas; Google no recibe contacto | `security.test.ts`, `wallet.test.ts` |
 | Datos temporales | `private.cleanup_ephemeral()` cada hora con pg_cron | `audit-fixes.test.ts` |
+
+## Suscripciones y registro de negocios (2026-12-30, ADR-043)
+- **El registro nace cerrado.** Solo lo abre el administrador en `/plataforma`, con motivo y bitácora. No lo abras sin los textos legales definitivos.
+- **Qué lo limita.** Pedir código: 5 por hora por correo y 20 por IP, más Turnstile y los límites de Supabase. Crear el negocio: 20 intentos por hora por persona, correo verificado, segundo factor y una sola prueba. Lo decide la base dentro de la misma transacción.
+- **Lo que no limita.** Con la llave publicable se puede pedir un código directo a Supabase Auth, sin pasar por el límite por correo e IP de la app. Ahí protegen el CAPTCHA y los *Rate Limits* de Supabase: deben estar activos antes de abrir. Quien use otro correo puede sacar otra prueba.
+- **No revela cuentas.** Pedir código responde lo mismo exista o no el correo. El correo que llega sí puede variar según las plantillas de Supabase; solo lo ve su titular.
+- **Permisos.** Registrarse solo agrega una membresía `owner` en el negocio nuevo; no toca las que la persona ya tenga. Un administrador de plataforma no puede registrar negocios con esa cuenta.
+- **Quién ve qué.** El owner con segundo paso ve estado y fechas; el resto del personal, solo si el programa está en pausa. El cliente nunca ve asuntos de pago. La bitácora de suscripción no aparece en la del negocio y el motivo de una suspensión tampoco se le muestra.
+- **Desactivar personal nunca depende del pago.** Tampoco que un cliente pause su cuenta o elimine sus datos.
+- **Riesgo aceptado.** En solo canje no se editan marca ni datos de privacidad: si hay que corregir el aviso, el administrador puede dar cortesía o extender la prueba.
 
 ## Lectura de negocios (2026-12-30, ADR-039)
 - La tabla `businesses` y sus sucursales solo las leen el personal del negocio y sus clientes. Antes, cualquiera con la llave publicable podía descargar la lista completa.

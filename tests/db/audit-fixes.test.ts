@@ -130,12 +130,12 @@ describe("I2/I3: lectura acotada de campañas y tarjetas", () => {
 });
 
 describe("I5: inventario de funciones ejecutables", () => {
-  test("anon solo ejecuta la lectura de un negocio por enlace (ADR-039)", async () => {
+  test("anon solo lee un negocio por enlace (ADR-039) y si el registro está abierto (ADR-043)", async () => {
     const rows = await db.admin<{ name: string }>(`
       select n.nspname || '.' || p.proname as name
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')`);
-    expect(rows).toEqual([{ name: "public.get_public_business" }]);
+      where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute') order by 1`);
+    expect(rows).toEqual([{ name: "public.get_public_business" }, { name: "public.get_signup_status" }]);
   });
 
   test("authenticated solo ejecuta la lista permitida", async () => {
@@ -148,11 +148,13 @@ describe("I5: inventario de funciones ejecutables", () => {
       "public.my_card_status",
       "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
       "public.get_my_account_status", "public.disable_my_customer_account", "public.reactivate_my_customer_account",
-      "public.set_business_card_theme", "public.set_business_brand", "public.create_demo_business",
+      "public.set_business_card_theme", "public.set_business_brand",
       // ADR-038: comprueban dentro `private.is_platform_admin()` (tabla + aal2 + factor).
       "public.get_platform_context", "public.platform_list_businesses", "public.platform_get_business", "public.platform_create_business",
       "public.platform_reissue_owner_invitation", "public.platform_revoke_owner_invitation", "public.platform_set_enrollment",
-      "public.platform_change_slug", "public.platform_clear_demo",
+      "public.platform_change_slug", "public.platform_clear_demo", "public.platform_set_subscription", "public.platform_set_signups",
+      // ADR-043: el alta exige registro abierto, correo confirmado y aal2; abrir el registro de clientes, ser dueño.
+      "public.get_signup_status", "public.signup_create_business", "public.set_customer_enrollment",
       "private.staff_role_in", "private.has_role", "private.can_operate_branch", "private.owns_card",
       // ADR-039: lectura pública por enlace y conjuntos que usan las políticas RLS.
       "public.get_public_business",

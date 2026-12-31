@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NavGlyph, type NavIcon } from "@/components/staff/ConsoleNav";
 import { missingProgramData } from "@/domain/loyalty/campaign";
+import { missingPrivacyData } from "@/domain/customer/business-profile";
 import { can } from "@/domain/staff/permissions";
 import { getBusinessSummary } from "@/lib/staff/summary";
+import { readBusinessProfile } from "@/lib/customer/business";
 import { requireStaff } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -15,15 +17,19 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
   const admin = can(membership.role, "manage_staff");
   const seesLedger = can(membership.role, "view_branch_ledger");
   const supabase = admin ? await createSupabaseServerClient() : null;
-  const [programResult, summary] = supabase ? await Promise.all([
+  const [programResult, summary, profile] = supabase ? await Promise.all([
     supabase.from("campaigns").select("name, campaign_versions(reward_description, stamp_conditions)")
       .eq("business_id", membership.business_id).eq("is_active", true)
       .order("version", { referencedTable: "campaign_versions", ascending: false }).limit(1, { referencedTable: "campaign_versions" }).maybeSingle(),
     getBusinessSummary(membership.business_id),
-  ]) : [null, null];
+    readBusinessProfile(supabase, membership.business_id).catch(() => null),
+  ]) : [null, null, null];
   const programKnown = Boolean(programResult && !programResult.error);
   const program = programResult?.data?.campaign_versions[0] ?? null;
   const missing = programKnown ? missingProgramData(program) : [];
+  const privacyMissing = profile ? missingPrivacyData(profile.brand) : [];
+  const brandMissing = profile ? [profile.theme.logoUrl ? null : "logotipo", profile.brand.description ? null : "descripción"].filter((v) => v !== null) : [];
+  const unknown = "No se pudo consultar";
   const next = !activeBranch
     ? { href: "/cuenta", label: "Elegir sucursal", detail: "Selecciona dónde vas a trabajar antes de registrar movimientos." }
     : admin && missing.length > 0
@@ -31,7 +37,7 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
       : { href: "/barra", label: "Escanear tarjeta", detail: "Registra la visita de un cliente o entrega su recompensa." };
 
   return <div className="space-y-7">
-    {nuevo === "1" ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-950">{membership.business_name} ya tiene un espacio de prueba. Completa su programa antes de invitar a clientes.</p> : null}
+    {nuevo === "1" ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-950">{membership.business_name} ya está creado y tu prueba empezó. Completa los pasos de «Preparación del programa» para recibir a tus clientes.</p> : null}
     <section className="workspace-card overflow-hidden border-[#dce6f4] bg-[linear-gradient(115deg,#fff_60%,#edf4ff)] p-6 sm:p-8">
       <p className="workspace-kicker">Inicio · {membership.business_name}</p>
       <h1 className="mt-2 max-w-2xl text-3xl text-[#14233b] sm:text-4xl">Tu programa de fidelidad, en un solo lugar.</h1>
@@ -61,10 +67,13 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
     </section>
 
     {admin && <section aria-labelledby="preparacion-titulo" className="space-y-4"><div><p className="workspace-kicker">Administración</p><h2 id="preparacion-titulo" className="mt-1 text-2xl text-[#14233b]">Preparación del programa</h2>
-      <p className="mt-1 text-sm text-slate-600">Lo indispensable para sumar sellos. Los estados salen de los datos del servidor.</p></div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SetupCard title="Programa completo" href="/negocio/programa" detail={!programKnown ? "No se pudo consultar" : missing.length ? `Falta: ${missing.join(" y ")}` : program?.reward_description ?? ""} ready={programKnown && missing.length === 0} icon="campaign" />
-        <SetupCard title="Equipo" href="/negocio/equipo" detail={summary ? `${summary.staff_active} persona${summary.staff_active === 1 ? "" : "s"} con acceso` : "No se pudo consultar"} ready={Boolean(summary?.staff_active)} icon="team" />
+      <p className="mt-1 text-sm text-slate-600">Lo indispensable para recibir clientes y sumar sellos. Los estados salen de los datos del servidor.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <SetupCard title="Programa completo" href="/negocio/programa" detail={!programKnown ? unknown : missing.length ? `Falta: ${missing.join(" y ")}` : program?.reward_description ?? ""} ready={programKnown && missing.length === 0} icon="campaign" />
+        <SetupCard title="Marca" href={brandMissing.includes("logotipo") ? "/negocio/programa" : "/negocio/marca"} detail={!profile ? unknown : brandMissing.length ? `Falta: ${brandMissing.join(" y ")}` : "Logotipo y descripción listos"} ready={Boolean(profile) && brandMissing.length === 0} icon="brand" />
+        <SetupCard title="Datos de privacidad" href="/negocio/marca" detail={!profile ? unknown : privacyMissing.length ? `Falta: ${privacyMissing.join(", ")}` : "Responsable, domicilio y correo completos"} ready={Boolean(profile) && privacyMissing.length === 0} icon="account" />
+        <SetupCard title="Registro de clientes" href="/negocio/marca" detail={!profile ? unknown : profile.enrollmentOpen ? "Abierto" : membership.role === "owner" ? "Cerrado: ábrelo cuando tu aviso esté revisado" : "Cerrado: lo abre el propietario"} ready={Boolean(profile?.enrollmentOpen)} icon="customers" />
+        <SetupCard title="Equipo" href="/negocio/equipo" detail={summary ? `${summary.staff_active} persona${summary.staff_active === 1 ? "" : "s"} con acceso` : unknown} ready={Boolean(summary?.staff_active)} icon="team" />
       </div></section>}
   </div>;
 }

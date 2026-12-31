@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProgramState } from "@/domain/subscription/subscription";
 import { DEFAULT_CARD_THEME, type CardTheme } from "@/domain/loyalty/branding";
 
 /**
@@ -37,6 +38,7 @@ export type BusinessProfile = {
   theme: CardTheme;
   brand: Omit<BusinessBrand, "name">;
   enrollmentOpen: boolean;
+  program: ProgramState;
   /** Falso cuando este entorno no tiene base de datos: no se sabe si el negocio existe. */
   configured: boolean;
 };
@@ -47,7 +49,7 @@ export const EMPTY_BRAND: BusinessProfile["brand"] = {
 
 /** Vista neutra cuando no hay base de datos conectada; nunca suplanta a un negocio. */
 export const UNCONFIGURED_PROFILE: BusinessProfile = {
-  theme: DEFAULT_CARD_THEME, brand: EMPTY_BRAND, enrollmentOpen: false, configured: false,
+  theme: DEFAULT_CARD_THEME, brand: EMPTY_BRAND, enrollmentOpen: false, program: "open", configured: false,
 };
 
 /** Textos que ve el cliente: los del negocio o, si no los escribió, unos genéricos. */

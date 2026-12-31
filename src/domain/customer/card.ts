@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { programStateSchema } from "@/domain/subscription/subscription";
 
 /**
  * Recompensas ganadas y sin canjear, en el orden en que se descuentan. Los campos con valor por
@@ -27,6 +28,8 @@ export const historyEntrySchema = z.object({
 export const myCardSchema = z.discriminatedUnion("ok", [
   z.object({
     ok: z.literal(true),
+    /** ¿Se suman sellos, solo se canjea o está en pausa? Sin motivo: no es asunto del cliente. */
+    program: programStateSchema.default("open"),
     card: z.object({
       id: z.uuid(),
       public_serial: z.string(),

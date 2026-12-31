@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { ActionState } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { useFeedback } from "./Feedback";
@@ -41,13 +41,21 @@ export function ConfirmAction({ action, fields, trigger, title, children, confir
     setChecked(false);
   }
 
+  // Con `action` React restablece el formulario al terminar: tras un rechazo se perderían la casilla y el motivo.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    startTransition(() => run(data));
+  }
+
   useEffect(() => { if (open) titleRef.current?.focus(); }, [open]);
   useEffect(() => { if (state.message) resultRef.current?.focus(); }, [state]);
 
   return (
     <div className="space-y-3">
       {open ? (
-        <form action={run} role="group" aria-labelledby={`${id}-titulo`} className={`space-y-4 rounded-2xl border p-5 ${danger ? "border-rose-300 bg-rose-50" : "border-blue-200 bg-blue-50"}`}>
+        <form onSubmit={submit} role="group" aria-labelledby={`${id}-titulo`} className={`space-y-4 rounded-2xl border p-5 ${danger ? "border-rose-300 bg-rose-50" : "border-blue-200 bg-blue-50"}`}>
           {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
           <h3 id={`${id}-titulo`} ref={titleRef} tabIndex={-1} className="text-lg font-bold text-slate-950 outline-none">{title}</h3>
           <div className="space-y-2 text-sm leading-6 text-slate-800">{children}</div>

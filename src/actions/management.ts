@@ -269,3 +269,18 @@ export async function findCustomersAction(query: string): Promise<{ ok: true; cu
   if (!parsed.success) return { ok: false, message: "No se pudo interpretar la respuesta de clientes. Intenta actualizar la página." };
   return { ok: true, customers: parsed.data };
 }
+
+// ---------------------------------------------------------------------
+// Registro de clientes (solo el dueño: es el responsable de esos datos, ADR-043)
+// ---------------------------------------------------------------------
+export async function setOwnEnrollmentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const open = z.enum(["true", "false"]).safeParse(formData.get("open"));
+  if (!open.success) return { ok: false, message: "Solicitud inválida. Actualiza la página." };
+  const ctx = await context("manage_staff");
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? null };
+  return run(
+    ctx.supabase.rpc("set_customer_enrollment", { p_business_id: ctx.businessId, p_open: open.data === "true", p_legal_reviewed: formData.get("legalReviewed") === "on" }),
+    open.data === "true" ? "Registro abierto. Tus clientes ya pueden sacar su tarjeta." : "Registro cerrado. Las tarjetas existentes no se borran.",
+    ["/negocio/marca", "/inicio"],
+  );
+}
