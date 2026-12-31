@@ -17,8 +17,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `NEXT_PUBLIC_PHONE_AUTH_ENABLED` | `false` | no |
 | `NEXT_PUBLIC_SUPABASE_URL` | la de tu proyecto | no |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | no |
-| `SUPABASE_SECRET_KEY` | `sb_secret_…`. Sin ella no se pueden subir ni quitar logotipos y fotos (ADR-037) | **sí** |
-| `PURCHASE_REFERENCE_PEPPER` | genera uno **nuevo** y no lo cambies después. Ya no se usa para sumar sellos (ADR-041), pero hace falta si vuelves a la versión anterior | **sí** |
+| `SUPABASE_SECRET_KEY` | `sb_secret_…`. Sin ella no se pueden subir ni quitar logotipos (ADR-037) | **sí** |
 | `GOOGLE_WALLET_ISSUER_ID` | el de tu emisor | no |
 | `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64` | solo si ya tienes una cuenta de servicio configurada; de lo contrario, deja Wallet como no configurado | **sí** |
 | `GOOGLE_WALLET_MODE` | `demo` (hasta que Google apruebe la emisión pública) | no |
@@ -29,10 +28,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 
 No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y desactivan la exigencia de `TRUSTED_IP_HEADER`. `ENABLE_MULTI_BUSINESS_ENROLLMENT` ya no existe: el alta de clientes de cada negocio la decide `businesses.customer_enrollment_open` en la base (ADR-033).
 
-Generar el pepper:
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-```
+`PURCHASE_REFERENCE_PEPPER` ya no se usa (ADR-042). Si el hosting la tiene, consérvala hasta descartar la vuelta a la versión anterior de la app y luego bórrala.
 
 ## 3. Dominio
 1. Primero publica en el dominio temporal de la Node.js Web App y verifica que `/` y `/entrar` cargan. Después, en el dashboard de la aplicación, usa **Connect domain** para `loyalty.iautomexa.com`.
@@ -52,11 +48,11 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   6. Las direcciones IP (por ejemplo `192.168.100.25`) no se pueden autorizar. Para probar desde el celular en la red local, usa el dominio publicado.
   7. Pruebas automáticas (Playwright): Cloudflare recomienda sus llaves de prueba (`1x00000000000000000000AA` y el secreto `1x0000000000000000000000000000000AA`) en un proyecto de Supabase de pruebas, no en el de producción.
 - **Authentication → Multi-Factor:** confirma que TOTP está habilitado. Después, en `/cuenta`, activa tu verificación en dos pasos como propietario.
-- **MFA obligatoria (`20261218100000_mfa_obligatoria.sql`, ADR-032):** antes de aplicar esta migración en producción, **cada owner/admin real debe tener su TOTP inscrito** (en `/cuenta` → *Verificación en dos pasos*). Quien no lo tenga no queda bloqueado, pero en su siguiente ingreso será redirigido a `/cuenta/verificacion` para inscribirlo y no podrá usar la consola (ni barra ni caja) hasta terminar. Revisa en Authentication → Users que cada owner/admin tenga un factor verificado. La inscripción en el primer ingreso es el punto débil: si alguien ya tuviera la contraseña de una cuenta sin factor, podría inscribir el suyo. Manager y barista no cambian.
+- **MFA obligatoria (`20261218100000_mfa_obligatoria.sql`, ADR-032):** antes de aplicar esta migración en producción, **cada owner/admin real debe tener su TOTP inscrito** (en `/cuenta` → *Verificación en dos pasos*). Quien no lo tenga no queda bloqueado, pero en su siguiente ingreso será redirigido a `/cuenta/verificacion` para inscribirlo y no podrá usar la consola (ni la barra) hasta terminar. Revisa en Authentication → Users que cada owner/admin tenga un factor verificado. La inscripción en el primer ingreso es el punto débil: si alguien ya tuviera la contraseña de una cuenta sin factor, podría inscribir el suyo. Manager y barista no cambian.
 - **Imágenes solo desde el servidor (`20261231100000_storage_solo_servidor.sql`, ADR-037):** aquí el orden es **primero la app y después la migración**. La app nueva sube con `SUPABASE_SECRET_KEY` y funciona con las políticas anteriores; la app anterior sube con la sesión del usuario y dejaría de poder hacerlo.
 - **Panel de plataforma (`20261231110000_panel_plataforma.sql`, ADR-038):** si se publica junto con la anterior, usa el mismo orden: app y después ambas migraciones. Sin la migración, el personal entra con normalidad y solo `/plataforma` da error (comprobado en Supabase local). Luego nombra al administrador (`docs/seguridad.md`).
   1. Confirma que `SUPABASE_SECRET_KEY` está definida y publica la app.
-  2. Sube un logotipo y una foto de prueba. Esto también comprueba que `sharp` funciona en el hosting. Si aparece “El servidor no puede procesar imágenes”, falta su binario: instala con `npm ci` en el propio servidor, sin `--omit=optional`.
+  2. Sube un logotipo de prueba. Esto también comprueba que `sharp` funciona en el hosting. Si aparece “El servidor no puede procesar imágenes”, falta su binario: instala con `npm ci` en el propio servidor, sin `--omit=optional`.
   3. Aplica la migración tras un respaldo y repite la prueba. No la dejes pendiente: hasta aplicarla, un owner/admin todavía puede subir directo a Storage.
   4. Para volver a la versión anterior de la app, revierte antes la migración (pasos en su encabezado).
 - **Lectura por conjunto (`20270101100000_rls_por_conjunto.sql`, ADR-039):** orden **primero la app y después la migración**.
@@ -80,10 +76,46 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   5. **Para volver a la versión anterior de la app** basta publicarla; la migración se queda. Necesita productos activos para sumar, y su pantalla Programa pide elegir un tope en dinero al publicar otra regla. No restaures la restricción anterior: los sellos ya dados sin compra no la cumplen.
 
   Comprobado en Supabase local con la app anterior compilada: registro, sello con producto y folio, canje, movimientos y cambio de regla sobre la base migrada, también con una regla sin tope y con sellos ya dados por `add_stamp`.
+- **Retiro del camino de venta (ADR-042):** dos migraciones con reglas distintas. Orden completo: `20270102100000` → esta app → `20270103100000` → respaldo y autorización → `20270103110000`.
+  1. Publica la app. Funciona sin ninguna de las dos migraciones.
+  2. **`20270103100000_retira_funciones_de_venta.sql`** no toca filas. Aplícala con la app ya publicada: la anterior seguiría dando sellos y canjes, pero su pantalla Catálogo fallaría. Después comprueba un sello, un canje, un reverso y `/movimientos`.
+  3. **`20270103110000_elimina_tablas_de_venta.sql` BORRA DATOS Y NO TIENE REVERSIÓN.** No es urgente: las tablas ya no se leen ni se escriben. Sigue el apartado de abajo.
+  4. **Para volver a la versión anterior de la app** después del paso 2 hace falta una migración nueva que vuelva a crear las funciones, los permisos y las políticas desde las migraciones anteriores, y `PURCHASE_REFERENCE_PEPPER`. Después del paso 3 ya no es posible sin restaurar el respaldo.
+
+  **`supabase db push` aplica todas las migraciones pendientes juntas.** Si las tablas tienen filas, la primera queda aplicada y la destructiva se detiene sin cambiar nada; mientras siga pendiente, detendrá también cualquier migración posterior. Si las tablas están **vacías, la destructiva se aplica sin preguntar**. Para hacer solo el paso 2, aplica ese archivo por separado y regístralo con `supabase migration repair --status applied 20270103100000`.
+
+  **Cómo aplicar la destructiva**
+  1. Revisa qué se perdería y enséñaselo al dueño. Pide su autorización por escrito:
+     ```sql
+     select 'products' as tabla, count(*) from public.products
+     union all select 'product_categories', count(*) from public.product_categories
+     union all select 'product_recipes', count(*) from public.product_recipes
+     union all select 'stock_items', count(*) from public.stock_items
+     union all select 'stock_balances', count(*) from public.stock_balances
+     union all select 'stock_movements', count(*) from public.stock_movements
+     union all select 'stock_unit_changes', count(*) from public.stock_unit_changes
+     union all select 'pos_sales', count(*) from public.pos_sales
+     union all select 'pos_sale_lines', count(*) from public.pos_sale_lines
+     union all select 'sales_imports', count(*) from public.sales_imports
+     union all select 'sales_lines', count(*) from public.sales_lines
+     union all select 'expenses', count(*) from public.expenses
+     union all select 'nfc_devices', count(*) from public.nfc_devices;
+     ```
+  2. Respalda esquema y datos (`supabase db dump --linked --file …` y otra vez con `--data-only --use-copy`). **Restaura el respaldo en una base aparte y compara los conteos**: un archivo que no se ha restaurado no cuenta como respaldo.
+  3. Con poco uso, aplica el archivo en una sola sesión, con la confirmación antes. En el SQL Editor: pega primero esta línea y debajo el archivo completo, y ejecuta todo junto. Con `psql`:
+     ```bash
+     psql "$URL_DE_LA_BASE" -1 -v ON_ERROR_STOP=1 \
+       -c "set loyalty.eliminar_datos_de_venta = 'si, tengo respaldo'" \
+       -f supabase/migrations/20270103110000_elimina_tablas_de_venta.sql
+     ```
+     Si otra sesión usa las tablas, falla a los 5 segundos sin cambiar nada; repítelo.
+  4. Regístrala: `supabase migration repair --status applied 20270103110000`.
+  5. Comprueba `/movimientos` con una compra antigua (importe visible), un canje de una recompensa con «Valor máximo» y un sello nuevo.
+
+  **Fotos de producto.** Las migraciones no borran archivos. El bucket `product-photos` es público: hasta retirarlo, quien conserve la dirección de una foto puede abrirla. Descarga las que quieras guardar; luego, en Storage → `product-photos`, usa *Empty bucket* y *Delete bucket* (o `emptyBucket` y `deleteBucket` de la API con la llave secreta). No borres filas de `storage.objects` con SQL: los archivos quedarían ocupando espacio sin forma de encontrarlos. No toques `business-logos`.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
-- **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo; `db push` no ejecuta el seed. Para el proyecto de pruebas actual, aplica `20261030120000_demo_catalog.sql` solo tras un respaldo nuevo de esquema y datos y la revisión del `dry-run` como indica [demo pública](demo-publica.md). No uses `db reset` remoto ni sustituyas datos existentes. El negocio debe seguir marcado `is_demo = true` mientras se muestren estos datos.
-- **Reportes ficticios:** desde `/inicio`, el propietario puede generar 60 días de ventas importadas y gastos marcados DEMO. Se pueden borrar desde la misma sección. No se crean clientes, sellos ni ventas reales de caja.
+- **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo con un negocio neutro y su programa; `db push` no ejecuta el seed. No uses `db reset` remoto ni sustituyas datos existentes.
 
 ## 5. Google Wallet para tus amigos
 - En modo `demo`, agrega cada cuenta de Google que vaya a probar en **Google Pay & Wallet Console → Google Wallet API → Test accounts**.
@@ -93,15 +125,17 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ## 6. Verificación después de publicar
 - [ ] Solo hay acceso por invitación a la consola; ninguna contraseña de owner/admin se comparte con prospectos. La portada pública deja claro qué funciones aún no están integradas.
 - [ ] Datos personales de pruebas revisados antes de dar acceso a cualquier tercero; si el entorno contiene datos no ficticios, no dar acceso a la consola hasta separarlos.
-- [ ] `/inicio` muestra el recorrido y distingue los reportes DEMO; caja no presenta una venta de ejemplo como cobro real.
+- [ ] Un negocio marcado `is_demo` muestra el aviso de demostración en su consola.
 - [ ] `https://loyalty.iautomexa.com` carga la portada sin errores de CSP en la consola del navegador.
 - [ ] `/` y `/en` tienen canonical al dominio final, `robots` permite indexarlas y `/sitemap.xml` solo enumera esas dos rutas. El panel, cuenta y tarjeta siguen `noindex`.
 - [ ] Registro de cliente con código por correo; el QR aparece en `/c/<slug>/tarjeta`.
 - [ ] Migración `20261218110000_alta_clientes_por_negocio.sql` aplicada tras un respaldo. No abre ningún negocio: ábrelo a mano cuando su aviso de privacidad esté aprobado ([personalizar un negocio](personalizar-negocio.md)).
 - [ ] Migración `20261222110000_marca_por_negocio.sql` aplicada **antes** de publicar esta versión de la app: las páginas `/c/<slug>` leen sus columnas y sin ellas muestran un error.
-- [ ] Migración `20261231100000_storage_solo_servidor.sql` aplicada **después** de publicar esta versión de la app, con un logotipo y una foto subidos antes y después.
+- [ ] Migración `20261231100000_storage_solo_servidor.sql` aplicada **después** de publicar esta versión de la app, con un logotipo subido antes y después.
 - [ ] Migración `20270101100000_rls_por_conjunto.sql` aplicada **después** de publicar esta versión de la app. Sin sesión, `GET /rest/v1/businesses` con la llave publicable responde `permission denied`.
 - [ ] Migración `20270102100000_sello_simple.sql` aplicada **antes** de publicar esta versión de la app, y un sello dado sin producto ni folio.
+- [ ] Migración `20270103100000_retira_funciones_de_venta.sql` aplicada **después** de publicar esta versión de la app. Sellos, canjes, reversos y movimientos anteriores funcionan.
+- [ ] Migración `20270103110000_elimina_tablas_de_venta.sql`: **solo** con autorización del dueño y un respaldo ya restaurado aparte. Puede quedar pendiente.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.
@@ -116,6 +150,5 @@ Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de
 - Pruebas de concurrencia en el proyecto de la nube: las de sellos y canjes solo se hicieron en Supabase local.
 - Alertas de fraude interno.
 - Aviso de privacidad revisado legalmente.
-- Catálogo y logotipo reales.
+- Logotipo y programa reales de cada negocio.
 - Apple Wallet.
-- Cobro integrado con tarjeta e impresión física: siguen **no configurados**; no afirmar que funcionan en una promoción.

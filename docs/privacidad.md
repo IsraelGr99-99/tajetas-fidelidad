@@ -5,7 +5,7 @@
 ## Qué se guarda
 - **Un** canal de contacto verificado: correo **o** teléfono (nunca ambos; si Auth tiene los dos, se guarda solo el correo).
 - Nombre corto opcional (máx. 40 caracteres) para que el personal salude.
-- Folio de ticket solo como HMAC-SHA256 con pepper secreto (no reversible sin el secreto).
+- De compras anteriores a ADR-041: importe, productos y el folio solo como HMAC-SHA256 (no reversible sin el secreto). Las visitas nuevas no guardan nada de esto.
 - Historial de sellos y canjes.
 - Día y mes de cumpleaños solo si hay consentimiento promocional separado; no se solicita el año.
 - Si el cliente desactiva su cuenta: motivo escrito (máximo 200 caracteres), categoría y fecha. El propietario puede verlo hasta que la cuenta se reactive o se elimine.

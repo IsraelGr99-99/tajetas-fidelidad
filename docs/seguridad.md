@@ -21,7 +21,7 @@ Un agente auditor revisó en modo de solo lectura las migraciones, el proxy, las
 | I1 | Info | Owner/admin pueden leer contacto completo por PostgREST | ℹ️ Por diseño: administración puede ver datos de clientes; la UI los muestra enmascarados |
 | I2 | Info | Campañas legibles entre empresas | ✅ Solo personal o clientes de esa empresa |
 | I3 | Info | Un gerente leía todas las tarjetas | ✅ Solo dueño de la tarjeta y administración |
-| I4 | Info | `staff_lookup_card` obsoleta y sin validar apartados | ✅ Revocada |
+| I4 | Info | `staff_lookup_card` obsoleta y sin validar apartados | ✅ Revocada y, desde ADR-042, eliminada |
 | I5 | Info | Riesgo de funciones ejecutables por accidente | ✅ Prueba de inventario: `anon` no ejecuta nada y `authenticated` solo una lista permitida |
 | I6 | Info | "Append-only incluido superusuario" exagerado | ✅ Corregido: un superusuario puede desactivar triggers; la protección es contra roles de la app |
 | I7–I9 | Info | Reverso en cascada (FIFO), límites internos de admin, abuso de ajustes | ℹ️ Aceptados y auditados; pendiente agregar alertas en el panel |
@@ -107,10 +107,10 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 | Lectura entre negocios | Políticas RLS por conjunto en todas las tablas legibles; matriz de 19 tipos de persona y dos negocios | `rls-por-conjunto.test.ts` |
 | IDOR/BOLA | Cada RPC deriva la empresa del objeto y valida rol y sucursal; lo ajeno responde `not_found` | `security.test.ts`, `admin.test.ts` |
 | Repetición de QR | Token de 256 bits, solo hash en BD, TTL ≤ 5 min, un uso; el apartado queda ligado a barista y sucursal | `loyalty.test.ts`, `bar-flow.test.ts` |
-| NFC clonado | El id NFC solo indica sucursal; no autoriza nada | `loyalty.test.ts` |
+| Funciones sin uso con permisos amplios | Las 29 RPC de catálogo, compra con folio, caja, inventario, gastos y NFC se eliminaron, y sus tablas no se leen por la API (ADR-042) | `retiro-ventas.test.ts`, `audit-fixes.test.ts` (inventario exacto) |
 | Doble acreditación o canje | Idempotencia, apartado de un solo uso, espera mínima, máximo diario, `FOR UPDATE`, CHECK ≥ 0. Desde ADR-041 no se detecta un mismo ticket usado en dos tarjetas: riesgo aceptado por el dueño | `add-stamp.test.ts`, `loyalty.test.ts` |
-| Fraude interno | Sin auto-acreditación; acreditar sin QR exige gerente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
-| Robo de credenciales de administración | MFA TOTP obligatoria: owner/admin sin `aal2` + factor verificado no tienen rol en la base (RPC, RLS, Storage, barra y caja) | `mfa.test.ts`, `audit-fixes.test.ts` |
+| Fraude interno | Sin auto-acreditación; nadie da un sello sin escanear el QR del cliente; reversos y ajustes con motivo y actor | `audit-fixes.test.ts` |
+| Robo de credenciales de administración | MFA TOTP obligatoria: owner/admin sin `aal2` + factor verificado no tienen rol en la base (RPC, RLS, Storage y barra) | `mfa.test.ts`, `audit-fixes.test.ts` |
 | Abuso de envíos | Límites en la BD + Supabase; CAPTCHA Turnstile en Supabase Auth (activar), exigido en el build con `REQUIRE_CAPTCHA=true`; límite por dispositivo que falla cerrado sin IP de confianza | `staff-login.test.ts`, `src/actions/staff-login.test.ts`, `tests/deploy-config.test.ts` |
 | Alta de clientes en negocios sin aviso propio | `customer_enrollment_open` verificada en las RPC de alta y reactivación; columna modificable solo por `service_role` o `platform_set_enrollment`, que exige datos de privacidad y confirmación legal auditada | `enrollment-closed.test.ts`, `plataforma.test.ts` |
 | Abuso del panel de plataforma | Tabla privada, `aal2` + factor, 404 para los demás, solo conteos, límites y auditoría de cada cambio | `plataforma.test.ts`, `session.test.ts` |
@@ -126,6 +126,11 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 - La página pública muestra a cualquiera que tenga el enlace el nombre, la marca y los datos de privacidad del negocio. Un enlace fácil de adivinar se puede abrir; la función no tiene límite de intentos propio.
 - **El hueco se cierra al aplicar `20270101100000_rls_por_conjunto.sql`**, no con publicar la app.
 
+## Retiro del camino de venta (2026-12-30, ADR-042)
+- `20270103110000_elimina_tablas_de_venta.sql` borra datos. Se detiene si hay filas y no se confirmó en la misma sesión, pero **no comprueba que exista un respaldo**: eso depende de quien la aplica.
+- Las fotos de producto siguen siendo públicas por su dirección hasta retirar el bucket `product-photos` a mano (`docs/despliegue.md`). Nadie puede listarlas ni escribir en él con su sesión.
+- `purchases.reference_hash` conserva el HMAC del folio de compras anteriores. Sin el pepper no se puede relacionar con un ticket.
+
 ## Pendientes antes de producción
 - Activar CAPTCHA en Supabase, definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `REQUIRE_CAPTCHA=true` en producción.
 - Definir `TRUSTED_IP_HEADER` con la cabecera que el hosting reescribe y comprobarla en Hostinger (sin ella, el personal no puede pedir códigos en producción).
@@ -133,5 +138,4 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 - Recuperación de MFA: hoy, si un owner/admin pierde su teléfono, otra persona con acceso al panel de Supabase debe quitar su factor (Authentication → Users). Falta un procedimiento documentado y auditado.
 - Pruebas de concurrencia con varias conexiones contra Supabase. PGlite usa una sola, así que las carreras de bloqueo no se pudieron reproducir.
 - Alertas: barista con proporción alta de sellos, ajustes grandes, reversos de canje.
-- Cruce de ventas con tarjeta contra el POS importado, por folio y día.
 - Confirmar en el proyecto en la nube la política de contraseñas, la confirmación de correo y los límites de Auth.
