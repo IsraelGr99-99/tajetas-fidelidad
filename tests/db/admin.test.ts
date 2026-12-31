@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { IDS, TestDb, idemKey, ticketHash } from "./harness";
+import { IDS, TestDb, idemKey, randomHash } from "./harness";
 
 let db: TestDb;
 let owner: { userId: string; staffId: string };
@@ -20,14 +20,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-async function earnFor(customer: { userId: string; cardId: string }) {
-  const token = await db.scanToken(customer.userId, customer.cardId);
-  const americano = await db.productId("Americano (ejemplo)");
-  const staff = await db.createStaff("barista");
-  return db.rpc(staff.userId, "record_earn", [
-    IDS.branch, idemKey(), ticketHash(), JSON.stringify([{ product_id: americano, quantity: 1 }]), token, null, null,
-  ]);
-}
+/** Una persona distinta por sello: así no interviene el límite por empleado. */
+const earnFor = async (customer: { userId: string; cardId: string }) => db.stamp((await db.createStaff("barista")).userId, customer);
 
 describe("bitácora", () => {
   test("gerente ve su sucursal con cliente enmascarado y actor; barista no", async () => {
@@ -53,7 +47,7 @@ describe("bitácora", () => {
     await db.rpc(manager.userId, "reverse_ledger_event", [e.event_id, "Ticket anulado", idemKey(), "voided"]);
     const r = await db.rpc(manager.userId, "list_ledger", [IDS.business, IDS.branch, 100, null]);
     const row = (r.events as Record<string, unknown>[]).find((x) => x.id === e.event_id)!;
-    expect(row).toMatchObject({ reversed: true, reversible: false, purchase_status: "voided" });
+    expect(row).toMatchObject({ reversed: true, reversible: false });
   });
 
   test("otra empresa no puede leer la bitácora", async () => {
@@ -69,31 +63,6 @@ describe("resumen", () => {
     expect(Number(r.customers_total)).toBeGreaterThan(0);
     expect(Number(r.earns_today)).toBeGreaterThan(0);
     expect(await db.rpc(manager.userId, "business_summary", [IDS.business])).toMatchObject({ code: "forbidden" });
-  });
-});
-
-describe("catálogo", () => {
-  test("admin crea y edita productos con auditoría; gerente no", async () => {
-    const created = await db.rpc(admin.userId, "upsert_product", [IDS.business, null, "Chai latte", "Bebidas", 7000, true, true]);
-    expect(created.ok).toBe(true);
-    const edited = await db.rpc(admin.userId, "upsert_product", [IDS.business, created.product_id, "Chai latte", "Bebidas", 7200, true, true]);
-    expect(edited.ok).toBe(true);
-    const [p] = await db.admin<{ price_cents: number }>("select price_cents from public.products where id = $1", [created.product_id]);
-    expect(p.price_cents).toBe(7200);
-    const audit = await db.admin("select 1 from public.audit_log where action = 'product.upsert' and entity_id = $1", [created.product_id]);
-    expect(audit).toHaveLength(2);
-    expect(await db.rpc(manager.userId, "upsert_product", [IDS.business, null, "X", "Bebidas", 1000, true, true])).toMatchObject({ code: "forbidden" });
-  });
-
-  test("valida nombre duplicado y precio negativo", async () => {
-    expect(await db.rpc(admin.userId, "upsert_product", [IDS.business, null, "Chai latte", "Bebidas", 7000, true, true])).toMatchObject({ code: "duplicate_name" });
-    expect(await db.rpc(admin.userId, "upsert_product", [IDS.business, null, "Gratis", "Bebidas", -1, true, true])).toMatchObject({ code: "invalid_request" });
-  });
-
-  test("no se puede editar un producto de otra empresa", async () => {
-    const [p] = await db.admin<{ id: string }>("select id from public.products where business_id = $1 limit 1", [IDS.business]);
-    const outsider = await db.createStaff("owner", { businessId: otherBusiness, branchAccess: false });
-    expect(await db.rpc(outsider.userId, "upsert_product", [otherBusiness, p.id, "Hack", "Bebidas", 1, true, true])).toMatchObject({ code: "not_found" });
   });
 });
 
@@ -204,7 +173,7 @@ describe("clientes", () => {
       .toMatchObject({ ok: true });
     expect(await db.rpc(c.userId, "get_my_card", ["negocio-ejemplo"]))
       .toMatchObject({ ok: false, code: "not_enrolled" });
-    expect(await db.rpc(c.userId, "issue_scan_token", [c.cardId, "identify", ticketHash(), 120]))
+    expect(await db.rpc(c.userId, "issue_scan_token", [c.cardId, "identify", randomHash(), 120]))
       .toMatchObject({ ok: false, code: "card_not_found" });
     expect(await db.rpc(c.userId, "get_my_account_status", ["negocio-ejemplo"]))
       .toMatchObject({ ok: true, status: "disabled" });
@@ -267,7 +236,7 @@ describe("clientes", () => {
 });
 
 describe("privilegios", () => {
-  test.each(["list_ledger", "business_summary", "upsert_product", "invite_staff", "list_staff", "admin_find_customers", "delete_my_customer_data"])(
+  test.each(["list_ledger", "business_summary", "upsert_branch", "invite_staff", "list_staff", "admin_find_customers", "delete_my_customer_data"])(
     "anon no ejecuta %s",
     async (fn) => {
       await expect(db.as(null, `select public.${fn}()`)).rejects.toThrow(/permission denied|does not exist/);

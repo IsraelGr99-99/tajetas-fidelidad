@@ -11,8 +11,6 @@ import { PGlite } from "@electric-sql/pglite";
  */
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const MIGRATIONS_DIR = path.join(ROOT, "supabase/migrations");
-/** Catálogo ficticio que usan las pruebas; el seed solo trae un negocio neutro. */
-export const CATALOG_FIXTURE = path.join(import.meta.dirname, "fixtures/catalogo.sql");
 
 const SUPABASE_STUB = `
 create role anon nologin;
@@ -107,7 +105,6 @@ export class TestDb {
     }
     if (options.seed !== false && !options.stopBefore) {
       await pg.exec(readFileSync(path.join(ROOT, "supabase/seed.sql"), "utf8"));
-      await pg.exec(readFileSync(CATALOG_FIXTURE, "utf8"));
     }
     return new TestDb(pg);
   }
@@ -208,9 +205,13 @@ export class TestDb {
     return { userId, cardId: r.card_id as string };
   }
 
-  async productId(name: string): Promise<string> {
-    const [p] = await this.admin<{ id: string }>("select id from public.products where name = $1", [name]);
-    return p.id;
+  /** Da sellos como la barra: aparta el QR del cliente y confirma. Si el apartado se rechaza, devuelve ese rechazo. */
+  async stamp(staffUserId: string, customer: { userId: string; cardId: string }, opts: { branch?: string; quantity?: number; key?: string } = {}) {
+    const branch = opts.branch ?? IDS.branch;
+    const hold = randomHash();
+    const claim = await this.rpc(staffUserId, "staff_claim_card", [branch, await this.scanToken(customer.userId, customer.cardId), hold]);
+    if (!claim.ok) return claim;
+    return this.rpc(staffUserId, "add_stamp", [branch, hold, opts.quantity ?? 1, opts.key ?? idemKey()]);
   }
 
   /** Emite un token QR como lo haría la app: token aleatorio, se registra solo su hash. */
@@ -247,8 +248,9 @@ export function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-export function ticketHash(): string {
-  return sha256(`ticket-${randomUUID()}`);
+/** Huella aleatoria con el formato de un código de tarjeta o apartado. */
+export function randomHash(): string {
+  return sha256(randomUUID());
 }
 
 export function idemKey(): string {

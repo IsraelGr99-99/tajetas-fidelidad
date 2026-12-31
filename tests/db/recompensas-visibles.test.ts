@@ -1,16 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { IDS, type Json, TestDb, idemKey, sha256, ticketHash } from "./harness";
+import { IDS, type Json, TestDb, idemKey, sha256 } from "./harness";
 
 const MIGRATION = "20270101110000_recompensas_y_sellos_visibles.sql";
 
 let db: TestDb;
 let owner: string;
 let barista: string;
-let americano: string;
 
 beforeAll(async () => {
   db = await TestDb.create();
-  americano = await db.productId("Americano (ejemplo)");
   owner = (await db.createStaff("owner", { branchAccess: false })).userId;
   barista = (await db.createStaff("barista")).userId;
 });
@@ -20,7 +18,7 @@ afterAll(async () => {
 
 const hold = () => sha256(`hold-${crypto.randomUUID()}`);
 
-/** Publica una regla nueva; sin espera entre compras para poder encadenarlas. */
+/** Publica una regla nueva; sin espera entre visitas para poder encadenarlas. */
 async function publish(rules: { reward: string; required: number; perPurchase?: number; perDay?: number; wait?: number }) {
   const r = await db.rpc(owner, "publish_campaign_version", [
     IDS.campaign,
@@ -45,8 +43,7 @@ async function claim(c: Customer, purpose: "identify" | "redeem" = "identify") {
   expect(r.ok).toBe(true);
   return { r, h };
 }
-const earn = (h: string, quantity: number, key = idemKey(), ticket = ticketHash()) =>
-  db.rpc(barista, "record_earn", [IDS.branch, key, ticket, JSON.stringify([{ product_id: americano, quantity }]), h, null, null]);
+const earn = (h: string, quantity: number) => db.rpc(barista, "add_stamp", [IDS.branch, h, quantity, idemKey()]);
 const descriptions = (r: Json) => (r.pending_rewards as { reward_description: string }[]).map((p) => p.reward_description);
 const snapshot = async (cardId: string) =>
   (await db.service<{ r: Json }>("select public.wallet_card_snapshot($1) as r", [cardId]))[0].r;
@@ -54,14 +51,14 @@ const snapshot = async (cardId: string) =>
 describe("sellos que anuncia la barra", () => {
   test("con regla de 3 sellos, lo anunciado para cada cantidad es lo que se registra", async () => {
     await publish({ reward: "Un corte", required: 4, perPurchase: 3 });
-    // [saldo inicial, productos]: sin completar, justo al completar, con sobrante y con más productos que el máximo.
-    for (const [start, units] of [[0, 1], [0, 2], [0, 5], [1, 3], [2, 3], [3, 3]]) {
+    // [saldo inicial, sellos]: sin completar, el máximo por visita, justo al completar y con sobrante.
+    for (const [start, units] of [[0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 3]]) {
       const c = await db.createCustomer();
       if (start) await db.rpc(owner, "adjust_stamps", [c.cardId, start, "Saldo inicial de prueba", idemKey()]);
       const { r, h } = await claim(c);
       const preview = r.earn_preview as Json[];
       expect(preview).toHaveLength(3);
-      const said = preview[Math.min(units, preview.length) - 1];
+      const said = preview[units - 1];
       const done = await earn(h, units);
       expect({ start, units, ...said }).toEqual({
         start, units,
@@ -81,7 +78,7 @@ describe("sellos que anuncia la barra", () => {
     expect(await earn(h, 1)).toMatchObject({ rewards_issued: 1, stamps_balance: 7 });
   });
 
-  test("avisa del máximo diario y de la espera con el mismo criterio que rechaza la compra", async () => {
+  test("avisa del máximo diario y de la espera con el mismo criterio que rechaza el sello", async () => {
     await publish({ reward: "Un corte", required: 9, perDay: 2 });
     const c = await db.createCustomer();
     const first = await claim(c);

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type Aal, IDS, TestDb, idemKey, ticketHash } from "./harness";
+import { type Aal, IDS, TestDb, idemKey, randomHash } from "./harness";
 
 /**
  * H-02 / ADR-032: owner y admin necesitan SIEMPRE una sesión aal2 con un factor
@@ -21,7 +21,6 @@ const rules = JSON.stringify({
   rewardDescription: "Una recompensa de cortesía",
   stampsRequired: 9,
   stampsPerPurchase: 1,
-  rewardCap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null },
   minSecondsBetweenEarns: 0,
   maxEarnsPerDay: 20,
 });
@@ -66,14 +65,12 @@ describe.each(["owner", "admin"] as const)("%s sin aal2 no administra", (role) =
     for (const [fn, r] of Object.entries(ok)) expect({ fn, ok: r.ok }).toEqual({ fn, ok: true });
   });
 
-  test("la barra y su catálogo también exigen aal2 para owner/admin", async () => {
+  test("la barra también exige aal2 para owner/admin", async () => {
     const staff = await db.createStaff(role, { branchAccess: false });
     const token = await db.scanToken(customer.userId, customer.cardId);
-    expect((await db.rpc(staff.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).ok).toBe(false);
-    expect((await db.rpc(staff.userId, "staff_catalog", [IDS.business], "aal1")).ok).toBe(false);
-    expect((await db.rpc(staff.userId, "staff_catalog", [IDS.business], "aal2")).ok).toBe(true);
+    expect((await db.rpc(staff.userId, "staff_claim_card", [IDS.branch, token, randomHash()], "aal1")).ok).toBe(false);
     const token2 = await db.scanToken(customer.userId, customer.cardId);
-    expect((await db.rpc(staff.userId, "staff_claim_card", [IDS.branch, token2, ticketHash()], "aal2")).ok).toBe(true);
+    expect((await db.rpc(staff.userId, "staff_claim_card", [IDS.branch, token2, randomHash()], "aal2")).ok).toBe(true);
   });
 
   test("RLS y Storage: sin aal2 no ve tablas de administración ni sube archivos", async () => {
@@ -81,7 +78,7 @@ describe.each(["owner", "admin"] as const)("%s sin aal2 no administra", (role) =
     // (Su propia fila de personal siempre la ve; las de sus compañeros no.)
     const others = "select id from public.staff_members where business_id = $1 and user_id <> $2";
     expect(await db.as(staff.userId, others, [IDS.business, staff.userId], "aal1")).toEqual([]);
-    expect(await db.as(staff.userId, "select id from public.stock_items where business_id = $1", [IDS.business], "aal1")).toEqual([]);
+    expect(await db.as(staff.userId, "select id from public.audit_log where business_id = $1", [IDS.business], "aal1")).toEqual([]);
     await expect(
       db.as(staff.userId, "insert into storage.objects (bucket_id, name) values ('business-logos', $1)", [`${IDS.business}/mfa.png`], "aal1"),
     ).rejects.toThrow(/row-level security/);
@@ -107,11 +104,10 @@ describe.each(["owner", "admin"] as const)("%s sin aal2 no administra", (role) =
 });
 
 describe("manager y barista no cambian (ADR-018/N2)", () => {
-  test("barista sin factor opera la barra y lee su catálogo con aal1", async () => {
+  test("barista sin factor opera la barra con aal1", async () => {
     const barista = await db.createStaff("barista");
     const token = await db.scanToken(customer.userId, customer.cardId);
-    expect((await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).ok).toBe(true);
-    expect((await db.rpc(barista.userId, "staff_catalog", [IDS.business], "aal1")).ok).toBe(true);
+    expect((await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, randomHash()], "aal1")).ok).toBe(true);
     const ctx = await db.rpc(barista.userId, "get_staff_context", [], "aal1");
     expect((ctx.memberships as { mfa_pending: boolean; mfa_enrolled: boolean }[])[0]).toMatchObject({ mfa_pending: false, mfa_enrolled: false });
   });

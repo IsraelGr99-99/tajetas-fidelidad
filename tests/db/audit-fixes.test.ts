@@ -1,20 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { IDS, TestDb, idemKey, ticketHash } from "./harness";
+import { IDS, TestDb, idemKey, randomHash } from "./harness";
 
 /** Regresiones de la auditoría de seguridad independiente (ver docs/seguridad.md). */
 let db: TestDb;
-let americano: string;
 
 beforeAll(async () => {
   db = await TestDb.create();
-  americano = await db.productId("Americano (ejemplo)");
 });
 afterAll(async () => {
   await db?.close();
 });
-
-const items = () => JSON.stringify([{ product_id: americano, quantity: 1 }]);
 
 describe("M1: el personal no se acredita a sí mismo", () => {
   test("un barista inscrito como cliente no puede apartar, acreditar ni canjear su tarjeta", async () => {
@@ -24,16 +20,14 @@ describe("M1: el personal no se acredita a sí mismo", () => {
     const cardId = r.card_id as string;
 
     const token = await db.scanToken(barista.userId, cardId);
-    expect(await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, ticketHash()])).toMatchObject({ code: "self_service_forbidden" });
+    expect(await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, randomHash()])).toMatchObject({ code: "self_service_forbidden" });
+    // Sin apartado tampoco hay sello: `add_stamp` no acepta el QR directo.
     const token2 = await db.scanToken(barista.userId, cardId);
-    expect(await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items(), token2, null, null])).toMatchObject({
-      code: "self_service_forbidden",
-    });
+    expect(await db.rpc(barista.userId, "add_stamp", [IDS.branch, token2, 1, idemKey()])).toMatchObject({ code: "token_invalid" });
 
     // Un compañero sí puede atenderlo (queda auditado con su nombre).
     const coworker = await db.createStaff("barista");
-    const token3 = await db.scanToken(barista.userId, cardId);
-    expect((await db.rpc(coworker.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items(), token3, null, null])).ok).toBe(true);
+    expect((await db.stamp(coworker.userId, { userId: barista.userId, cardId })).ok).toBe(true);
   });
 });
 
@@ -70,14 +64,14 @@ describe("M4: MFA para owner/admin", () => {
     await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [barista.userId]);
     const c = await db.createCustomer();
     const token = await db.scanToken(c.userId, c.cardId);
-    expect((await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).ok).toBe(true);
+    expect((await db.rpc(barista.userId, "staff_claim_card", [IDS.branch, token, randomHash()], "aal1")).ok).toBe(true);
   });
 });
 
 describe("B1: rechazos de usuarios ajenos no van a la bitácora de la empresa", () => {
   test("se registran sin empresa y con límite por usuario", async () => {
     const intruder = await db.createUser({ email: `i-${randomUUID().slice(0, 6)}@correo.test` });
-    for (let i = 0; i < 70; i++) await db.rpc(intruder, "upsert_product", [IDS.business, null, "Hack", "Bebidas", 1, true, true]);
+    for (let i = 0; i < 70; i++) await db.rpc(intruder, "upsert_branch", [IDS.business, null, "hack", "Hack", null, true]);
     const rows = await db.admin<{ business_id: string | null }>("select business_id from public.audit_log where actor_user_id = $1", [intruder]);
     expect(rows.every((r) => r.business_id === null)).toBe(true);
     expect(rows.length).toBeLessThanOrEqual(60);
@@ -146,13 +140,12 @@ describe("I5: inventario de funciones ejecutables", () => {
 
   test("authenticated solo ejecuta la lista permitida", async () => {
     const allowed = new Set([
-      "public.enroll_customer", "public.get_my_card", "public.issue_scan_token", "public.record_earn", "public.add_stamp", "public.redeem_reward",
+      "public.enroll_customer", "public.get_my_card", "public.issue_scan_token", "public.add_stamp", "public.redeem_reward",
       "public.reverse_ledger_event", "public.adjust_stamps", "public.publish_campaign_version", "public.get_staff_context",
-      "public.list_ledger", "public.business_summary", "public.upsert_product", "public.upsert_branch", "public.invite_staff",
+      "public.list_ledger", "public.business_summary", "public.upsert_branch", "public.invite_staff",
       "public.revoke_staff_invitation", "public.claim_staff_invitations", "public.update_staff_member", "public.list_staff",
       "public.admin_find_customers", "public.delete_my_customer_data", "public.staff_claim_card", "public.staff_release_hold",
-      "public.my_card_status", "public.staff_catalog", "public.bulk_upsert_products", "public.admin_catalog",
-      "public.upsert_product_category", "public.upsert_product_variant", "public.bulk_upsert_product_variants", "public.set_product_image_path",
+      "public.my_card_status",
       "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
       "public.get_my_account_status", "public.disable_my_customer_account", "public.reactivate_my_customer_account",
       "public.set_business_card_theme", "public.set_business_brand", "public.create_demo_business",
@@ -169,8 +162,8 @@ describe("I5: inventario de funciones ejecutables", () => {
       select distinct n.nspname || '.' || p.proname as name
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')`);
-    const unexpected = rows.map((r) => r.name).filter((n) => !allowed.has(n));
-    expect(unexpected).toEqual([]);
+    // En ambos sentidos: nada de más ejecutable y nada en la lista que ya no exista.
+    expect(rows.map((r) => r.name).sort()).toEqual([...allowed].sort());
   });
 });
 
@@ -195,9 +188,9 @@ describe("Re-revisión", () => {
     const owner = await db.createStaff("owner", { branchAccess: false });
     const c = await db.createCustomer();
     const token = await db.scanToken(c.userId, c.cardId);
-    expect(await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token, ticketHash()], "aal1")).toMatchObject({ ok: false });
+    expect(await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token, randomHash()], "aal1")).toMatchObject({ ok: false });
     expect(await db.rpc(owner.userId, "adjust_stamps", [c.cardId, 1, "Ajuste sin segundo paso", idemKey()], "aal1")).toMatchObject({ code: "not_found" });
     const token2 = await db.scanToken(c.userId, c.cardId);
-    expect((await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token2, ticketHash()], "aal2")).ok).toBe(true);
+    expect((await db.rpc(owner.userId, "staff_claim_card", [IDS.branch, token2, randomHash()], "aal2")).ok).toBe(true);
   });
 });

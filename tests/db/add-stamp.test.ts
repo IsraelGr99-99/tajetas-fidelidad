@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { IDS, type Json, TestDb, idemKey, sha256, ticketHash } from "./harness";
+import { IDS, type Json, TestDb, idemKey, sha256, randomHash } from "./harness";
 
 const MIGRATION = "20270102100000_sello_simple.sql";
 const SLUG = "negocio-ejemplo";
@@ -171,17 +171,13 @@ describe("add_stamp: reintentos", () => {
     await intact(c, 2);
   });
 
-  test("una llave de otra operación o de un sello con compra no se confunde", async () => {
+  test("una llave de otra operación no se confunde", async () => {
     await publish({});
     const c = await db.createCustomer();
     const key = idemKey();
     await db.rpc(owner.userId, "adjust_stamps", [c.cardId, 1, "Ajuste de prueba", key]);
     expect(await add((await claim(c)).hold, 1, key)).toMatchObject({ code: "idempotency_conflict" });
-    const old = idemKey();
-    const { hold } = await claim(c);
-    await db.rpc(barista.userId, "record_earn", [IDS.branch, old, ticketHash(), JSON.stringify([{ product_id: await db.productId("Americano (ejemplo)"), quantity: 1 }]), hold, null, null]);
-    expect(await add(hold, 1, old)).toMatchObject({ code: "idempotency_conflict" });
-    await intact(c, 2);
+    await intact(c, 1);
   });
 });
 
@@ -316,7 +312,7 @@ describe("add_stamp: frecuencia y uso", () => {
     expect((await visit(c)).ok).toBe(true);
   });
 
-  test("60 sellos por persona en 10 minutos, compartidos con record_earn; los reintentos no cuentan", async () => {
+  test("60 sellos por persona en 10 minutos, los reintentos no cuentan", async () => {
     await publish({});
     const c = await db.createCustomer();
     const { hold } = await claim(c);
@@ -415,13 +411,17 @@ describe("textos versionados con la regla", () => {
     expect((await events(c.cardId)).at(-1)).toMatchObject({ event_type: "reward_issued", reward_value_cap_cents: 6500 });
   });
 
-  test("una regla ligada al producto más barato no promete $0 cuando no hay productos", async () => {
-    await publish({ required: 1, cap: { kind: "min_eligible_item_in_completing_ticket", maxCents: null } });
-    await db.admin("update public.products set active = false");
-    const c = await db.createCustomer();
-    await visit(c);
-    expect((await events(c.cardId)).at(-1)?.reward_value_cap_cents).toBeNull();
-    await db.admin("update public.products set active = true");
+  test("una regla ligada al producto más barato queda sin tope o con el máximo que tenga escrito, nunca en $0", async () => {
+    for (const maxCents of [null, 8000]) {
+      await publish({ required: 1, cap: { kind: "min_eligible_item_in_completing_ticket", maxCents } });
+      const c = await db.createCustomer();
+      await visit(c);
+      expect((await events(c.cardId)).at(-1)).toMatchObject({ event_type: "reward_issued", reward_value_cap_cents: maxCents });
+      expect(await redeem(c)).toMatchObject({ ok: true, reward_value_cap_cents: maxCents });
+      const adjusted = await db.createCustomer();
+      await db.rpc(owner.userId, "adjust_stamps", [adjusted.cardId, 1, "Sello de papel", idemKey()]);
+      expect((await events(adjusted.cardId)).at(-1)).toMatchObject({ event_type: "reward_issued", reward_value_cap_cents: maxCents });
+    }
   });
 
   test("texto plano con límites", async () => {
@@ -443,15 +443,10 @@ describe("textos versionados con la regla", () => {
     expect(v).toEqual({ stamp_conditions: "Cortes y barba", reward_conditions: "Con cita", reward_cap_kind: "fixed", reward_cap_max_cents: 5000 });
   });
 
-  test("la app anterior puede leer una tarjeta con regla sin tope y sumar con compra", async () => {
+  test("la app anterior puede leer una tarjeta con regla sin tope", async () => {
     await publish({ required: 1 });
     const c = await db.createCustomer();
     expect((await db.rpc(c.userId, "get_my_card", [SLUG])).campaign).toMatchObject({ reward_cap_kind: "min_eligible_item_in_completing_ticket", reward_cap_max_cents: null });
-    const { hold } = await claim(c);
-    const items = JSON.stringify([{ product_id: await db.productId("Americano (ejemplo)"), quantity: 1 }]);
-    expect(await db.rpc(barista.userId, "record_earn", [IDS.branch, idemKey(), ticketHash(), items, hold, null, null])).toMatchObject({ ok: true, rewards_issued: 1 });
-    expect((await redeem(c)).ok).toBe(true);
-    await intact(c, 0);
   });
 });
 
@@ -494,7 +489,7 @@ describe("restricciones del historial", () => {
       const [br] = await old.admin<{ id: string }>("select id from public.branches");
       const c = await old.createCustomer();
       const items = JSON.stringify([{ product_id: p.id, quantity: 1 }]);
-      const earn = () => old.rpc(staff.userId, "record_earn", [br.id, idemKey(), ticketHash(), items, null, c.cardId, null]);
+      const earn = () => old.rpc(staff.userId, "record_earn", [br.id, idemKey(), randomHash(), items, null, c.cardId, null]);
       const first = await earn();
       expect(first).toMatchObject({ ok: true, rewards_issued: 1 });
       await expect(old.rpc(staff.userId, "add_stamp", [br.id, sha256("x"), 1, idemKey()])).rejects.toThrow(/does not exist/);
