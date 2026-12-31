@@ -148,7 +148,7 @@ describe("I5: inventario de funciones ejecutables", () => {
       "public.my_card_status",
       "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
       "public.get_my_account_status", "public.disable_my_customer_account", "public.reactivate_my_customer_account",
-      "public.set_business_card_theme", "public.set_business_brand",
+      "public.set_business_card_theme", "public.set_business_card_design", "public.set_business_brand",
       // ADR-038: comprueban dentro `private.is_platform_admin()` (tabla + aal2 + factor).
       "public.get_platform_context", "public.platform_list_businesses", "public.platform_get_business", "public.platform_create_business",
       "public.platform_reissue_owner_invitation", "public.platform_revoke_owner_invitation", "public.platform_set_enrollment",
