@@ -28,8 +28,8 @@ export const getSignupStatus = cache(async (): Promise<"open" | "closed" | "unav
 export type SignupStep =
   | { step: "email" }
   | { step: "second_factor"; enrolled: boolean }
-  /** Ya tuvo su prueba: no puede registrar otro negocio. */
-  | { step: "trial_used"; businessName: string }
+  /** Ya tuvo su prueba: no puede registrar otro negocio. El nombre solo si sigue siendo su negocio. */
+  | { step: "trial_used"; businessName: string | null }
   | { step: "business"; email: string; invited: boolean; otherBusinesses: string[] };
 
 /** En qué paso va la persona. Solo decide qué se muestra: `signup_create_business` lo comprueba todo otra vez. */
@@ -42,14 +42,18 @@ export async function getSignupStep(): Promise<SignupStep> {
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   if (!user?.email || !user.email_confirmed_at) return { step: "email" };
+  // Antes del segundo paso y del formulario. La respuesta solo habla de esta cuenta y no dice con qué negocio.
+  const eligibility = await supabase.rpc("get_my_signup_eligibility");
+  // PGRST202: la app se publicó antes que la migración. El alta lo comprueba igual.
+  if (eligibility.error && eligibility.error.code !== "PGRST202") throw new Error(`get_my_signup_eligibility falló (${eligibility.error.code ?? "sin código"})`);
+  const trialUsed = eligibility.data?.trial_used === true;
   const enrolled = (user.factors ?? []).some((factor) => factor.status === "verified");
-  if (!enrolled || claimsData.claims.aal !== "aal2") return { step: "second_factor", enrolled };
+  if (!trialUsed && (!enrolled || claimsData.claims.aal !== "aal2")) return { step: "second_factor", enrolled };
 
   const context = await supabase.rpc("get_staff_context");
   if (context.error) throw new Error(`get_staff_context falló (${context.error.code ?? "sin código"})`);
   const parsed = staffContextSchema.parse(context.data);
   const memberships = parsed.ok ? parsed.memberships : [];
-  const used = memberships.find((m) => m.role === "owner" && m.subscription?.trial_ends_at);
-  if (used) return { step: "trial_used", businessName: used.business_name };
+  if (trialUsed) return { step: "trial_used", businessName: memberships.find((m) => m.role === "owner")?.business_name ?? null };
   return { step: "business", email: user.email, invited: parsed.ok && parsed.pending_invitations, otherBusinesses: memberships.map((m) => m.business_name) };
 }

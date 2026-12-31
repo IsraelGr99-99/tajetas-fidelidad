@@ -57,9 +57,10 @@ async function OpenSignup() {
   const current = await getSignupStep();
 
   if (current.step === "trial_used") return <>
-    <h1>Ya registraste un negocio</h1>
-    <p className={styles.intro}>Tu cuenta es dueña de <strong className="break-words">{current.businessName}</strong> y ya usó su prueba. Cada persona puede registrar un solo negocio.</p>
-    <div className="mt-6 flex flex-col gap-3 sm:flex-row"><Link href={CONSOLE_HOME} className="workspace-action">Ir a mi consola</Link>
+    <h1>Ya usaste tu prueba</h1>
+    <p className={styles.intro}>{current.businessName ? <>Tu cuenta es dueña de <strong className="break-words">{current.businessName}</strong>. </> : "Con esta cuenta o este buzón ya se registró un negocio. "}Cada persona puede registrar un solo negocio con prueba.</p>
+    {current.businessName ? null : <p className={styles.help}>Si necesitas otro negocio, escríbenos: podemos darlo de alta nosotros.</p>}
+    <div className="mt-6 flex flex-col gap-3 sm:flex-row">{current.businessName ? <Link href={CONSOLE_HOME} className="workspace-action">Ir a mi consola</Link> : null}
       <SignOutButton className="workspace-action-secondary" /></div>
   </>;
 
