@@ -35,7 +35,7 @@ function fail(code: unknown): Failure {
   return { ok: false, error: rpcErrorMessage(code), code: typeof code === "string" ? code : undefined };
 }
 
-const networkFailure: Failure = { ok: false, error: "Sin conexión con Loyalty. Revisa tu internet y reintenta.", code: "network" };
+const networkFailure: Failure = { ok: false, error: "No hubo respuesta. Revisa tu internet y reintenta.", code: "network" };
 
 // ---------------------------------------------------------------------
 // Escanear y apartar la tarjeta
