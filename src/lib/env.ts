@@ -27,11 +27,9 @@ const serverEnvSchema = z.object({
   APPLE_WWDR_CERT_BASE64: optional,
   APPLE_APNS_KEY_ID: optional,
   APPLE_APNS_KEY_BASE64: optional,
+  // Google Wallet se valida aparte (src/domain/wallet/config.ts): un dato mal escrito solo apaga Wallet.
   GOOGLE_WALLET_ISSUER_ID: optional,
   GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64: optional,
-  GOOGLE_WALLET_MODE: z.enum(["demo", "public"]).default("demo"),
-  /** Logotipo por omisión (PNG público HTTPS) para los negocios que no han subido el suyo. */
-  GOOGLE_WALLET_LOGO_URL: z.url().optional().or(z.literal("").transform(() => undefined)),
   /** Cabecera con la IP real que reescribe el hosting (H-19). Obligatoria en producción estricta. */
   TRUSTED_IP_HEADER: z.literal("").transform(() => undefined).or(trustedIpHeaderSchema).optional(),
   /** `true` en producción: el servidor no arranca sin Site Key de Turnstile (H-20). */
@@ -55,6 +53,5 @@ export function integrationStatus(env: ServerEnv = serverEnv()) {
       env.APPLE_TEAM_ID && env.APPLE_PASS_TYPE_ID && env.APPLE_PASS_CERT_BASE64 && env.APPLE_PASS_KEY_BASE64 && env.APPLE_WWDR_CERT_BASE64,
     ),
     googleWallet: Boolean(env.GOOGLE_WALLET_ISSUER_ID && env.GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64),
-    googleWalletMode: env.GOOGLE_WALLET_MODE,
   } as const;
 }
