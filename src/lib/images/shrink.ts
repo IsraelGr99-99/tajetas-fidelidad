@@ -47,12 +47,12 @@ export async function prepareLogo(file: File): Promise<PreparedLogo> {
 }
 
 /** Decodifica una imagen ya girada según su EXIF y la entrega; siempre libera la memoria. */
-async function withBitmap<T extends { ok: true }>(file: File, use: (bitmap: ImageBitmap) => Promise<T>): Promise<T | { ok: false; message: string }> {
+async function withBitmap<T extends { ok: true }>(file: File, work: (bitmap: ImageBitmap) => Promise<T>): Promise<T | { ok: false; message: string }> {
   if (!LOGO_TYPES.includes(file.type)) return { ok: false, message: LOGO_TYPE_MESSAGE };
   let bitmap: ImageBitmap | null = null;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    return await use(bitmap);
+    return await work(bitmap);
   } catch {
     return { ok: false, message: LOGO_UNREADABLE_MESSAGE };
   } finally {

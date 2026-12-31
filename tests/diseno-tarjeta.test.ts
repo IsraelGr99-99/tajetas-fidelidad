@@ -61,8 +61,8 @@ test("tarjeta del cliente: los colores del negocio, y al celebrar el sello la po
 
 test("página pública: encabezado y tarjeta con la marca; sin programa, la foto completa", () => {
   const intro = (r: typeof rule | null, t = theme) => html(createElement(ProgramIntro, { profile: { ...UNCONFIGURED_PROFILE, configured: true, enrollmentOpen: true, theme: t, rule: r }, accessHref: "/x" }));
-  expect(html(createElement(PublicHeader, { theme, children: null }))).toMatch(/<img[^>]*alt="Estética Luna"[^>]*ancho\.png/);
-  expect(html(createElement(PublicHeader, { theme: bare, children: null }))).toContain("Estética Luna");
+  expect(html(createElement(PublicHeader, { theme } as ComponentProps<typeof PublicHeader>, null))).toMatch(/<img[^>]*alt="Estética Luna"[^>]*ancho\.png/);
+  expect(html(createElement(PublicHeader, { theme: bare } as ComponentProps<typeof PublicHeader>, null))).toContain("Estética Luna");
   expect(intro(rule).split(theme.coverUrl!)).toHaveLength(2);
   expect(intro(null)).toContain("aspect-[1032/812]");
   expect(intro(null, bare)).not.toContain("<img");

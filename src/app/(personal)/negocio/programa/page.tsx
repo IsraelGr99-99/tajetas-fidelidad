@@ -84,7 +84,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
         {membership.role === "owner" ? <Link href="/negocio/suscripcion" className="inline-flex min-h-11 items-center font-semibold text-blue-700 underline underline-offset-4">Ver mi suscripción</Link> : null}
       </Notice></div> : null}
 
-      <SectionNav label="Secciones del programa" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-programa", label: "Cambiar regla" }, { href: "#historial-programa", label: "Historial" }]} />
+      <SectionNav label="Secciones del programa" stickyFrom="xl" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-programa", label: "Cambiar regla" }, { href: "#historial-programa", label: "Historial" }]} />
 
       <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="No pudimos abrir el diseño de tu tarjeta. Actualiza la página; si sigue igual, escríbenos." /> : <CardThemeForm initial={theme} context={{ rule: published?.rule ?? null, brand: profile?.brand ?? EMPTY_BRAND, qr: { svg: qr.svg, url: qr.url } }} locked={paused} />}</div>
 

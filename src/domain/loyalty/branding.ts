@@ -14,7 +14,7 @@ export type CardTheme = CardColors & {
   logoUrl: string | null;
   /** 16:5. En la tarjeta y la página pública ocupa el lugar del logotipo cuadrado. */
   wideLogoUrl: string | null;
-  /** 1032:812. La tarjeta muestra la franja del centro (`COVER_BAND`). */
+  /** 1032:812. La tarjeta muestra la franja del centro. */
   coverUrl: string | null;
   stampIcon: StampIcon;
 };

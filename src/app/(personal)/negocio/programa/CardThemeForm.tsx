@@ -103,7 +103,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
     else setErrors((current) => ({ ...current, [kind]: result.message }));
   }
 
-  const choose = (kind: CardImage) => (event: ChangeEvent<HTMLInputElement>) => {
+  function choose(kind: CardImage, event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
@@ -126,7 +126,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
     });
     // Permite volver a elegir el mismo archivo después de deshacer.
     input.value = "";
-  };
+  }
 
   function moveCover(position: number) {
     if (!cover) return;
@@ -156,7 +156,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
   const imageField = (kind: CardImage) => {
     const change = changes[kind];
     const status: ImageState = change ? change.file ? "new" : "removing" : initial[SAVED_URL[kind]] ? "saved" : "none";
-    return { name: kind, state: status, preparing: Boolean(preparing[kind]), error: errors[kind] ?? null, disabled, onChoose: choose(kind), onRemove: () => setChange(kind, { file: null, url: null }), onUndo: () => undo(kind) };
+    return { name: kind, state: status, preparing: Boolean(preparing[kind]), error: errors[kind] ?? null, disabled };
   };
   const axis = cover ? coverCrop(cover.source.canvas.width, cover.source.canvas.height, 0).axis : null;
   const missing = [theme.logoUrl || theme.wideLogoUrl ? null : "logotipo", theme.coverUrl ? null : "foto de portada"].filter((v) => v !== null);
@@ -167,7 +167,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
     <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Tus cambios se aplican a todas las tarjetas, incluidas las de clientes ya registrados. Los sellos y recompensas no cambian.</p>
     <div className="mt-5 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <div className="sticky top-16 z-[21] min-w-0 xl:order-2 xl:top-36"><DesignPreview theme={theme} context={context} /></div>
-      <form {...form} className="min-w-0 xl:order-1">
+      <form {...form} className="min-w-0 xl:order-1 [&_:is(button,input)]:scroll-mt-84 [&_:is(button,input)]:scroll-mb-28 xl:[&_:is(button,input)]:scroll-mt-40">
         <fieldset disabled={locked} aria-describedby={locked ? "programa-en-pausa" : undefined} className="grid min-w-0 gap-9 disabled:opacity-60">
           <legend className="sr-only">Diseño de la tarjeta</legend>
 
@@ -178,7 +178,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
               {PALETTES.map((p) => {
                 const chosen = p.background === colors.background && p.secondary === colors.secondary && p.text === colors.text;
                 return <button key={p.name} type="button" disabled={disabled} aria-pressed={chosen} onClick={() => setColors({ background: p.background, secondary: p.secondary, text: p.text })}
-                  className={`scroll-mt-[26rem] rounded-xl border p-3 text-left text-sm font-bold ring-offset-2 xl:scroll-mt-40 ${chosen ? "ring-3 ring-blue-700" : ""}`} style={{ backgroundColor: p.background, color: p.text, borderColor: `${p.text}40` }}>
+                  className={`rounded-xl border p-3 text-left text-sm font-bold ring-offset-2 ${chosen ? "ring-3 ring-blue-700" : ""}`} style={{ backgroundColor: p.background, color: p.text, borderColor: `${p.text}40` }}>
                   {p.name}
                   <span aria-hidden="true" className="mt-2 flex gap-1.5">
                     {[0, 1, 2].map((dot) => <span key={dot} className="h-4 w-4 rounded-full border-2" style={{ borderColor: p.secondary, backgroundColor: dot < 2 ? p.secondary : "transparent" }} />)}
@@ -188,7 +188,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {([["background", "Fondo"], ["secondary", "Sellos"], ["text", "Texto"]] as const).map(([name, label]) => <label key={name} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800">{label}
-                <input name={name} type="color" value={colors[name]} onChange={(event) => setColors((current) => ({ ...current, [name]: event.target.value }))} className="h-11 w-14 scroll-mt-[26rem] cursor-pointer rounded border-0 bg-transparent xl:scroll-mt-40" />
+                <input name={name} type="color" value={colors[name]} onChange={(event) => setColors((current) => ({ ...current, [name]: event.target.value }))} className="h-11 w-14 cursor-pointer rounded border-0 bg-transparent" />
               </label>)}
             </div>
             <div aria-live="polite">
@@ -211,7 +211,7 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
             <p className="mt-1 text-sm leading-6 text-slate-600">Aparece en cada sello que gana tu cliente.</p>
             <div className="mt-3 grid grid-cols-5 gap-2">
               {STAMP_ICONS.map((icon) => <label key={icon} className="relative grid justify-items-center gap-1 text-center text-xs font-semibold text-slate-700">
-                <input type="radio" name="stampIcon" value={icon} checked={stampIcon === icon} onChange={() => setStampIcon(icon)} className="peer absolute inset-0 h-full w-full scroll-mt-[26rem] cursor-pointer opacity-0 xl:scroll-mt-40" />
+                <input type="radio" name="stampIcon" value={icon} checked={stampIcon === icon} onChange={() => setStampIcon(icon)} className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                 <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-full ring-offset-2 peer-checked:ring-3 peer-checked:ring-blue-700 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-blue-600" style={{ backgroundColor: colors.secondary, color: readableTextOn(colors.secondary) }}><StampMark icon={icon} /></span>
                 <span className="mt-1">{STAMP_ICON_LABELS[icon]}</span>
               </label>)}
@@ -222,12 +222,12 @@ export function CardThemeForm({ initial, context, locked = false }: { initial: C
             <h3 className="text-lg font-bold text-slate-950">Imágenes</h3>
             <p className="mt-1 text-sm leading-6 text-slate-600">Todas son opcionales. JPG, PNG o WebP; si pesan mucho, las reducimos aquí.</p>
             <div className="mt-4 grid gap-6">
-              <ImageField {...imageField("logo")} title="Logotipo cuadrado" hint="Se ve en la tarjeta, junto al nombre, y en la pantalla donde tu equipo pone los sellos." empty={`Sin él se ve la inicial de tu negocio: «${theme.businessName.slice(0, 1)}».`}
+              <ImageField {...imageField("logo")} onChoose={(event) => choose("logo", event)} onRemove={() => setChange("logo", { file: null, url: null })} onUndo={() => undo("logo")} title="Logotipo cuadrado" hint="Se ve en la tarjeta, junto al nombre, y en la pantalla donde tu equipo pone los sellos." empty={`Sin él se ve la inicial de tu negocio: «${theme.businessName.slice(0, 1)}».`}
                 preview={theme.logoUrl ? <Picture src={theme.logoUrl} className="aspect-square w-24 rounded-2xl border border-slate-200 bg-white object-contain p-1.5" /> : null} />
-              <ImageField {...imageField("wide_logo")} title="Logotipo ancho" hint="Para logotipos alargados, con el nombre escrito. En la tarjeta, tu página y el cartel ocupa el lugar del cuadrado. Cabe completo, sin recortarse." empty={theme.logoUrl ? "Sin él se ven el logotipo cuadrado y el nombre." : "Sin él se ven la inicial y el nombre."}
+              <ImageField {...imageField("wide_logo")} onChoose={(event) => choose("wide_logo", event)} onRemove={() => setChange("wide_logo", { file: null, url: null })} onUndo={() => undo("wide_logo")} title="Logotipo ancho" hint="Para logotipos alargados, con el nombre escrito. En la tarjeta, tu página y el cartel ocupa el lugar del cuadrado. Cabe completo, sin recortarse." empty={theme.logoUrl ? "Sin él se ven el logotipo cuadrado y el nombre." : "Sin él se ven la inicial y el nombre."}
                 notes={facts && changes.wide_logo?.file ? wideLogoAdvice(facts, colors.background) : []}
                 preview={theme.wideLogoUrl ? <div className="w-full max-w-xs rounded-2xl p-4" style={{ backgroundColor: colors.background }}><Picture src={theme.wideLogoUrl} className="aspect-[16/5] w-full object-contain object-left" /></div> : null} />
-              <ImageField {...imageField("cover")} title="Foto de portada" hint="Tu local, tu producto o tu equipo. La recortamos a la medida; nunca se deforma." empty="Sin ella, la tarjeta empieza con tu logotipo."
+              <ImageField {...imageField("cover")} onChoose={(event) => choose("cover", event)} onRemove={() => setChange("cover", { file: null, url: null })} onUndo={() => undo("cover")} title="Foto de portada" hint="Tu local, tu producto o tu equipo. La recortamos a la medida; nunca se deforma." empty="Sin ella, la tarjeta empieza con tu logotipo."
                 notes={cover?.source.small && changes.cover?.file ? ["Esta foto es pequeña y puede verse borrosa. Si tienes la original, usa esa."] : []}
                 preview={theme.coverUrl ? <figure className="max-w-xs">
                   <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-200">

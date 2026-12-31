@@ -52,23 +52,29 @@ export function DesignPreview({ theme, context }: { theme: CardTheme; context: P
               className={`min-h-11 rounded-lg px-2 text-sm font-semibold ${tab === id ? "bg-white text-slate-950 shadow-sm" : "text-slate-700 hover:bg-white/60"}`}>{label}</button>
           ))}
         </div>
-      </div>
-      <div id="vista-diseno" role="tabpanel" aria-labelledby={`ver-${tab}`} tabIndex={0} className="order-1 h-[15.5rem] min-w-0 overflow-y-auto rounded-xl xl:order-2 xl:h-auto xl:max-h-[calc(100dvh-16rem)]">
+        {/* En celular, un selector: tres botones más dejarían muy poco lugar a los controles. */}
         {tab === "card" ? (
-          <div className="mx-auto w-[21rem] max-w-none [zoom:.46] xl:w-full xl:max-w-sm xl:[zoom:1]">
-            <PassportCard sample {...card} stampsRequired={required} rewardDescription={rule?.reward ?? "Tu recompensa"} theme={theme} />
+          <select aria-label="Avance de la tarjeta de ejemplo" value={fill} onChange={(event) => setFill(event.target.value as Fill)} className="min-h-11 w-full rounded-xl border border-slate-400 bg-white px-2 text-sm font-semibold text-slate-950 xl:hidden">
+            {STATES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        ) : null}
+      </div>
+      <div id="vista-diseno" role="tabpanel" aria-labelledby={`ver-${tab}`} tabIndex={0} className="order-1 max-h-[13.5rem] min-w-0 overflow-y-auto rounded-xl xl:order-2 xl:max-h-[calc(100dvh-16rem)]">
+        {tab === "card" ? (
+          <div className="mx-auto w-[21rem] max-w-none [zoom:.38] xl:w-full xl:max-w-sm xl:[zoom:1]">
+            <PassportCard sample className="shadow-none!" {...card} stampsRequired={required} rewardDescription={rule?.reward ?? "Tu recompensa"} theme={theme} />
           </div>
         ) : tab === "page" ? (
-          <div className="mx-auto w-[22.5rem] overflow-hidden rounded-3xl bg-[#f3f6fb] [zoom:.48] xl:w-full xl:max-w-[22.5rem] xl:[zoom:1]">
+          <div className="mx-auto w-[22.5rem] overflow-hidden rounded-3xl bg-[#f3f6fb] [zoom:.4] xl:w-full xl:max-w-[22.5rem] xl:[zoom:1]">
             <PublicHeader theme={theme}><span className="shrink-0 rounded-full border border-current px-5 py-2.5 text-sm font-bold">Mi tarjeta</span></PublicHeader>
             <div className="px-5 py-10"><ProgramIntro preview profile={{ theme, brand, rule, enrollmentOpen: true, configured: true }} /></div>
           </div>
         ) : (
-          <div className="mx-auto w-[42rem] [zoom:.255] xl:[zoom:.52]"><PosterSheet profile={{ theme, rule, brand }} qr={qr} /></div>
+          <div className="mx-auto w-[42rem] [zoom:.215] xl:[zoom:.52]"><PosterSheet profile={{ theme, rule, brand }} qr={qr} /></div>
         )}
       </div>
       {tab === "card" ? (
-        <fieldset className="order-3 col-span-2 xl:col-span-1">
+        <fieldset className="order-3 hidden xl:block">
           <legend className="sr-only">Avance de la tarjeta de ejemplo</legend>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-200 p-1">
             {STATES.map(([id, label]) => (

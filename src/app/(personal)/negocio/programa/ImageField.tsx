@@ -19,7 +19,7 @@ export function ImageField({ name, title, hint, empty, state, preview, preparing
   const shown = state === "saved" || state === "new";
   const what = title.toLowerCase();
   return (
-    <div role="group" aria-labelledby={`${name}-titulo`} className="scroll-mt-[26rem] border-t border-slate-200 pt-5 xl:scroll-mt-40">
+    <div role="group" aria-labelledby={`${name}-titulo`} className="border-t border-slate-200 pt-5">
       <h4 id={`${name}-titulo`} className="font-semibold text-slate-950">{title}</h4>
       <p id={`${name}-ayuda`} className="mt-1 text-sm leading-6 text-slate-600">{hint}</p>
       {shown ? <div className="mt-3">{preview}</div> : null}
