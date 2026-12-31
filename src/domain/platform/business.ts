@@ -99,6 +99,25 @@ export function launchChecklist(b: PlatformBusiness): LaunchStep[] {
   ];
 }
 
+export const businessAccessSchema = z.object({
+  ok: z.literal(true),
+  people: z.array(z.object({
+    staff_member_id: z.uuid(), display_name: z.string(), role: z.enum(["owner", "admin"]), email: z.string(), devices: count,
+    blocked: z.enum(["self", "platform_admin"]).nullable(),
+    other_businesses: z.array(z.string()),
+    last_reset: z.object({ status: z.enum(["authorized", "running", "done", "failed"]), failed_step: z.string().nullable(), at: z.string() }).nullable(),
+  })),
+});
+export type BusinessAccessPerson = z.infer<typeof businessAccessSchema>["people"][number];
+type ResetStatus = NonNullable<BusinessAccessPerson["last_reset"]>["status"];
+
+/** `pending`: quedó a medias y conviene repetirla. */
+export function accessResetNote(status: ResetStatus): { text: string; pending: boolean } {
+  if (status === "done") return { text: "Última recuperación: completa", pending: false };
+  if (status === "failed") return { text: "La última recuperación quedó a medias. Repítela", pending: true };
+  return { text: "No hay confirmación de que la última recuperación terminara. Repítela", pending: true };
+}
+
 const PLATFORM_ERRORS: Record<string, string> = {
   forbidden: "Tu cuenta ya no administra la plataforma.",
   mfa_required: "Confirma tu verificación en dos pasos y vuelve a intentarlo.",
@@ -112,6 +131,9 @@ const PLATFORM_ERRORS: Record<string, string> = {
   invalid_state: "Ese cambio no aplica al estado actual de la suscripción.",
   billing_managed: "Este negocio tiene una suscripción viva. Cancélala primero en Stripe, consulta Stripe desde aquí y vuelve a intentarlo.",
   billing_none: "Este negocio no tiene nada en Stripe todavía.",
+  cannot_reset_self: "No puedes quitar tu propio segundo paso desde aquí. Administra tus dispositivos en «Mi acceso».",
+  target_is_platform_admin: "Esa persona administra la plataforma. Su acceso no se recupera desde este panel.",
+  identity_not_confirmed: "Confirma que comprobaste la identidad de la persona.",
   invitation_closed: "Ya no hay una invitación pendiente. Actualiza la página.",
 };
 
@@ -120,6 +142,8 @@ export function platformErrorMessage(code: unknown): string {
 }
 
 const reason = plain(5, 300, "Explica el motivo (mínimo 5 caracteres).");
+
+export const secondFactorResetSchema = z.object({ businessId: z.uuid(), staffMemberId: z.uuid(), reason });
 
 export const signupSwitchSchema = z.object({ open: z.enum(["true", "false"]), reason });
 

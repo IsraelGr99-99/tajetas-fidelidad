@@ -5,7 +5,8 @@ import { serverEnv } from "@/lib/env";
 /**
  * Cliente con la llave secreta: OMITE RLS. Uso restringido a operaciones de Auth
  * que la base no puede hacer (p. ej. borrar el usuario de Supabase Auth al eliminar
- * la cuenta), a los objetos de imagen en Storage, solo a través de
+ * la cuenta, o quitar el segundo paso de quien perdió su teléfono, solo a través de
+ * `src/lib/platform/mfa-reset.ts` y con una autorización de la base: ADR-045), a los objetos de imagen en Storage, solo a través de
  * `src/lib/images/storage.ts` (ADR-037), y a las RPC `billing_*` del cobro, solo a través de
  * `src/lib/billing/db.ts` (ADR-044). Nunca usarlo para leer o escribir datos de negocio.
  */

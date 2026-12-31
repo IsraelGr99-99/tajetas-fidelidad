@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { clearDemoAction, setEnrollmentAction } from "@/actions/platform";
 import { BusinessQrPanel } from "@/components/business/BusinessQr";
+import { AccessRecovery } from "@/components/platform/AccessRecovery";
 import { BillingPanel } from "@/components/platform/BillingPanel";
 import { Chip } from "@/components/platform/Chip";
 import { ConfirmAction } from "@/components/platform/ConfirmAction";
@@ -16,7 +17,7 @@ import { LOGIN_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
 import { STATE_LABELS, STATE_TONES } from "@/domain/subscription/subscription";
 import { serverEnv } from "@/lib/env";
 import { formatDate } from "@/lib/format";
-import { readPlatformBusiness } from "@/lib/platform/business";
+import { readBusinessAccess, readPlatformBusiness } from "@/lib/platform/business";
 import { requirePlatformAdmin } from "@/lib/platform/session";
 
 export const metadata: Metadata = { title: "Negocio" };
@@ -30,6 +31,7 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
   if (!result.ok) return <div className="space-y-4">{back}<Notice tone="error" title="No se pudo cargar el negocio"><p>{result.message}</p></Notice></div>;
 
   const b = result.business;
+  const people = await readBusinessAccess(b.id);
   const { nuevo } = await searchParams;
   const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
   const paths = customerPaths(b.slug);
@@ -84,6 +86,10 @@ export default async function PlatformBusinessPage({ params, searchParams }: { p
                 email: invitation.email, displayName: invitation.display_name, sentOn: formatDate(invitation.created_at),
                 message: ownerInviteMessage({ businessName: b.name, ownerName: invitation.display_name, email: invitation.email, loginUrl: new URL(LOGIN_PATH, appUrl).toString() }),
               } : null} />}
+        </Section>
+
+        <Section id="accesos" title="Accesos y teléfono perdido">
+          {people ? <AccessRecovery businessId={b.id} people={people} /> : <p className="leading-7 text-slate-700">No se pudo consultar quién tiene acceso. Actualiza la página en un momento.</p>}
         </Section>
 
         <Section id="suscripcion" title="Suscripción">
