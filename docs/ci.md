@@ -52,3 +52,4 @@ Opcional, en **Settings → Code security**: activa *Secret scanning* y *Push pr
 | Fecha | Huella | Motivo |
 |---|---|---|
 | 2026-12-18 | `79e3927…:src/server/wallets/config.ts:private-key:119` | Validación de formato con el texto literal del encabezado PEM; no contiene llave. Solo en la etiqueta archivada `wallet-adapters`. |
+| 2026-12-30 | `12c245d…:src/actions/bar.test.ts:generic-api-key:14` | Identificador inventado del campo `idempotencyKey` en una prueba unitaria; no es una credencial. Aprobado por Israel. |
