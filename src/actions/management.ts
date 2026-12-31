@@ -2,9 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { type StoredCost, storedCostById } from "@/domain/imports/catalog-costs";
 import { programFormSchema } from "@/domain/loyalty/campaign";
-import { uploadProductImage } from "@/actions/product-image";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { type Capability, STAFF_ROLES, can } from "@/domain/staff/permissions";
 import { getStaffSession } from "@/lib/staff/session";
@@ -17,11 +15,7 @@ import { syncWalletAfterResponse } from "@/lib/wallet/sync";
  * sobre el objeto concreto. La empresa siempre sale de la sesión, nunca del formulario.
  */
 
-export type ActionState = { ok: boolean; message: string | null; fieldErrors?: Record<string, string>; productId?: string; imageUrl?: string | null; partial?: boolean; values?: Record<string, string> };
-const idle: ActionState = { ok: false, message: null };
-export async function initialState(): Promise<ActionState> {
-  return idle;
-}
+export type ActionState = { ok: boolean; message: string | null; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 
 async function context(capability: Capability) {
   const session = await getStaffSession();
@@ -81,81 +75,6 @@ export async function reverseEventAction(_prev: ActionState, formData: FormData)
     "Movimiento revertido. Quedó registrado con tu nombre y el motivo.",
     ["/movimientos"],
   );
-}
-
-// ---------------------------------------------------------------------
-// Catálogo
-// ---------------------------------------------------------------------
-const productSchema = z.object({
-  productId: optionalUuid,
-  baseName: z.string().trim().min(2, "Mínimo 2 caracteres.").max(60),
-  variantLabel: z.string().trim().max(30).transform((v) => v || null),
-  category: z.string().trim().min(2, "Mínimo 2 caracteres.").max(40),
-  price: z
-    .string()
-    .trim()
-    .regex(/^\d{1,5}(\.\d{1,2})?$/, "Precio en pesos, por ejemplo 65 o 65.50.")
-    .transform((v) => Math.round(Number(v) * 100)),
-  eligible: checkbox,
-  active: checkbox,
-});
-
-export async function upsertProductAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = productSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return fromZod(parsed.error);
-  const image = formData.get("image");
-  if (image instanceof File && image.size > 0 &&
-      (image.size > 2 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(image.type))) {
-    return { ok: false, message: "La foto debe ser JPG, PNG o WebP y pesar como máximo 2 MB.", fieldErrors: { image: "Elige una imagen válida de hasta 2 MB." } };
-  }
-  const ctx = await context("manage_campaigns");
-  if ("error" in ctx) return { ok: false, message: ctx.error ?? null };
-  const d = parsed.data;
-  // Sin el costo vigente no se guarda la edición: la RPC lo reemplazaría por null.
-  let costCents: number | null = null;
-  if (d.productId) {
-    const current = await ctx.supabase.rpc("admin_catalog", { p_business_id: ctx.businessId });
-    if (current.error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
-    if (!current.data?.ok) return { ok: false, message: rpcErrorMessage(current.data?.code) };
-    costCents = storedCostById(current.data.products as StoredCost[], d.productId);
-  }
-  const { data, error } = await ctx.supabase.rpc("upsert_product_variant", {
-      p_business_id: ctx.businessId,
-      p_product_id: d.productId,
-      p_base_name: d.baseName,
-      p_variant_label: d.variantLabel,
-      p_category: d.category,
-      p_price_cents: d.price,
-      p_cost_cents: costCents,
-      p_eligible: d.eligible,
-      p_active: d.active,
-    });
-  if (error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
-  if (!data?.ok) return { ok: false, message: rpcErrorMessage(data?.code) };
-  for (const path of ["/inicio", "/negocio/catalogo", "/barra"]) revalidatePath(path);
-  if (image instanceof File && image.size > 0) {
-    const photo = new FormData();
-    photo.set("productId", data.product_id);
-    photo.set("image", image);
-    const result = await uploadProductImage(photo);
-    if (!result.ok) return {
-      ok: true, partial: true, productId: data.product_id,
-      message: `Producto guardado, pero la foto no se subió. ${result.message} Puedes reintentar abajo sin crear otro producto.`,
-    };
-    return { ok: true, productId: data.product_id, imageUrl: result.imageUrl,
-      message: d.productId ? "Producto y foto actualizados." : "Producto y foto agregados." };
-  }
-  return { ok: true, message: d.productId ? "Producto actualizado." : "Producto agregado. Ahora puedes añadir su foto.", productId: data.product_id };
-}
-
-const categorySchema = z.object({ name: z.string().trim().min(2).max(40) });
-export async function upsertProductCategoryAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = categorySchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return fromZod(parsed.error);
-  const ctx = await context("manage_campaigns");
-  if ("error" in ctx) return { ok: false, message: ctx.error ?? null };
-  return run(ctx.supabase.rpc("upsert_product_category", { p_business_id: ctx.businessId, p_name: parsed.data.name }),
-    "Categoría lista. Ya puedes usarla en los productos.", ["/negocio/catalogo"]);
 }
 
 // ---------------------------------------------------------------------

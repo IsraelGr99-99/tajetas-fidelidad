@@ -6,10 +6,10 @@ import { NOT_CONFIGURED_REASON, supabaseConfigured } from "./env";
  * se prueba manualmente con una cuenta de personal (no se guardan contraseñas en pruebas).
  */
 test("la consola exige sesión y conserva el destino", async ({ page }) => {
-  await page.goto("/negocio/catalogo");
+  await page.goto("/negocio/programa");
   const url = new URL(page.url());
   expect(url.pathname).toBe("/entrar");
-  expect(url.searchParams.get("siguiente")).toBe("/negocio/catalogo");
+  expect(url.searchParams.get("siguiente")).toBe("/negocio/programa");
   await expect(page.getByRole("heading", { name: "Entra a Loyalty" })).toBeVisible();
 });
 
@@ -79,7 +79,7 @@ test("sin sesión, la página de sin acceso manda al login", async ({ page }) =>
 });
 
 test.describe("las secciones de la consola requieren sesión", () => {
-  for (const path of ["/inicio", "/barra", "/movimientos", "/negocio", "/negocio/catalogo", "/negocio/clientes", "/cuenta", "/plataforma", "/plataforma/nuevo", "/plataforma/negocios/00000000-0000-4000-8000-000000000001"]) {
+  for (const path of ["/inicio", "/barra", "/movimientos", "/negocio", "/negocio/programa", "/negocio/clientes", "/cuenta", "/plataforma", "/plataforma/nuevo", "/plataforma/negocios/00000000-0000-4000-8000-000000000001"]) {
     test(`${path} redirige al login`, async ({ page }) => {
       await page.goto(path);
       const url = new URL(page.url());
@@ -98,8 +98,8 @@ test("el panel de plataforma no muestra nada sin sesión", async ({ page }) => {
   }
 });
 
-test("la caja retirada ya no existe (ADR-035)", async ({ request }) => {
-  expect((await request.get("/caja", { maxRedirects: 0 })).status()).toBe(404);
+test("la caja y el enlace anterior al catálogo ya no existen (ADR-035, ADR-042)", async ({ request }) => {
+  for (const path of ["/caja", "/personal/admin/catalogo"]) expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(404);
 });
 
 test.describe("las rutas anteriores siguen funcionando", () => {

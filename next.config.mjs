@@ -7,7 +7,6 @@ const legacyRedirects = [
   { source: "/personal/sin-acceso", destination: "/sin-acceso" },
   { source: "/personal/movimientos", destination: "/movimientos" },
   { source: "/personal/admin", destination: "/negocio" },
-  { source: "/personal/admin/catalogo", destination: "/negocio/catalogo" },
   { source: "/personal/admin/campana", destination: "/negocio/programa" },
   { source: "/personal/admin/personal", destination: "/negocio/equipo" },
   { source: "/personal/admin/sucursales", destination: "/negocio/equipo" },

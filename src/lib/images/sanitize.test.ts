@@ -2,15 +2,15 @@ import sharp, { type Color } from "sharp";
 import { describe, expect, test, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { LOGO_SIZE, MAX_IMAGE_BYTES, PHOTO_MAX_SIDE, sanitizeImage } = await import("./sanitize");
+const { LOGO_SIZE, MAX_IMAGE_BYTES, sanitizeImage } = await import("./sanitize");
 
 /** Todas las imágenes se generan aquí; no hay fotos reales en el repositorio. */
 const RED = { r: 200, g: 30, b: 30 };
 const solid = (width: number, height: number, background: Color = RED, channels: 3 | 4 = 3) =>
   sharp({ create: { width, height, channels, background } });
 
-async function accepted(bytes: Uint8Array, type: string, kind: "logo" | "photo") {
-  const result = await sanitizeImage(bytes, type, kind);
+async function accepted(bytes: Uint8Array, type: string) {
+  const result = await sanitizeImage(bytes, type);
   if (!result.ok) throw new Error(`rechazada: ${result.reason}`);
   return { ...result.image, metadata: await sharp(result.image.bytes).metadata() };
 }
@@ -22,7 +22,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
 }
 
 describe("sanitizeImage: resultado", () => {
-  test("un JPEG con EXIF, GPS y XMP sale como WebP sin metadatos", async () => {
+  test("un JPEG con EXIF, GPS y XMP sale como PNG sin metadatos", async () => {
     const input = await solid(300, 200).jpeg()
       .withExif({ IFD0: { Artist: "MARCA-AUTOR" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "19/1 2/1 3/1" } })
       .withXmp('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>MARCA-XMP</x:xmpmeta>')
@@ -32,39 +32,34 @@ describe("sanitizeImage: resultado", () => {
     expect(before.xmp).toBeDefined();
     expect(input.includes("MARCA-AUTOR")).toBe(true);
 
-    for (const kind of ["photo", "logo"] as const) {
-      const out = await accepted(input, "image/jpeg", kind);
-      expect(out.metadata.format).toBe(kind === "photo" ? "webp" : "png");
-      for (const key of ["exif", "xmp", "iptc", "icc", "orientation"] as const) expect(out.metadata[key]).toBeUndefined();
-      for (const mark of ["MARCA-AUTOR", "MARCA-XMP", "Exif"]) expect(out.bytes.includes(mark)).toBe(false);
-    }
+    const out = await accepted(input, "image/jpeg");
+    expect(out.metadata.format).toBe("png");
+    for (const key of ["exif", "xmp", "iptc", "icc", "orientation"] as const) expect(out.metadata[key]).toBeUndefined();
+    for (const mark of ["MARCA-AUTOR", "MARCA-XMP", "Exif"]) expect(out.bytes.includes(mark)).toBe(false);
   });
 
   test("aplica la orientación EXIF antes de quitarla", async () => {
     // 80×40 con la mitad izquierda azul y orientación 6 (girar 90° a la derecha): arriba queda azul.
     const input = await solid(80, 40).composite([{ input: await solid(40, 40, { r: 0, g: 0, b: 255 }).png().toBuffer(), left: 0, top: 0 }])
       .jpeg({ quality: 100 }).withMetadata({ orientation: 6 }).toBuffer();
-    const out = await accepted(input, "image/jpeg", "photo");
-    expect([out.metadata.width, out.metadata.height]).toEqual([40, 80]);
+    const out = await accepted(input, "image/jpeg");
     const { data, info } = await sharp(out.bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const pixel = (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)];
-    expect(pixel(20, 10)[2]).toBeGreaterThan(200);
-    expect(pixel(20, 70)[0]).toBeGreaterThan(150);
+    expect(pixel(330, 82)[2]).toBeGreaterThan(200);
+    expect(pixel(330, 577)[0]).toBeGreaterThan(150);
   });
 
   test.each(["jpeg", "png", "webp"] as const)("un políglota %s pierde la carga añadida", async (format) => {
     const payload = Buffer.from("<script>alert('CARGA')</script>PK\u0003\u0004CARGA");
     const input = Buffer.concat([await solid(50, 50).toFormat(format).toBuffer(), payload]);
     expect(input.includes("CARGA")).toBe(true);
-    for (const kind of ["photo", "logo"] as const) {
-      const out = await accepted(input, `image/${format}`, kind);
-      expect(out.bytes.includes("CARGA")).toBe(false);
-      expect(out.bytes.includes("<script")).toBe(false);
-    }
+    const out = await accepted(input, `image/${format}`);
+    expect(out.bytes.includes("CARGA")).toBe(false);
+    expect(out.bytes.includes("<script")).toBe(false);
   });
 
   test("el logotipo sale PNG de 660×660, sin deformar y con transparencia", async () => {
-    const wide = await accepted(await solid(400, 100).png().toBuffer(), "image/png", "logo");
+    const wide = await accepted(await solid(400, 100).png().toBuffer(), "image/png");
     expect(wide.contentType).toBe("image/png");
     expect(wide.metadata).toMatchObject({ format: "png", width: LOGO_SIZE, height: LOGO_SIZE, hasAlpha: true });
     const { data } = await sharp(wide.bytes).raw().toBuffer({ resolveWithObject: true });
@@ -72,30 +67,23 @@ describe("sanitizeImage: resultado", () => {
     expect(alpha(330, 5)).toBe(0);
     expect(alpha(330, 330)).toBe(255);
 
-    const translucent = await accepted(await solid(100, 100, { ...RED, alpha: 0.5 }, 4).png().toBuffer(), "image/png", "logo");
+    const translucent = await accepted(await solid(100, 100, { ...RED, alpha: 0.5 }, 4).png().toBuffer(), "image/png");
     const center = await sharp(translucent.bytes).extract({ left: 330, top: 330, width: 1, height: 1 }).raw().toBuffer();
     expect(center[3]).toBeGreaterThan(120);
     expect(center[3]).toBeLessThan(135);
   });
 
-  test("la foto se reduce al máximo y una pequeña no se agranda", async () => {
-    const big = await accepted(await solid(3000, 1500).jpeg().toBuffer(), "image/jpeg", "photo");
-    expect(big.metadata).toMatchObject({ format: "webp", width: PHOTO_MAX_SIDE, height: PHOTO_MAX_SIDE / 2 });
-    const small = await accepted(await solid(90, 60).webp().toBuffer(), "image/webp", "photo");
-    expect(small.metadata).toMatchObject({ width: 90, height: 60 });
-  });
-
   test("el peor caso de logotipo cabe en el límite de 2 MB del bucket", async () => {
     const noise = Buffer.from(Array.from({ length: LOGO_SIZE * LOGO_SIZE * 3 }, (_, i) => (Math.imul(i ^ (i >>> 15), 2654435761) >>> 13) & 255));
     const input = await sharp(noise, { raw: { width: LOGO_SIZE, height: LOGO_SIZE, channels: 3 } }).jpeg({ quality: 100 }).toBuffer();
-    const out = await accepted(input, "image/jpeg", "logo");
+    const out = await accepted(input, "image/jpeg");
     expect(out.bytes.length).toBeLessThan(MAX_IMAGE_BYTES);
   });
 });
 
 describe("sanitizeImage: rechazos", () => {
   const reason = async (bytes: Uint8Array, type: string) => {
-    const result = await sanitizeImage(bytes, type, "photo");
+    const result = await sanitizeImage(bytes, type);
     return result.ok ? "aceptada" : result.reason;
   };
 

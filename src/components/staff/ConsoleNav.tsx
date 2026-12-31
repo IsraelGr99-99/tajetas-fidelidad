@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-export type NavIcon = "home" | "loyalty" | "activity" | "chart" | "products" | "customers" | "campaign" | "brand" | "team" | "account" | "menu";
+export type NavIcon = "home" | "loyalty" | "activity" | "chart" | "customers" | "campaign" | "brand" | "team" | "account" | "menu";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { label: string; items: NavItem[] };
 
@@ -13,7 +13,6 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   loyalty: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M8 15h3M16 14h.01" /></>,
   activity: <><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="7" cy="6" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="17" cy="18" r="1" /></>,
   chart: <><path d="M4 20V4M4 20h16M8 16l4-5 3 2 4-7" /></>,
-  products: <><path d="M4 5h16v14H4zM4 10h16M9 10v9" /></>,
   customers: <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0M17 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 4 6" /></>,
   campaign: <><path d="M4 10h4l10-5v14L8 14H4v-4ZM8 14l2 6h3" /></>,
   brand: <><path d="M4 20l4-1L19 8l-3-3L5 16l-1 4ZM14 7l3 3" /></>,

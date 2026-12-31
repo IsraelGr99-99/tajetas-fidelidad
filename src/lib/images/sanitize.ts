@@ -9,16 +9,14 @@ import type { Sharp, SharpOptions } from "sharp";
  * antes, dentro o después de la imagen. No hace red ni registra contenido.
  */
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-/** Cabe una foto de 24 MP; por encima se trata como bomba de descompresión. */
+/** Cabe una imagen de 24 MP; por encima se trata como bomba de descompresión. */
 export const MAX_IMAGE_PIXELS = 25_000_000;
 /** Google Wallet recomienda al menos 660×660 px y proporción 1:1. */
 export const LOGO_SIZE = 660;
-export const PHOTO_MAX_SIDE = 1200;
 const TIMEOUT_SECONDS = 15;
 
-export type ImageKind = "logo" | "photo";
 export type ImageRejection = "too_large" | "unsupported" | "type_mismatch" | "animated" | "too_many_pixels" | "corrupt" | "unavailable";
-export type SafeImage = { bytes: Buffer; contentType: "image/png" | "image/webp"; extension: "png" | "webp" };
+export type SafeImage = { bytes: Buffer; contentType: "image/png"; extension: "png" };
 export type SanitizeResult = { ok: true; image: SafeImage } | { ok: false; reason: ImageRejection };
 
 type InputFormat = "jpeg" | "png" | "webp";
@@ -57,17 +55,15 @@ async function loadSharp() {
   }
 }
 
-function encode(pipeline: Sharp, kind: ImageKind): Sharp {
-  if (kind === "logo") {
-    return pipeline
-      .ensureAlpha()
-      .resize(LOGO_SIZE, LOGO_SIZE, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .png({ compressionLevel: 9 });
-  }
-  return pipeline.resize(PHOTO_MAX_SIDE, PHOTO_MAX_SIDE, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 });
+/** Logotipo cuadrado en PNG, sin deformar y con transparencia. */
+function encode(pipeline: Sharp): Sharp {
+  return pipeline
+    .ensureAlpha()
+    .resize(LOGO_SIZE, LOGO_SIZE, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png({ compressionLevel: 9 });
 }
 
-export async function sanitizeImage(bytes: Uint8Array, declaredType: string, kind: ImageKind): Promise<SanitizeResult> {
+export async function sanitizeImage(bytes: Uint8Array, declaredType: string): Promise<SanitizeResult> {
   if (bytes.length > MAX_IMAGE_BYTES) return { ok: false, reason: "too_large" };
   const format = sniffFormat(bytes);
   if (!format) return { ok: false, reason: "unsupported" };
@@ -87,13 +83,8 @@ export async function sanitizeImage(bytes: Uint8Array, declaredType: string, kin
     if (metadata.width * metadata.height > MAX_IMAGE_PIXELS) return { ok: false, reason: "too_many_pixels" };
 
     // sharp convierte a sRGB y descarta todos los metadatos si no se pide conservarlos.
-    const output = await encode(sharp(bytes, options).timeout({ seconds: TIMEOUT_SECONDS }), kind).toBuffer();
-    return {
-      ok: true,
-      image: kind === "logo"
-        ? { bytes: output, contentType: "image/png", extension: "png" }
-        : { bytes: output, contentType: "image/webp", extension: "webp" },
-    };
+    const output = await encode(sharp(bytes, options).timeout({ seconds: TIMEOUT_SECONDS })).toBuffer();
+    return { ok: true, image: { bytes: output, contentType: "image/png", extension: "png" } };
   } catch {
     return { ok: false, reason: "corrupt" };
   }

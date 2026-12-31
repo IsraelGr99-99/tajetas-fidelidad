@@ -47,7 +47,6 @@ export default async function DashboardPage() {
       <nav aria-label="Acciones de administración" className="flex flex-wrap gap-2">
         <QuickLink href="/negocio/clientes" icon="customers" label="Clientes" />
         <QuickLink href="/negocio/programa" icon="campaign" label="Programa y tarjeta" />
-        <QuickLink href="/negocio/catalogo" icon="products" label="Catálogo" />
       </nav>
 
       {summary ? (

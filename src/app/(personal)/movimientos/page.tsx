@@ -22,7 +22,8 @@ const TYPE_LABEL: Record<LedgerRow["event_type"], string> = {
 
 const SOURCE_LABEL: Record<string, string> = {
   staff_qr: "QR",
-  staff_nfc: "QR + sello NFC",
+  // Orígenes que ya no se usan; siguen en movimientos anteriores.
+  staff_nfc: "QR",
   staff_lookup: "Búsqueda (sin QR)",
   admin_console: "Consola",
   system: "Automático",
@@ -88,7 +89,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                       e.actor_name ? `Por ${e.actor_name}` : null,
                       SOURCE_LABEL[e.source] ?? null,
                       allBranches && e.branch_name ? e.branch_name : null,
-                      e.purchase_total_cents !== null ? `Ticket ${formatMxn(e.purchase_total_cents)}` : null,
+                      e.purchase_total_cents !== null ? `Compra de ${formatMxn(e.purchase_total_cents)}` : null,
                       e.reward_value_cap_cents !== null && e.event_type === "redeem" ? `Valor máximo ${formatMxn(e.reward_value_cap_cents)}` : null,
                     ]
                       .filter(Boolean)

@@ -74,7 +74,7 @@ describe("enlace público", () => {
 
 test("los contratos rechazan respuestas incompletas", () => {
   expect(platformBusinessSchema.safeParse(business).success).toBe(true);
-  // La base todavía cuenta productos; el panel ya no los lee.
+  // Una base sin 20270103100000 todavía cuenta productos; el panel no los lee.
   expect(platformBusinessSchema.parse({ ...business, counts: { ...business.counts, products: 3 } }).counts).not.toHaveProperty("products");
   expect(platformBusinessSchema.safeParse({ ...business, counts: undefined }).success).toBe(false);
   expect(platformContextSchema.safeParse({ ok: true, is_admin: true }).success).toBe(false);
