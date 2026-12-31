@@ -3,14 +3,16 @@
 import { useActionState } from "react";
 import { type ActionState, upsertBranchAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { errorTextClass, inputClass, labelClass } from "@/components/ui/form";
 
 export function BranchForm({ branch }: { branch: { id: string; name: string; address: string | null; active: boolean } | null }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(upsertBranchAction, { ok: false, message: null });
+  const form = useKeptForm(state, action, branch ? "" : "name address");
   const uid = branch?.id ?? "nueva";
   const err = state.fieldErrors ?? {};
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="branchId" value={branch?.id ?? ""} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

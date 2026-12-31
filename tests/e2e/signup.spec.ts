@@ -8,7 +8,7 @@ test.describe("registro de negocios", () => {
   test("sin base explica que no está disponible, sin formulario", async ({ page }) => {
     await page.goto("/registro");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("El registro no está disponible");
-    await expect(page.getByRole("status").filter({ hasText: "no configurada" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Registro no disponible." })).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveCount(0);
   });
 

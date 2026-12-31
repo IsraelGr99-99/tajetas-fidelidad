@@ -82,7 +82,7 @@ const content = {
       { title: "Suma un sello", text: "Su tarjeta avanza y puede ver cuánto le falta." },
       { title: "Canjea su recompensa", text: "Al completarla, recibe lo que tú definiste." },
     ],
-    flowNote: "El servidor confirma códigos, límites y reglas antes de registrar cada sello o canje.",
+    flowNote: "El sistema confirma códigos, límites y reglas antes de registrar cada sello o canje.",
     walletEyebrow: "En el teléfono de tu cliente",
     walletTitle: <>Sin apps que descargar.{" "}<em>Su tarjeta, siempre a la mano.</em></>,
     walletText: "Tus clientes abren el enlace de tu negocio, entran con un código y ya tienen su tarjeta. También pueden guardarla en la cartera de su teléfono, donde se actualiza con cada sello.",
@@ -96,7 +96,7 @@ const content = {
     trustEyebrow: "Hecho por iautomexa",
     trustTitle: <>Sencillo por fuera.{" "}<em>Sólido por dentro.</em></>,
     trust: [
-      ["Reglas en el servidor", "Sellos, recompensas y canjes los decide el sistema, nunca el navegador."],
+      ["Reglas que se cumplen solas", "Sellos, recompensas y canjes los calcula el sistema, no el teléfono de cada quien."],
       ["Historial auditable", "Cada movimiento queda registrado; las correcciones se hacen con un ajuste y su motivo."],
       ["Empresas separadas", "Cada negocio ve únicamente su propia información."],
       ["Sin app para tus clientes", "Todo funciona desde el navegador del teléfono."],

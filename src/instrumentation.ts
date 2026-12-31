@@ -1,3 +1,4 @@
+import { billingConfigError } from "@/domain/billing/config";
 import { captchaConfigError } from "@/lib/security/deployment";
 
 /**
@@ -13,4 +14,7 @@ export function register() {
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
   });
   if (problem) throw new Error(problem);
+  // ADR-044: llaves de prueba y reales mezcladas, o el simulador en producción, impiden arrancar.
+  const billing = billingConfigError(process.env);
+  if (billing) throw new Error(billing);
 }

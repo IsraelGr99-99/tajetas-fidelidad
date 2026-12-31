@@ -4,9 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionState } from "@/actions/management";
-import { createBusinessSchema, ownerSchema, platformErrorMessage, signupSwitchSchema, slugSchema, subscriptionActionSchema } from "@/domain/platform/business";
+import { createBusinessSchema, ownerSchema, platformErrorMessage, secondFactorResetSchema, signupSwitchSchema, slugSchema, subscriptionActionSchema, PLATFORM_PAGE_SIZE, platformListSchema } from "@/domain/platform/business";
+import { syncErrorMessage } from "@/domain/billing/status";
 import { PLATFORM_PATH } from "@/domain/staff/routes";
+import { SUBSCRIPTION_STATES } from "@/domain/subscription/subscription";
+import type { PlatformBusinessRow } from "@/components/platform/BusinessList";
+import { closeOpenCheckouts } from "@/lib/billing/checkout";
+import { billingDeps } from "@/lib/billing/deps";
+import { syncBusiness } from "@/lib/billing/sync";
+import { runMfaReset } from "@/lib/platform/mfa-reset";
 import { requirePlatformAdmin } from "@/lib/platform/session";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -23,13 +31,13 @@ function fromZod(error: z.ZodError): ActionState {
   return fail("Revisa los campos marcados.", fieldErrors);
 }
 
-async function call(fn: string, args: Record<string, unknown>): Promise<Result> {
+async function call(fn: string, args: Record<string, unknown>, messages: Record<string, string> = {}): Promise<Result> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { ok: false, state: fail("El servicio no está configurado.") };
   const { data, error } = await supabase.rpc(fn, args);
   if (error) return { ok: false, state: fail("No se pudo contactar al servidor. Intenta de nuevo.") };
   if (!data?.ok) {
-    const message = platformErrorMessage(data?.code);
+    const message = messages[data?.code] ?? platformErrorMessage(data?.code);
     return { ok: false, state: fail(message, data?.code === "slug_taken" || data?.code === "slug_reserved" ? { slug: message } : undefined) };
   }
   return { ok: true, data };
@@ -125,5 +133,81 @@ export async function setSubscriptionAction(_prev: ActionState, formData: FormDa
   const parsed = subscriptionActionSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return firstIssue(parsed.error);
   const d = parsed.data;
-  return change("platform_set_subscription", { p_business_id: d.businessId, p_action: d.action, p_reason: d.reason, p_version: d.version, p_days: d.days ?? null }, SUBSCRIPTION_DONE[d.action]);
+  const result = await change("platform_set_subscription", { p_business_id: d.businessId, p_action: d.action, p_reason: d.reason, p_version: d.version, p_days: d.days ?? null }, SUBSCRIPTION_DONE[d.action]);
+  if (!result.ok) return result;
+  // El acceso ya cambió en la base. Ahora Stripe: cerrar páginas de pago abiertas y pausar o reanudar mensualidades.
+  const problem = await followUpInStripe(d.businessId);
+  revalidatePath(PLATFORM_PATH, "layout");
+  return problem ? { ok: true, message: `${result.message} No se pudo avisar a Stripe: usa «Consultar Stripe ahora». La conciliación diaria también lo intenta.` } : result;
+}
+
+/** Verdadero si algo quedó sin avisar a Stripe. */
+async function followUpInStripe(id: string): Promise<boolean> {
+  const deps = billingDeps();
+  if (!deps) return false;
+  try {
+    await closeOpenCheckouts(deps, id);
+    const synced = await syncBusiness(deps, id, "platform");
+    return !synced.ok && synced.code !== "not_found" && synced.code !== "billing_none";
+  } catch {
+    return true;
+  }
+}
+
+/** Vuelve a preguntar a Stripe por un negocio. No cambia nada en Stripe salvo la pausa que toque por suspensión. */
+export async function refreshBusinessBillingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = businessId(formData);
+  if (!id.success) return INVALID;
+  const allowed = await call("platform_authorize_billing_sync", { p_business_id: id.data });
+  if (!allowed.ok) return allowed.state;
+  const deps = billingDeps();
+  if (!deps) return fail("El cobro no está configurado en este entorno (docs/cobros.md).");
+  const result = await syncBusiness(deps, id.data, "platform").catch(() => ({ ok: false as const, code: "unknown" }));
+  revalidatePath(PLATFORM_PATH, "layout");
+  if (!result.ok) return fail(syncErrorMessage(result.code));
+  return { ok: true, message: result.changed ? "Stripe tenía datos más nuevos: el estado quedó corregido." : "Todo coincide con Stripe." };
+}
+
+export async function resolveBillingNoticeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = z.string().regex(/^\d{1,15}$/).safeParse(formData.get("noticeId"));
+  if (!id.success) return INVALID;
+  return change("platform_resolve_billing_notice", { p_notice_id: Number(id.data) }, "Pendiente marcado como revisado.");
+}
+
+/**
+ * Quita el segundo paso de quien perdió su teléfono (ADR-045). La base decide si se puede y a quién; solo con su
+ * autorización se usa la API de administración de Auth.
+ */
+export async function resetSecondFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const parsed = secondFactorResetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return firstIssue(parsed.error);
+  const admin = createSupabaseAdminClient();
+  if (!admin) return fail("Falta configurar la llave de servidor de Supabase. No se cambió nada.");
+  const allowed = await call("platform_authorize_mfa_reset", {
+    p_business_id: parsed.data.businessId, p_staff_member_id: parsed.data.staffMemberId, p_reason: parsed.data.reason, p_identity_checked: formData.get("legalReviewed") === "on",
+  }, { not_found: "Esa persona ya no es dueña ni administradora activa de este negocio." });
+  if (!allowed.ok) return allowed.state;
+  const result = await runMfaReset(admin, z.uuid().parse(allowed.data.reset_id));
+  revalidatePath(PLATFORM_PATH, "layout");
+  if (!result.ok) return fail("La recuperación quedó a medias y así consta en la bitácora. Repítela: es seguro volver a hacerlo.");
+  return { ok: true, message: result.recorded
+    ? "Segundo paso quitado y sesiones cerradas. Pídele que entre ahora con el código por correo e inscriba su app."
+    : "Segundo paso quitado y sesiones cerradas, pero no se pudo anotar el resultado. Repítelo para que conste." };
+}
+
+export type OwnerSearchResult = { ok: true; total: number; businesses: PlatformBusinessRow[] } | { ok: false; message: string };
+
+/** Busca por el correo del dueño. Por POST: el correo no queda en la URL ni en la bitácora (la base solo anota la consulta). */
+export async function findBusinessByOwnerAction(formData: FormData): Promise<OwnerSearchResult> {
+  await requirePlatformAdmin();
+  const email = z.string().trim().max(120).regex(/^[^@\s]{3,}@[^@\s]*$/).safeParse(formData.get("q"));
+  if (!email.success) return { ok: false, message: "Escribe el correo completo, o al menos hasta la arroba (mínimo 3 letras antes)." };
+  const state = SUBSCRIPTION_STATES.find((value) => value === formData.get("estado"));
+  const result = await call("platform_list_businesses", { p_search: email.data, p_limit: PLATFORM_PAGE_SIZE, p_offset: 0, ...(state ? { p_state: state } : {}) });
+  if (!result.ok) return { ok: false, message: result.state.message ?? "No se pudo buscar." };
+  const parsed = platformListSchema.safeParse(result.data);
+  return parsed.success ? { ok: true, total: parsed.data.total, businesses: parsed.data.businesses } : { ok: false, message: "No se pudo interpretar la respuesta. Actualiza la página." };
 }

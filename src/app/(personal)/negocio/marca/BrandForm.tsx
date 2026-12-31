@@ -3,14 +3,17 @@
 import { useActionState, useState } from "react";
 import { type BrandState, saveBusinessBrand } from "@/actions/business-brand";
 import { ProgramIntro } from "@/components/customer/ProgramIntro";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { hintClass, inputClass, labelClass } from "@/components/ui/form";
+import type { PublicRule } from "@/domain/customer/public-rule";
 import { BRAND_LIMITS, type BusinessProfile, publicTexts } from "@/domain/customer/business-profile";
 
 const initialState: BrandState = { ok: false, message: "" };
 type Field = keyof typeof BRAND_LIMITS;
 
-export function BrandForm({ profile }: { profile: BusinessProfile }) {
+export function BrandForm({ profile, rule }: { profile: BusinessProfile; rule: PublicRule | null }) {
   const [state, action, pending] = useActionState(saveBusinessBrand, initialState);
+  const form = useKeptForm(state, action);
   const [values, setValues] = useState<Record<Field, string>>({
     name: profile.theme.businessName,
     headline: profile.brand.headline ?? "",
@@ -41,12 +44,12 @@ export function BrandForm({ profile }: { profile: BusinessProfile }) {
 
   return (
     <div className="grid items-start gap-7 xl:grid-cols-2">
-      <form action={action} className="workspace-card grid min-w-0 gap-8 p-5 sm:p-7">
+      <form {...form} className="workspace-card grid min-w-0 gap-8 p-5 sm:p-7">
         <fieldset className="grid min-w-0 gap-5">
           <legend className="mb-4 text-xl font-bold text-slate-950">Página pública</legend>
           {field("name", "Nombre del negocio", { hint: "Aparece en la tarjeta, el acceso y Wallet. El enlace público no cambia." })}
           {field("headline", "Título", { placeholder: generic.headline })}
-          {field("description", "Descripción", { rows: 3, placeholder: generic.description })}
+          {field("description", "Descripción", { rows: 3, placeholder: generic.description, hint: "Se muestra en un solo párrafo: si das Enter, el salto se guarda como un espacio." })}
           {field("cta", "Texto del botón", { placeholder: generic.cta })}
           {field("terms", "Condiciones del programa", { rows: 5, hint: "Opcional. Vigencia y límites generales. Qué compras suman sello y las condiciones de la recompensa se escriben en Programa. Tú eres responsable de este texto." })}
         </fieldset>
@@ -63,7 +66,7 @@ export function BrandForm({ profile }: { profile: BusinessProfile }) {
       <section aria-labelledby="vista-previa" className="min-w-0 rounded-[1.5rem] border border-slate-200 bg-[#f3f6fb] p-5 sm:p-7">
         <h2 id="vista-previa" className="workspace-kicker">Vista previa</h2>
         <div className="mt-5">
-          <ProgramIntro preview profile={{ theme: { ...profile.theme, businessName: name }, brand: values, enrollmentOpen: true, configured: true }} />
+          <ProgramIntro preview profile={{ theme: { ...profile.theme, businessName: name }, brand: values, rule, enrollmentOpen: true, configured: true }} />
         </div>
       </section>
     </div>

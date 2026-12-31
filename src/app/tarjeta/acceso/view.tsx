@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PassportCard } from "@/components/loyalty/PassportCard";
+import { SampleCard } from "@/components/customer/SampleCard";
 import { customerPaths } from "@/domain/customer/business-route";
 import { PHONE_AUTH_ENABLED } from "@/lib/business";
 import { getCustomerBusiness } from "@/lib/customer/business";
@@ -14,7 +14,7 @@ import styles from "./page.module.css";
 
 export async function CustomerAccessView({ businessSlug, searchParams }: { businessSlug: string; searchParams: Promise<{ salida?: string; eliminada?: string; desactivada?: string }> }) {
   const { salida, eliminada, desactivada } = await searchParams;
-  const [session, { theme, enrollmentOpen, program }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
+  const [session, { theme, enrollmentOpen, program, rule }] = await Promise.all([getCustomerSession(businessSlug), getCustomerBusiness(businessSlug)]);
   const paths = customerPaths(businessSlug);
   if (session.status === "enrolled") redirect(paths.card);
 
@@ -52,17 +52,12 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
               <li><span>02</span> Presenta tu tarjeta al comprar</li>
               <li><span>03</span> Revisa tu avance cuando quieras</li>
             </ol>
-            <div className={styles.storyCard}>
-              <PassportCard
-                sample
-                stampsBalance={4}
-                stampsRequired={5}
-                rewardsAvailable={0}
-                rewardDescription="Tu recompensa"
-                theme={theme}
-              />
-            </div>
-            <p className={styles.storyNote}>Vista de ejemplo. Tus sellos reales aparecen después de entrar.</p>
+            {rule && <>
+              <div className={styles.storyCard}>
+                <SampleCard theme={theme} rule={rule} />
+              </div>
+              <p className={styles.storyNote}>Vista de ejemplo. Tus sellos reales aparecen después de entrar.</p>
+            </>}
           </div>
         </aside>
 
@@ -81,13 +76,14 @@ export async function CustomerAccessView({ businessSlug, searchParams }: { busin
 
             <div className={styles.formBody}>
               {session.status === "not_configured" ? (
-                <p role="alert" className={styles.unavailable}><strong>Integración no configurada.</strong> Este entorno no tiene conexión con el servicio de tarjetas.</p>
+                <p role="alert" className={styles.unavailable}><strong>Tarjetas no disponibles.</strong> Este sitio todavía no está configurado para entregarlas.</p>
               ) : !enrollmentOpen && !disabled ? (
                 <p role="status" className={styles.unavailable}><strong>Registro cerrado.</strong> Este negocio todavía no abre su programa a clientes. Vuelve a intentarlo más adelante o pregunta al personal.</p>
               ) : disabled ? <ReactivateAccount businessSlug={businessSlug} /> : completing ? (
                 <>
                   {noSignups ? <p role="status" className={styles.unavailable}>Verificamos {session.contact ?? "tu contacto"} y no tiene una tarjeta de {theme.businessName}. Si usaste otro correo, entra con ese.</p>
                     : <ProfileForm contactLabel={session.contact} businessSlug={businessSlug} businessName={theme.businessName} />}
+                  {noSignups ? null : <p className="mt-5 text-sm leading-6 text-tabaco/80"><strong className="font-semibold text-tabaco">¿Ya tenías tarjeta?</strong> Vas a crear una nueva, sin sellos. Si ya tenías tarjeta, prueba con tu otro correo.</p>}
                   <form action={customerSignOutAction.bind(null, businessSlug)} className={styles.changeContact}>
                     <button type="submit">No soy yo · usar otro correo</button>
                   </form>

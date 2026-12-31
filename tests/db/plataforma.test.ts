@@ -61,6 +61,8 @@ const calls = (id: string): [string, unknown[]][] => [
   ["platform_change_slug", [id, slug()]],
   ["platform_clear_demo", [id]],
   ["platform_set_subscription", [id, "suspend", "Motivo de prueba", 1]],
+  ["platform_list_business_access", [id]],
+  ["platform_authorize_mfa_reset", [id, randomUUID(), "Motivo de prueba", true]],
 ];
 const snapshot = async () => (await db.admin<{ s: string }>(`select md5(
   (select coalesce(string_agg(b::text, '|' order by b.id), '') from public.businesses b) ||

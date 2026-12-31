@@ -43,10 +43,10 @@ describe("interruptor: solo un sí explícito abre", () => {
 });
 
 describe("paso del registro", () => {
-  const at = (aal: string, change: object = {}, memberships: object[] = [], pending = false) => {
+  const at = (aal: string, change: object = {}, memberships: object[] = [], pending = false, trialUsed = false) => {
     getClaims.mockResolvedValue({ data: { claims: { sub: id, aal } } });
     getUser.mockResolvedValue({ data: { user: { ...user, ...change } } });
-    rpc.mockResolvedValue({ data: { ok: true, memberships, pending_invitations: pending }, error: null });
+    rpc.mockImplementation(async (name: string) => ({ data: name === "get_my_signup_eligibility" ? { ok: true, trial_used: trialUsed } : { ok: true, memberships, pending_invitations: pending }, error: null }));
     return getSignupStep();
   };
   test("sin sesión o sin correo confirmado: correo", async () => {
@@ -63,9 +63,18 @@ describe("paso del registro", () => {
     expect(await at("aal2", {}, [member])).toEqual({ step: "business", email: user.email, invited: false, otherBusinesses: ["Negocio A"] });
     expect(await at("aal2", {}, [], true)).toMatchObject({ step: "business", invited: true });
   });
-  test("quien ya usó su prueba no ve el formulario; un dueño en cortesía sin prueba, sí", async () => {
-    const subscription = { state: "trial", access: "full", trial_ends_at: "2027-01-20T00:00:00Z", current_period_end: null, grace_from: null, redeem_from: null, closed_from: null };
-    expect(await at("aal2", {}, [{ ...member, role: "owner", subscription }])).toEqual({ step: "trial_used", businessName: "Negocio A" });
-    expect(await at("aal2", {}, [{ ...member, role: "owner", subscription: { ...subscription, state: "courtesy", trial_ends_at: null } }])).toMatchObject({ step: "business" });
+  test("quien ya usó su prueba lo sabe antes del segundo paso y del formulario; solo se nombra su propio negocio", async () => {
+    for (const aal of ["aal1", "aal2"]) {
+      expect(await at(aal, {}, [{ ...member, role: "owner" }], false, true)).toEqual({ step: "trial_used", businessName: "Negocio A" });
+      expect(await at(aal, { factors: [] }, [member], false, true)).toEqual({ step: "trial_used", businessName: null });
+    }
+    expect(await at("aal2", {}, [{ ...member, role: "owner" }])).toMatchObject({ step: "business" });
+  });
+  test("la app publicada antes que la migración sigue; cualquier otro error no se calla", async () => {
+    await at("aal1");
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
+    expect(await getSignupStep()).toEqual({ step: "second_factor", enrolled: true });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "57014" } });
+    await expect(getSignupStep()).rejects.toThrow("57014");
   });
 });

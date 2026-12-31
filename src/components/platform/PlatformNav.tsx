@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PLATFORM_PATH } from "@/domain/staff/routes";
+import { PLATFORM_ACCESS_PATH, PLATFORM_PATH } from "@/domain/staff/routes";
 
 const NEW_PATH = `${PLATFORM_PATH}/nuevo`;
 
@@ -11,6 +11,7 @@ export function PlatformNav() {
   const items = [
     { href: PLATFORM_PATH, label: "Negocios", active: pathname === PLATFORM_PATH || pathname.startsWith(`${PLATFORM_PATH}/negocios/`) },
     { href: NEW_PATH, label: "Agregar negocio", active: pathname === NEW_PATH },
+    { href: PLATFORM_ACCESS_PATH, label: "Mi acceso", active: pathname === PLATFORM_ACCESS_PATH },
   ];
   return (
     <nav aria-label="Panel de plataforma" className="flex flex-wrap gap-2">

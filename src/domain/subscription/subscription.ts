@@ -59,6 +59,36 @@ export const STATE_TONES: Record<SubscriptionState, "ok" | "warn" | "neutral"> =
 
 export const isPaused = (access: Access) => access === "redeem_only" || access === "closed";
 
+/**
+ * ¿Canceló y falta que termine? Con un pago vencido el estado es «gracia» y no lo dice, pero la fecha en que
+ * solo se canjea coincide con el fin del periodo únicamente cuando hay una cancelación programada.
+ */
+export const cancelScheduled = (s: Subscription) => s.state === "cancel_scheduled" || (s.current_period_end !== null && s.redeem_from === s.current_period_end);
+
+/** ¿El plazo que corre viene de la prueba y no de un pago? */
+export const fromTrial = (s: Subscription) => s.grace_from !== null && s.grace_from === s.trial_ends_at;
+
+/** Fechas que le importan al dueño según su estado (QA-21). Sin las de otra etapa. */
+export function relevantDates(s: Subscription): [string, string][] {
+  const redeem: [string, string | null] = ["Desde aquí solo se canjea lo ya ganado", s.redeem_from];
+  const closed: [string, string | null] = [s.access === "closed" ? "El programa quedó cerrado" : "Desde aquí el programa queda cerrado", s.closed_from];
+  const rows: [string, string | null][] =
+    s.state === "courtesy" ? []
+    : s.state === "suspended" ? [closed]
+    : s.state === "active" ? [["Fin del periodo actual", s.current_period_end]]
+    : s.state === "cancel_scheduled" ? [["Tu suscripción termina", s.redeem_from], closed]
+    : [[s.state === "trial" ? "Termina tu prueba" : "Tu prueba terminó", fromTrial(s) ? s.trial_ends_at : null], redeem, closed];
+  return rows.filter((row): row is [string, string] => row[1] !== null);
+}
+
+/** Lo que viene después, solo para quien lo tiene por delante. Null: pagada, en cortesía o suspendida. */
+export function stagesAhead(s: Subscription): { title: string; first: "trial" | "payment" | "end" } | null {
+  if (["active", "courtesy", "suspended"].includes(s.state)) return null;
+  if (fromTrial(s)) return { title: "Qué pasa si la prueba termina sin suscripción", first: "trial" };
+  if (s.grace_from !== null) return { title: "Qué pasa si el pago sigue pendiente", first: "payment" };
+  return { title: s.state === "cancel_scheduled" ? "Qué pasa cuando termine tu suscripción" : "Qué pasa después de tu suscripción", first: "end" };
+}
+
 /** Días que faltan, redondeados hacia arriba: con 30 horas quedan «2 días»; nunca menos de 1. */
 export function daysLeft(until: string, now: number): number {
   return Math.max(1, Math.ceil((Date.parse(until) - now) / 86_400_000));
@@ -71,7 +101,7 @@ export type SubscriptionNotice = { tone: "info" | "warn" | "danger"; title: stri
 
 /** Aviso del dueño. Null cuando no hay nada que atender (activa o cortesía). */
 export function ownerNotice(s: Subscription, now: number): SubscriptionNotice | null {
-  const trialEnded = s.grace_from !== null && s.grace_from === s.trial_ends_at;
+  const trialEnded = fromTrial(s);
   if (s.access === "closed") {
     return {
       tone: "danger", title: "Tu programa está cerrado",
@@ -96,7 +126,7 @@ export function ownerNotice(s: Subscription, now: number): SubscriptionNotice | 
     return { tone: "info", title: days === 1 ? "Te queda 1 día de prueba" : `Te quedan ${days} días de prueba`, detail: `Termina el ${ending(s.trial_ends_at)}` };
   }
   if (s.state === "cancel_scheduled") {
-    return { tone: "warn", title: "Tu suscripción está programada para terminar", detail: `Todo funciona hasta el ${ending(s.redeem_from)} Después solo se podrá canjear lo ya ganado.` };
+    return { tone: "warn", title: "Tu suscripción está programada para terminar", detail: `No habrá más cobros. Todo funciona hasta el ${ending(s.redeem_from)} Después solo se podrá canjear lo ya ganado.` };
   }
   return null;
 }

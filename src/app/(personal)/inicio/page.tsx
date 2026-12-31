@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NavGlyph, type NavIcon } from "@/components/staff/ConsoleNav";
+import { BackupDeviceInvite } from "@/components/staff/MfaDevices";
 import { missingProgramData } from "@/domain/loyalty/campaign";
 import { missingPrivacyData } from "@/domain/customer/business-profile";
 import { can } from "@/domain/staff/permissions";
@@ -38,6 +39,7 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
 
   return <div className="space-y-7">
     {nuevo === "1" ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-950">{membership.business_name} ya está creado y tu prueba empezó. Completa los pasos de «Preparación del programa» para recibir a tus clientes.</p> : null}
+    {membership.role === "owner" || membership.role === "admin" ? <BackupDeviceInvite /> : null}
     <section className="workspace-card overflow-hidden border-[#dce6f4] bg-[linear-gradient(115deg,#fff_60%,#edf4ff)] p-6 sm:p-8">
       <p className="workspace-kicker">Inicio · {membership.business_name}</p>
       <h1 className="mt-2 max-w-2xl text-3xl text-[#14233b] sm:text-4xl">Tu programa de fidelidad, en un solo lugar.</h1>
@@ -67,7 +69,7 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
     </section>
 
     {admin && <section aria-labelledby="preparacion-titulo" className="space-y-4"><div><p className="workspace-kicker">Administración</p><h2 id="preparacion-titulo" className="mt-1 text-2xl text-[#14233b]">Preparación del programa</h2>
-      <p className="mt-1 text-sm text-slate-600">Lo indispensable para recibir clientes y sumar sellos. Los estados salen de los datos del servidor.</p></div>
+      <p className="mt-1 text-sm text-slate-600">Lo indispensable para recibir clientes y sumar sellos.</p></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <SetupCard title="Programa completo" href="/negocio/programa" detail={!programKnown ? unknown : missing.length ? `Falta: ${missing.join(" y ")}` : program?.reward_description ?? ""} ready={programKnown && missing.length === 0} icon="campaign" />
         <SetupCard title="Marca" href={brandMissing.includes("logotipo") ? "/negocio/programa" : "/negocio/marca"} detail={!profile ? unknown : brandMissing.length ? `Falta: ${brandMissing.join(" y ")}` : "Logotipo y descripción listos"} ready={Boolean(profile) && brandMissing.length === 0} icon="brand" />

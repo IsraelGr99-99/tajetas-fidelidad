@@ -22,7 +22,16 @@ export default function TermsPage() {
           <li>Después, durante {REDEEM_ONLY_DAYS} días, los clientes del negocio solo pueden canjear lo que ya ganaron.</li>
           <li>Pasado ese plazo el programa se cierra. Los datos no se borran por el cierre.</li>
         </ul>
-        <p>El precio y la forma de pago aún no están definidos. Se informarán antes de cobrar cualquier cosa.</p>
+      </section>
+      <section>
+        <h2>Pago</h2>
+        <ul>
+          <li>La suscripción es mensual, se paga con tarjeta y se renueva sola hasta que la persona dueña la cancele.</li>
+          <li>El cobro lo procesa Stripe en sus propias páginas. Loyalty no recibe ni guarda los datos de la tarjeta.</li>
+          <li>El precio y la fecha del primer cobro se muestran antes de pagar. Quien contrata durante la prueba conserva los días que le quedan.</li>
+          <li>Al cancelar, el servicio sigue hasta el final del periodo pagado. Si un cobro falla, aplican los mismos plazos de gracia y solo canje.</li>
+        </ul>
+        <p>El precio, los impuestos, la facturación y la política de reembolsos aún no están definidos. Se informarán antes de cobrar cualquier cosa.</p>
       </section>
       <section>
         <h2>Lo que le toca al negocio</h2>

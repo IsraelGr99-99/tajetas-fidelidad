@@ -5,12 +5,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { requestSignupCodeAction } from "@/actions/signup";
 import { Field } from "@/components/platform/Field";
 import { Captcha, CAPTCHA_SITE_KEY } from "@/components/ui/Captcha";
+import { OTP_LIFETIME, ResendButton, useCooldown } from "@/components/ui/OtpHelp";
 import { useHydrated } from "@/components/ui/useHydrated";
 import { OTP_MAX_LENGTH, emailSchema, otpSchema } from "@/domain/customer/contact";
 import { captchaFailedMessage } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-const OFFLINE = "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.";
+const OFFLINE = "No hay conexión. Revisa tu internet e inténtalo de nuevo.";
 
 /** Correo y código. Los mensajes son los mismos tenga o no cuenta el correo. */
 export function SignupEmail() {
@@ -22,6 +23,8 @@ export function SignupEmail() {
   const [error, setError] = useState<string | null>(null);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  const [resent, setResent] = useState(false);
+  const cooldown = useCooldown();
   const errorRef = useRef<HTMLParagraphElement>(null);
   const codeRef = useRef<HTMLDivElement>(null);
 
@@ -33,14 +36,19 @@ export function SignupEmail() {
     setError(message);
   }
 
-  async function onEmail(event: FormEvent<HTMLFormElement>) {
+  function onEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    void requestCode(false);
+  }
+
+  async function requestCode(resend: boolean) {
     setError(null);
+    setResent(false);
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Correo inválido.");
     if (CAPTCHA_SITE_KEY && !captcha) return fail("Completa la verificación de seguridad.");
     const supabase = createSupabaseBrowserClient();
-    if (!supabase) return fail("El registro no está configurado en este entorno.");
+    if (!supabase) return fail("El registro no está disponible en este momento. Inténtalo más tarde.");
     setBusy(true);
     try {
       const check = await requestSignupCodeAction(parsed.data);
@@ -54,6 +62,8 @@ export function SignupEmail() {
       }
       setEmail(parsed.data);
       setSent(true);
+      setResent(resend);
+      cooldown.start();
       setBusy(false);
     } catch {
       fail(OFFLINE);
@@ -70,7 +80,11 @@ export function SignupEmail() {
     setBusy(true);
     try {
       const { error: verifyError } = await supabase.auth.verifyOtp({ email, token: parsed.data, type: "email" });
-      if (verifyError) return fail("El código no es correcto o ya caducó.");
+      if (verifyError) {
+        const input = codeRef.current?.querySelector("input");
+        if (input) input.value = "";
+        return fail(verifyError.status === 429 ? "Demasiados intentos. Espera unos minutos." : `El código no es correcto o ya caducó. ${OTP_LIFETIME}`);
+      }
       // El servidor decide el siguiente paso con la sesión nueva.
       router.refresh();
     } catch {
@@ -83,13 +97,15 @@ export function SignupEmail() {
   if (sent) {
     return (
       <form onSubmit={onCode} noValidate className="mt-6 space-y-5">
-        <p role="status" className="break-words text-sm leading-6 text-slate-700">Enviamos un código a <strong className="text-slate-950">{email}</strong>. Puede tardar unos segundos; revisa también la carpeta de spam.</p>
+        <p role="status" className="break-words text-sm leading-6 text-slate-700">{resent ? "Listo: enviamos un código nuevo" : "Enviamos un código"} a <strong className="text-slate-950">{email}</strong>. {OTP_LIFETIME} Puede tardar unos segundos; revisa también la carpeta de spam.</p>
         <div ref={codeRef}><Field id="code" name="code" label="Código de verificación" inputMode="numeric" autoComplete="one-time-code" maxLength={OTP_MAX_LENGTH + 4} required disabled={busy} /></div>
+        <Captcha onToken={setCaptcha} resetKey={captchaReset} />
         {feedback}
         <div className="flex flex-col gap-3 sm:flex-row">
-          <button type="submit" disabled={busy || !hydrated} className="workspace-action">{busy ? "Verificando…" : "Continuar"}</button>
-          <button type="button" disabled={busy} onClick={() => { setSent(false); setError(null); }} className="workspace-action-secondary">Usar otro correo o pedir otro código</button>
+          <button type="submit" disabled={busy || !hydrated} className="workspace-action">{busy ? "Un momento…" : "Continuar"}</button>
+          <button type="button" disabled={busy} onClick={() => { setSent(false); setError(null); }} className="workspace-action-secondary">Usar otro correo</button>
         </div>
+        <ResendButton left={cooldown.left} busy={busy} onClick={() => void requestCode(true)} />
       </form>
     );
   }

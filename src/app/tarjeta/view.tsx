@@ -8,7 +8,7 @@ import { PassportCard } from "@/components/loyalty/PassportCard";
 import { PendingRewards, RewardTerms } from "@/components/loyalty/PendingRewards";
 import { describeHistoryEntry } from "@/domain/customer/card";
 import { customerPaths } from "@/domain/customer/business-route";
-import { countOf, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
+import { countOf, describeBalance, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
 import { formatDateTime } from "@/lib/format";
 import { getCustomerSession } from "@/lib/customer/session";
 import { getCustomerBusiness } from "@/lib/customer/business";
@@ -29,6 +29,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
   const supabase = await createSupabaseServerClient();
   const birthdayResult = await supabase?.rpc("get_my_birthday_offer", { p_business_slug: businessSlug });
   const birthday = birthdayResult?.data?.ok ? birthdayResult.data : null;
+  const closed = program === "closed";
   const greeting = customer.display_name ? `Hola, ${customer.display_name}` : "Hola";
 
   return (
@@ -47,20 +48,14 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
       </div>
       </header>
 
-      <main id="contenido" className="mx-auto max-w-3xl space-y-6 px-5 py-8 pb-16">
+      <main id="contenido" className="mx-auto max-w-3xl space-y-4 px-5 py-4 pb-16 sm:py-8">
+        <h1 className="line-clamp-2 break-words text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl">{greeting}</h1>
         {bienvenida ? (
-          <p role="status" className="rounded-2xl border border-exito/30 bg-exito/5 px-5 py-4 text-exito">
+          <p role="status" className="rounded-2xl border border-exito/30 bg-exito/5 px-4 py-2 text-sm leading-6 text-exito">
             ¡Bienvenido! Tu tarjeta está lista.{program === "open" ? " Muestra tu código en tu próxima visita." : ""}
           </p>
         ) : null}
-        {reactivada ? <p role="status" className="rounded-2xl border border-exito/30 bg-exito/5 px-5 py-4 text-exito">Tu tarjeta volvió a estar activa. Conservas tus sellos y recompensas.</p> : null}
-
-        <section aria-labelledby="saludo" className="rounded-[2rem] border border-white bg-white/85 p-6 shadow-[0_16px_45px_rgba(40,66,110,.07)] sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Tu espacio de fidelidad</p>
-          <h1 id="saludo" className="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{greeting}</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">{program === "open" ? "Muestra tu código al pagar para registrar tu visita. Tus sellos y recompensas se actualizan aquí." : "Aquí siguen guardados tus sellos y recompensas."}</p>
-          <div className="mt-5 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">{campaign ? `${card.stamps_balance} de ${stampsText(campaign.stamps_required)}` : stampsText(card.stamps_balance)}</span><span className="rounded-full bg-amber-50 px-3 py-1.5 font-semibold text-amber-900">{countOf(card.rewards_balance, "recompensa disponible", "recompensas disponibles")}</span></div>
-        </section>
+        {reactivada ? <p role="status" className="rounded-2xl border border-exito/30 bg-exito/5 px-4 py-2 text-sm leading-6 text-exito">Tu tarjeta volvió a estar activa. Conservas tus sellos y recompensas.</p> : null}
 
         <CardQr
           key={program}
@@ -74,9 +69,14 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
           theme={theme}
         />
 
+        <section aria-label="Resumen de tu tarjeta" className="rounded-[2rem] border border-white bg-white/85 p-6 shadow-[0_16px_45px_rgba(40,66,110,.07)] sm:p-8">
+          <p className="text-sm leading-6 text-slate-600">{program === "open" ? "Muestra tu código al pagar para registrar tu visita. Tus sellos y recompensas se actualizan aquí." : "Aquí siguen guardados tus sellos y recompensas."}</p>
+          <div className="mt-5 flex flex-wrap gap-2 text-sm"><span className="rounded-full bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">{campaign ? describeBalance(card.stamps_balance, campaign.stamps_required, program === "open") : stampsText(card.stamps_balance)}</span><span className="rounded-full bg-amber-50 px-3 py-1.5 font-semibold text-amber-900">{closed ? countOf(card.rewards_balance, "recompensa guardada", "recompensas guardadas") : countOf(card.rewards_balance, "recompensa disponible", "recompensas disponibles")}</span></div>
+        </section>
+
         {pendingRewards.length > 0 ? (
           <section aria-labelledby="recompensas-titulo" className="rounded-[2rem] bg-papel p-6">
-            <h2 id="recompensas-titulo" className="text-2xl text-tabaco">Tus recompensas por canjear</h2>
+            <h2 id="recompensas-titulo" className="text-2xl text-tabaco">{closed ? "Tus recompensas guardadas" : "Tus recompensas por canjear"}</h2>
             {card.rewards_balance > 1 ? <p className="mt-2 text-sm leading-6 text-tabaco/75">Se canjean de una en una, empezando por la primera que ganaste.</p> : null}
             <PendingRewards rewards={pendingRewards} total={card.rewards_balance} className="mt-2" />
           </section>
@@ -88,6 +88,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
             stampsRequired={campaign.stamps_required}
             rewardsAvailable={card.rewards_balance}
             rewardDescription={nextReward ?? "Tu recompensa"}
+            program={program}
             theme={theme}
           />
         ) : (
@@ -96,7 +97,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
 
         <WalletSection {...wallet} businessSlug={businessSlug} />
 
-        {birthday ? <BirthdayOfferPreferences optedIn={Boolean(birthday.opted_in)} month={birthday.month ?? null} day={birthday.day ?? null} businessSlug={businessSlug} />
+        {birthday ? <BirthdayOfferPreferences optedIn={Boolean(birthday.opted_in)} needsRenewal={birthday.needs_renewal === true} month={birthday.month ?? null} day={birthday.day ?? null} businessSlug={businessSlug} />
           : <p className="rounded-2xl bg-papel p-5 text-sm text-tabaco/75">Las preferencias de cumpleaños no están disponibles en este momento.</p>}
 
         <section aria-labelledby="historial-titulo" className="rounded-[2rem] bg-papel p-6">

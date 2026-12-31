@@ -177,13 +177,13 @@ export function CardQr({
   return (
     <section
       aria-labelledby="qr-titulo"
-      className={`relative rounded-[2rem] p-6 text-crema transition-colors duration-500 sm:p-8 ${isRedeem ? "bg-arcilla-texto" : "bg-tabaco"}`}
+      className={`relative rounded-[2rem] p-4 text-crema transition-colors duration-500 sm:p-8 ${isRedeem ? "bg-arcilla-texto" : "bg-tabaco"}`}
     >
       {/* Muescas de pase de abordar */}
       <span aria-hidden="true" className="absolute -left-3 top-24 h-6 w-6 rounded-full bg-crema" />
       <span aria-hidden="true" className="absolute -right-3 top-24 h-6 w-6 rounded-full bg-crema" />
       <div className="flex items-center justify-between gap-3">
-        <h2 id="qr-titulo" className="text-2xl">
+        <h2 id="qr-titulo" className="text-xl sm:text-2xl">
           {isRedeem ? "Código para canjear" : notice ? "Tu tarjeta" : "Muestra este código al pagar"}
         </h2>
         {view.state === "ready" ? (
@@ -194,7 +194,7 @@ export function CardQr({
       </div>
 
       {view.state === "loading" || view.state === "ready" ? (
-        <div className="mt-5">
+        <div className="mt-3 sm:mt-5">
           <div className="mx-auto grid aspect-square w-full max-w-64 place-items-center overflow-hidden rounded-3xl bg-papel p-3 [&_svg]:h-auto [&_svg]:w-full">
             {view.state === "ready" ? (
               <div
@@ -243,6 +243,7 @@ export function CardQr({
           </div>
           <PassportCard
             theme={theme}
+            program={program}
             stampsBalance={view.after}
             stampsRequired={view.required}
             rewardsAvailable={view.rewards}

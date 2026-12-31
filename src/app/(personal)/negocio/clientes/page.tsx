@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { activeCustomerLabel } from "@/domain/loyalty/customer-display";
 import { formatDateTime } from "@/lib/format";
 import { requireCapability } from "@/lib/staff/session";
@@ -11,19 +12,20 @@ export const metadata: Metadata = { title: "Clientes" };
 
 const PAGE_SIZE = 20;
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ pagina?: string }> }) {
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ pagina?: string; cumple?: string }> }) {
   const { membership } = await requireCapability("view_customers_pii");
-  const rawPage = (await searchParams).pagina;
+  const { pagina: rawPage, cumple } = await searchParams;
+  const birthdays = cumple === "1";
   const page = typeof rawPage === "string" && /^[1-9]\d{0,3}$/.test(rawPage) ? Number(rawPage) : 1;
   const supabase = await createSupabaseServerClient();
-  const { data: cards, count, error } = supabase
-    ? await supabase.from("loyalty_cards")
+  const { data: cards, count, error } = !supabase ? { data: null, count: null, error: new Error("Supabase no configurado") }
+    : birthdays ? await readBirthdays(supabase, membership.business_id, page)
+    : await supabase.from("loyalty_cards")
       .select("id, public_serial, created_at, last_earn_at, stamps_balance, rewards_balance, customers!inner(display_name, status)", { count: "exact" })
       .eq("business_id", membership.business_id)
       .eq("customers.status", "active")
       .order("created_at", { ascending: false })
-      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-    : { data: null, count: null, error: new Error("Supabase no configurado") };
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   const total = count ?? 0;
   const { data: disabledAccounts, count: disabledCount, error: disabledError } = supabase
     ? await supabase.from("customers")
@@ -32,7 +34,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       .order("disabled_at", { ascending: false }).limit(50)
     : { data: null, count: null, error: new Error("Supabase no configurado") };
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  if (!error && page > totalPages) redirect(`/negocio/clientes?pagina=${totalPages}`);
+  const href = (n: number) => `/negocio/clientes?${birthdays ? "cumple=1&" : ""}pagina=${n}`;
+  if (!error && page > totalPages) redirect(href(totalPages));
   return (
     <div className="space-y-6">
       <div>
@@ -50,10 +53,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="workspace-kicker">Programa de fidelidad</p>
-            <h2 id="padron-title" className="mt-1 text-xl font-semibold text-tabaco">Clientes con tarjeta activa</h2>
+            <h2 id="padron-title" className="mt-1 text-xl font-semibold text-tabaco">{birthdays ? "Cumplen años este mes" : "Clientes con tarjeta activa"}</h2>
           </div>
           {!error && <p className="text-2xl font-semibold tabular-nums text-tabaco">{total}</p>}
         </div>
+        <nav aria-label="Filtrar clientes" className="mt-4 flex flex-wrap gap-2">
+          {([["Todos", "/negocio/clientes", !birthdays], ["Cumplen años este mes", "/negocio/clientes?cumple=1", birthdays]] as const).map(([label, to, active]) => (
+            <Link key={to} href={to} prefetch={false} aria-current={active ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-bold ${active ? "border-tabaco bg-tabaco text-crema" : "border-tabaco/25 text-tabaco hover:border-tabaco"}`}>{label}</Link>
+          ))}
+        </nav>
+        {birthdays ? <p className="mt-3 text-sm leading-6 text-slate-600">Solo aparece quien lo autorizó en su tarjeta con el texto vigente. Por privacidad no mostramos el día.</p> : null}
         {error ? <p role="alert" className="mt-4 text-sm text-red-700">No se pudo cargar el listado. Actualiza la página para reintentar.</p>
           : cards?.length ? <>
             <ul className="mt-4 divide-y divide-tabaco/10">
@@ -66,11 +75,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               </li>)}
             </ul>
             <nav aria-label="Páginas de clientes" className="mt-4 flex items-center justify-between gap-3 border-t border-tabaco/10 pt-4 text-sm">
-              {page > 1 ? <Link href={`/negocio/clientes?pagina=${page - 1}`} className="font-semibold text-blue-700">← Anterior</Link> : <span />}
+              {page > 1 ? <Link href={href(page - 1)} prefetch={false} className="font-semibold text-blue-700">← Anterior</Link> : <span />}
               <span>Página {page} de {totalPages}</span>
-              {page < totalPages ? <Link href={`/negocio/clientes?pagina=${page + 1}`} className="font-semibold text-blue-700">Siguiente →</Link> : <span />}
+              {page < totalPages ? <Link href={href(page + 1)} prefetch={false} className="font-semibold text-blue-700">Siguiente →</Link> : <span />}
             </nav>
-          </> : <p className="mt-4 text-sm text-tabaco/70">Aún no hay tarjetas activas en este negocio.</p>}
+          </> : <p className="mt-4 text-sm text-tabaco/70">{birthdays ? "Nadie que lo haya autorizado cumple años este mes." : "Aún no hay tarjetas activas en este negocio."}</p>}
       </section>
       <section aria-labelledby="disabled-accounts" className="workspace-card p-5">
         <div className="flex flex-wrap items-end justify-between gap-3"><div>
@@ -91,4 +100,17 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       </section>
     </div>
   );
+}
+
+const birthdaysSchema = z.object({
+  ok: z.literal(true), total: z.number().int(),
+  customers: z.array(z.object({ id: z.uuid(), public_serial: z.string(), created_at: z.string(), last_earn_at: z.string().nullable(), stamps_balance: z.number().int(), rewards_balance: z.number().int(), display_name: z.string().nullable() })),
+});
+
+/** Con la misma forma que el listado general. Lo decide la base: aquí no llega ninguna fecha de cumpleaños (ADR-045). */
+async function readBirthdays(supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>, businessId: string, page: number) {
+  const { data } = await supabase.rpc("list_birthday_customers", { p_business_id: businessId, p_limit: PAGE_SIZE, p_offset: (page - 1) * PAGE_SIZE });
+  const parsed = birthdaysSchema.safeParse(data);
+  if (!parsed.success) return { data: null, count: null, error: new Error("No se pudo consultar") };
+  return { data: parsed.data.customers.map(({ display_name, ...card }) => ({ ...card, customers: { display_name } })), count: parsed.data.total, error: null };
 }

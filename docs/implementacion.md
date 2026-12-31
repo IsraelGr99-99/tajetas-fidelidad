@@ -36,7 +36,7 @@ El SMTP integrado de Supabase no sirve para clientes reales: solo envía a miemb
    - **Manual**: Resend → *API Keys* → crea una llave con permiso **Sending access** limitado al dominio. Luego, en Supabase → **Authentication → Emails → SMTP Settings**, llena estos datos:
      - Host `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = la API key.
      - Remitente `no-responder@notificaciones.iautomexa.com`, nombre `Loyalty`.
-5. **Authentication → Emails → Templates**: en *Confirm signup* y en *Magic Link*, asunto “Tu código de Loyalty” y como cuerpo el contenido de `supabase/templates/codigo.html`. La plantilla es una sola para todo el proyecto: no puede llevar la marca de cada negocio. Usa `{{ .Token }}`, sin enlace.
+5. **Authentication → Emails → Templates**: en *Confirm signup* y en *Magic Link*, asunto “Tu código para entrar a Loyalty” y como cuerpo el contenido de `supabase/templates/codigo.html`. La plantilla es una sola para todo el proyecto: no puede llevar la marca de cada negocio. Usa `{{ .Token }}`, sin enlace.
 6. **Authentication → Rate Limits**: sube el límite de correos por hora; con SMTP propio, el valor por defecto es bajo. Para empezar bastan 30–60 por hora.
 7. Prueba: el primer envío real lo hacemos juntos, con tu correo, al terminar la etapa 4.
 

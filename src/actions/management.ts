@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { programFormSchema } from "@/domain/loyalty/campaign";
+import { FIRST_RULE_REASON, isFirstRule, programFormSchema } from "@/domain/loyalty/campaign";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
-import { type Capability, STAFF_ROLES, can } from "@/domain/staff/permissions";
+import { type Capability, STAFF_ROLES, type StaffRole, can } from "@/domain/staff/permissions";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { syncWalletAfterResponse } from "@/lib/wallet/sync";
@@ -22,7 +22,7 @@ async function context(capability: Capability) {
   if (session.status !== "staff") return { error: rpcErrorMessage("not_authenticated") };
   if (!can(session.membership.role, capability)) return { error: rpcErrorMessage("forbidden") };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: "El servicio no está configurado." };
+  if (!supabase) return { error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   return { session, supabase, businessId: session.membership.business_id };
 }
 
@@ -35,11 +35,11 @@ function fromZod(error: z.ZodError): ActionState {
   return { ok: false, message: "Revisa los campos marcados.", fieldErrors };
 }
 
-async function run(rpc: PromiseLike<{ data: unknown; error: unknown }>, success: string, paths: string[]): Promise<ActionState> {
+async function run(rpc: PromiseLike<{ data: unknown; error: unknown }>, success: string, paths: string[], role?: StaffRole): Promise<ActionState> {
   const { data, error } = await rpc;
-  if (error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
+  if (error) return { ok: false, message: "No hubo respuesta. Revisa tu internet e inténtalo de nuevo." };
   const result = data as { ok?: boolean; code?: string; card_id?: string } | null;
-  if (!result?.ok) return { ok: false, message: rpcErrorMessage(result?.code) };
+  if (!result?.ok) return { ok: false, message: rpcErrorMessage(result?.code, role) };
   // Reversos y ajustes cambian la tarjeta: actualizar su pase de Wallet en segundo plano.
   syncWalletAfterResponse(result.card_id);
   for (const p of paths) revalidatePath(p);
@@ -74,6 +74,7 @@ export async function reverseEventAction(_prev: ActionState, formData: FormData)
     }),
     "Movimiento revertido. Quedó registrado con tu nombre y el motivo.",
     ["/movimientos"],
+    ctx.session.membership.role,
   );
 }
 
@@ -120,10 +121,16 @@ export async function upsertBranchAction(_prev: ActionState, formData: FormData)
 // ---------------------------------------------------------------------
 // Programa (nueva versión inmutable)
 // ---------------------------------------------------------------------
-const publishSchema = z.object({
-  campaignId: z.uuid(),
+const campaignIdSchema = z.object({ campaignId: z.uuid() });
+const publishSchema = campaignIdSchema.extend({
   reason: z.string().trim().min(5, "Explica por qué cambia la regla (mínimo 5 caracteres).").max(300),
 });
+
+async function isUnpublished(campaignId: string): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const latest = await supabase?.from("campaign_versions").select("version, stamp_conditions").eq("campaign_id", campaignId).order("version", { ascending: false }).limit(1).maybeSingle();
+  return isFirstRule(latest?.data);
+}
 
 export async function publishCampaignAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const entries = Object.fromEntries(formData);
@@ -132,6 +139,9 @@ export async function publishCampaignAction(_prev: ActionState, formData: FormDa
     ...state,
     values: state.ok ? undefined : Object.fromEntries(Object.entries(entries).filter((e): e is [string, string] => typeof e[1] === "string")),
   });
+  // La primera regla no lleva motivo en el formulario: se confirma en la base que de verdad es la primera.
+  const target = campaignIdSchema.safeParse(entries);
+  if (!("reason" in entries) && target.success && await isUnpublished(target.data.campaignId)) entries.reason = FIRST_RULE_REASON;
   const form = publishSchema.safeParse(entries);
   const rules = programFormSchema.safeParse(entries);
   if (!form.success || !rules.success) {
@@ -167,7 +177,7 @@ export async function inviteStaffAction(_prev: ActionState, formData: FormData):
   const ctx = await context("manage_staff");
   if ("error" in ctx) return { ok: false, message: ctx.error ?? null };
   const d = parsed.data;
-  return run(
+  const result = await run(
     ctx.supabase.rpc("invite_staff", {
       p_business_id: ctx.businessId,
       p_email: d.email,
@@ -175,9 +185,10 @@ export async function inviteStaffAction(_prev: ActionState, formData: FormData):
       p_role: d.role,
       p_branch_ids: d.branchIds,
     }),
-    `Invitación creada. Pide a ${d.displayName} que entre en /entrar con “código por correo” usando ${d.email}.`,
+    `Invitación creada. Loyalty no le avisa a ${d.displayName}: mándale tú el mensaje de abajo.`,
     ["/negocio/equipo"],
   );
+  return result.ok ? { ...result, values: { displayName: d.displayName, email: d.email } } : result;
 }
 
 export async function revokeInvitationAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -259,14 +270,14 @@ export type CustomerRow = z.infer<typeof customerRow>;
 
 export async function findCustomersAction(query: string): Promise<{ ok: true; customers: CustomerRow[] } | { ok: false; message: string }> {
   const q = String(query ?? "").trim().slice(0, 254);
-  if (q.length < 3) return { ok: false, message: "Escribe al menos 3 caracteres del nombre, el correo completo, el teléfono o el serial." };
+  if (q.length < 3) return { ok: false, message: "Escribe al menos 3 caracteres del nombre, el correo completo, el teléfono o el número de tarjeta." };
   const ctx = await context("view_customers_pii");
   if ("error" in ctx) return { ok: false, message: ctx.error ?? "" };
   const { data, error } = await ctx.supabase.rpc("admin_find_customers", { p_business_id: ctx.businessId, p_query: q });
-  if (error) return { ok: false, message: "No se pudo contactar al servidor." };
+  if (error) return { ok: false, message: "No hubo respuesta. Revisa tu internet e inténtalo de nuevo." };
   if (!data?.ok) return { ok: false, message: rpcErrorMessage(data?.code) };
   const parsed = z.array(customerRow).safeParse(data.customers);
-  if (!parsed.success) return { ok: false, message: "No se pudo interpretar la respuesta de clientes. Intenta actualizar la página." };
+  if (!parsed.success) return { ok: false, message: "No pudimos mostrar los clientes. Actualiza la página." };
   return { ok: true, customers: parsed.data };
 }
 

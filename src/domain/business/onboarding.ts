@@ -8,8 +8,8 @@ export const SIGNUP_PATH = "/registro";
  * Versiones que acepta quien registra un negocio. Son BORRADOR: al sustituir los textos por los
  * definitivos, cambiar la fecha y quitar el sufijo. La base guarda la versión aceptada y la fecha.
  */
-export const TERMS_VERSION = "2026-12-30-borrador";
-export const PLATFORM_PRIVACY_VERSION = "2026-12-30-borrador";
+export const TERMS_VERSION = "2026-12-31-borrador";
+export const PLATFORM_PRIVACY_VERSION = "2026-12-31-borrador";
 
 /** Mismos límites que el alta del panel; el correo sale de la sesión verificada, no del formulario. */
 export const signupSchema = createBusinessSchema.omit({ ownerEmail: true }).extend({

@@ -12,7 +12,7 @@ export function captchaFailedMessage(message: string | undefined): string {
   const reason = captchaReason(message);
   if (reason === "timeout-or-duplicate") return "La verificación de seguridad caducó o ya se usó. Espera a que se vuelva a completar e inténtalo de nuevo.";
   if (reason === "invalid-input-response")
-    return "Supabase no aceptó la verificación de seguridad (motivo: invalid-input-response). Revisa que la Site Key de la app y la Secret Key de Supabase sean del mismo widget de Cloudflare.";
-  if (reason === "invalid-input-secret") return "La llave secreta del CAPTCHA en Supabase no es válida (motivo: invalid-input-secret).";
+    return "No se pudo completar la verificación de seguridad de este sitio. No es tu culpa: avísanos para corregirlo (motivo: invalid-input-response).";
+  if (reason === "invalid-input-secret") return "No se pudo completar la verificación de seguridad de este sitio. No es tu culpa: avísanos para corregirlo (motivo: invalid-input-secret).";
   return `La verificación de seguridad no pasó${reason ? ` (motivo: ${reason})` : ""}. Espera a que se complete e inténtalo de nuevo.`;
 }

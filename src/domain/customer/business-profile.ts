@@ -12,19 +12,26 @@ export const BRAND_LIMITS = {
   privacyResponsible: 160, privacyAddress: 240, privacyEmail: 254,
 } as const;
 
-const PLAIN = /^[^<>\p{Cc}]*$/u;
-const plain = (max: number, label: string) =>
-  z.string().trim().max(max, `${label}: máximo ${max} caracteres.`).regex(PLAIN, `${label}: usa solo texto, sin etiquetas ni signos < >.`);
+const noAngles = (v: string) => !/[<>]/.test(v);
+const noControls = (v: string) => !/\p{Cc}/u.test(v);
+const anglesMessage = (label: string) => `${label}: quita los signos < y >; por seguridad no se pueden guardar.`;
+const controlsMessage = (label: string) => `${label}: hay un símbolo pegado que no se ve y no se puede guardar. Borra el texto y escríbelo a mano.`;
+const safe = <T extends z.ZodType<string>>(text: T, max: number, label: string) => text
+  .refine((v) => v.length <= max, `${label}: máximo ${max} caracteres.`)
+  .refine(noAngles, anglesMessage(label))
+  .refine((v) => noControls(v.replaceAll("\n", "")), controlsMessage(label));
+const plain = (max: number, label: string) => safe(z.string().transform((v) => v.replace(/\t/g, " ").trim()), max, label)
+  .refine((v) => !v.includes("\n"), `${label}: escríbelo en un solo renglón.`);
+/** La base guarda la descripción en un solo párrafo (`brand_description` no admite saltos): cada salto pasa a ser un espacio. */
+const oneParagraph = (max: number, label: string) => safe(z.string().transform((v) => v.replace(/\s+/g, " ").trim()), max, label).transform((v) => v || null);
 const optional = (max: number, label: string) => plain(max, label).transform((v) => v || null);
 
 export const businessBrandSchema = z.object({
-  name: plain(BRAND_LIMITS.name, "Nombre").min(2, "Nombre: escribe al menos 2 caracteres."),
+  name: plain(BRAND_LIMITS.name, "Nombre").refine((v) => v.length >= 2, "Nombre: escribe al menos 2 caracteres."),
   headline: optional(BRAND_LIMITS.headline, "Título"),
-  description: optional(BRAND_LIMITS.description, "Descripción"),
+  description: oneParagraph(BRAND_LIMITS.description, "Descripción"),
   cta: optional(BRAND_LIMITS.cta, "Botón"),
-  terms: z.string().transform((v) => v.replace(/\r\n/g, "\n").trim())
-    .refine((v) => v.length <= BRAND_LIMITS.terms, `Condiciones: máximo ${BRAND_LIMITS.terms} caracteres.`)
-    .refine((v) => PLAIN.test(v.replaceAll("\n", "")), "Condiciones: usa solo texto, sin etiquetas ni signos < >.")
+  terms: safe(z.string().transform((v) => v.replace(/\r\n?/g, "\n").replace(/\t/g, " ").trim()), BRAND_LIMITS.terms, "Condiciones")
     .transform((v) => v || null),
   privacyResponsible: optional(BRAND_LIMITS.privacyResponsible, "Responsable"),
   privacyAddress: optional(BRAND_LIMITS.privacyAddress, "Domicilio"),
@@ -33,6 +40,7 @@ export const businessBrandSchema = z.object({
     .transform((v) => v || null),
 });
 export type BusinessBrand = z.infer<typeof businessBrandSchema>;
+export const businessPrivacySchema = businessBrandSchema.pick({ privacyResponsible: true, privacyAddress: true, privacyEmail: true });
 
 export type BusinessProfile = {
   theme: CardTheme;

@@ -6,6 +6,7 @@ import { OTP_MAX_LENGTH, emailSchema, otpSchema } from "@/domain/customer/contac
 import { checkStaffCodeAction } from "@/actions/staff-login";
 import { MfaChallenge, needsSecondFactor } from "@/components/staff/Mfa";
 import { Captcha, CAPTCHA_SITE_KEY } from "@/components/ui/Captcha";
+import { OTP_LIFETIME, ResendButton, useCooldown } from "@/components/ui/OtpHelp";
 import { useHydrated } from "@/components/ui/useHydrated";
 import { captchaFailedMessage } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -13,8 +14,8 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 type Mode = "password" | "code";
 type Status =
   | { kind: "idle" }
-  | { kind: "submitting" }
-  | { kind: "code_sent"; email: string }
+  | { kind: "submitting"; email?: string }
+  | { kind: "code_sent"; email: string; resent?: boolean }
   | { kind: "error"; message: string; email?: string }
   | { kind: "mfa" }
   | { kind: "success" };
@@ -29,13 +30,13 @@ const submitClass =
 /**
  * Inicio de sesión del personal, en el navegador para que los límites por IP de
  * Supabase Auth apliquen a cada dispositivo. Dos opciones:
- *  - Contraseña (cuentas existentes).
- *  - Código por correo (personal invitado): el servidor solo lo envía a correos autorizados.
+ *  - Código por correo (la inicial: ni el personal ni los dueños nuevos tienen contraseña): el servidor solo lo envía a correos autorizados.
+ *  - Contraseña (cuentas que ya la tienen).
  * El servidor solo confía en la sesión tras verificar el JWT en cada petición.
  */
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("password");
+  const [mode, setMode] = useState<Mode>("code");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const hydrated = useHydrated();
   const errorId = useId();
@@ -44,6 +45,9 @@ export function LoginForm({ next }: { next: string }) {
   const [showPassword, setShowPassword] = useState(false);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  const cooldown = useCooldown();
+  const codeRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const needCaptcha = Boolean(CAPTCHA_SITE_KEY);
 
   function finish() {
@@ -65,16 +69,17 @@ export function LoginForm({ next }: { next: string }) {
     const password = String(form.get("password") ?? "");
     if (!email || !password) return setStatus({ kind: "error", message: "Escribe tu correo y tu contraseña." });
     const supabase = createSupabaseBrowserClient();
-    if (!supabase) return setStatus({ kind: "error", message: "El acceso no está configurado en este entorno." });
+    if (!supabase) return setStatus({ kind: "error", message: "El acceso no está disponible en este momento. Inténtalo más tarde." });
     if (needCaptcha && !captcha) return setStatus({ kind: "error", message: "Completa la verificación de seguridad." });
     setStatus({ kind: "submitting" });
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captcha ?? undefined } });
       setCaptchaReset((n) => n + 1);
+      if (error && passwordRef.current) passwordRef.current.value = "";
       if (error) return setStatus({ kind: "error", message: error.code === "captcha_failed" ? captchaFailedMessage(error.message) : messageFor(error.code, error.status) });
       await done();
     } catch {
-      setStatus({ kind: "error", message: "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo." });
+      setStatus({ kind: "error", message: "No hay conexión. Revisa tu internet e inténtalo de nuevo." });
     }
   }
 
@@ -82,30 +87,37 @@ export function LoginForm({ next }: { next: string }) {
     event.preventDefault();
     const parsed = emailSchema.safeParse(String(new FormData(event.currentTarget).get("email") ?? ""));
     if (!parsed.success) return setStatus({ kind: "error", message: parsed.error.issues[0]?.message ?? "Correo inválido." });
-    if (needCaptcha && !captcha) return setStatus({ kind: "error", message: "Completa la verificación de seguridad." });
-    setStatus({ kind: "submitting" });
+    await requestCode(parsed.data, false);
+  }
+
+  /** `resend`: ya está en el paso del código y ahí se queda, también si falla. */
+  async function requestCode(email: string, resend: boolean) {
+    const here = resend ? email : undefined;
+    if (needCaptcha && !captcha) return setStatus({ kind: "error", message: "Completa la verificación de seguridad.", email: here });
+    setStatus({ kind: "submitting", email: here });
     try {
       // 1) El servidor revisa si el correo es de personal activo o invitado.
-      const check = await checkStaffCodeAction(parsed.data);
-      if (!check.ok) return setStatus({ kind: "error", message: check.message });
+      const check = await checkStaffCodeAction(email);
+      if (!check.ok) return setStatus({ kind: "error", message: check.message, email: here });
       // 2) Solo entonces el navegador pide el código, con su propio token de CAPTCHA
       //    (Supabase valida el token del visitante en su propia petición).
       if (check.eligible) {
         const supabase = createSupabaseBrowserClient();
-        if (!supabase) return setStatus({ kind: "error", message: "El acceso no está configurado en este entorno." });
+        if (!supabase) return setStatus({ kind: "error", message: "El acceso no está disponible en este momento. Inténtalo más tarde.", email: here });
         const { error } = await supabase.auth.signInWithOtp({
-          email: parsed.data,
+          email,
           options: { shouldCreateUser: true, captchaToken: captcha ?? undefined },
         });
         setCaptchaReset((n) => n + 1);
-        if (error) return setStatus({ kind: "error", message: sendErrorMessage(error.code, error.status, error.message) });
+        if (error) return setStatus({ kind: "error", message: sendErrorMessage(error.code, error.status, error.message), email: here });
       } else {
         setCaptchaReset((n) => n + 1);
       }
       // Mismo mensaje en ambos casos.
-      setStatus({ kind: "code_sent", email: parsed.data });
+      cooldown.start();
+      setStatus({ kind: "code_sent", email, resent: resend });
     } catch {
-      setStatus({ kind: "error", message: "No hay conexión con el servidor." });
+      setStatus({ kind: "error", message: "No hay conexión. Revisa tu internet e inténtalo de nuevo.", email: here });
     }
   }
 
@@ -115,18 +127,21 @@ export function LoginForm({ next }: { next: string }) {
     if (!parsed.success) return setStatus({ kind: "error", message: parsed.error.issues[0]?.message ?? "Código inválido.", email });
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
-    setStatus({ kind: "submitting" });
+    setStatus({ kind: "submitting", email });
     try {
       const { error } = await supabase.auth.verifyOtp({ email, token: parsed.data, type: "email" });
-      if (error) return setStatus({ kind: "error", message: "El código no es correcto o ya caducó.", email });
+      if (error) {
+        if (codeRef.current) codeRef.current.value = "";
+        return setStatus({ kind: "error", message: error.status === 429 ? "Demasiados intentos. Espera unos minutos." : `El código no es correcto o ya caducó. ${OTP_LIFETIME}`, email });
+      }
       await done();
     } catch {
-      setStatus({ kind: "error", message: "No hay conexión con el servidor.", email });
+      setStatus({ kind: "error", message: "No hay conexión. Revisa tu internet e inténtalo de nuevo.", email });
     }
   }
 
   const busy = status.kind === "submitting" || status.kind === "success";
-  const pendingEmail = status.kind === "code_sent" ? status.email : status.kind === "error" ? status.email : undefined;
+  const pendingEmail = status.kind === "code_sent" || status.kind === "error" || status.kind === "submitting" ? status.email : undefined;
 
   // Al fallar, el foco va al mensaje para que se lea y se corrija sin buscarlo.
   useEffect(() => {
@@ -148,6 +163,7 @@ export function LoginForm({ next }: { next: string }) {
           </p>
         </div>
       ) : null}
+      {status.kind === "code_sent" && status.resent ? <p role="status" className="text-sm font-semibold text-emerald-800">Listo: pedimos un código nuevo. El anterior ya no sirve.</p> : null}
       {status.kind === "success" ? (
         <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
           <Spinner /> Sesión iniciada. Abriendo la consola…
@@ -176,7 +192,7 @@ export function LoginForm({ next }: { next: string }) {
               aria-pressed={mode === value}
               disabled={busy}
               onClick={() => chooseMode(value)}
-              className={`min-h-11 rounded-full px-3 text-sm font-bold transition disabled:opacity-60 ${mode === value ? "bg-white text-slate-950 shadow-[0_4px_14px_-6px_rgb(11_18_32/.35)]" : "text-slate-500 hover:text-slate-900"}`}
+              className={`min-h-11 rounded-full px-3 text-sm font-bold transition disabled:opacity-60 ${mode === value ? "bg-white text-slate-950 shadow-[0_4px_14px_-6px_rgb(11_18_32/.35)]" : "text-slate-600 hover:text-slate-900"}`}
             >
               {label}
             </button>
@@ -203,7 +219,7 @@ export function LoginForm({ next }: { next: string }) {
               </button>
             </div>
             <div className="relative mt-2">
-              <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required disabled={busy} className={`${inputClass} pr-24`} />
+              <input ref={passwordRef} id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required disabled={busy} className={`${inputClass} pr-24`} />
               <button
                 type="button"
                 onClick={() => setShowPassword((value) => !value)}
@@ -229,18 +245,19 @@ export function LoginForm({ next }: { next: string }) {
             <p className="min-w-0 text-sm text-slate-600">
               Enviado a <strong className="block truncate text-slate-900">{pendingEmail}</strong>
             </p>
-            <button type="button" onClick={() => setStatus({ kind: "idle" })} disabled={busy} className="min-h-9 flex-none rounded-full px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+            <button type="button" onClick={() => setStatus({ kind: "idle" })} disabled={busy} className="min-h-11 flex-none rounded-full px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">
               Usar otro correo
             </button>
           </div>
           <p className="text-sm leading-6 text-slate-600">
-            Si el correo está autorizado para el personal, te llegará un código en unos segundos. Revisa también la carpeta de spam.
+            Si el correo está autorizado para el personal, te llegará un código en unos segundos. {OTP_LIFETIME} Revisa también la carpeta de spam.
           </p>
           <div>
             <label htmlFor="code" className={labelClass}>
               Código de verificación
             </label>
             <input
+              ref={codeRef}
               id="code"
               name="code"
               inputMode="numeric"
@@ -251,21 +268,23 @@ export function LoginForm({ next }: { next: string }) {
               className={`${fieldClass} min-h-14 text-center font-mono text-2xl tracking-[0.3em]`}
             />
           </div>
+          <Captcha onToken={setCaptcha} resetKey={captchaReset} />
           {feedback}
           <button type="submit" disabled={busy || !hydrated} className={submitClass}>
             {busy ? <Spinner /> : null}
-            {busy ? "Verificando…" : "Entrar"}
+            {busy ? "Un momento…" : "Entrar"}
           </button>
+          <ResendButton left={cooldown.left} busy={busy} onClick={() => void requestCode(pendingEmail, true)} />
         </form>
       ) : (
         <form onSubmit={onRequestCode} noValidate className="space-y-5">
           <Steps current={1} labels={["Tu correo", "Código"]} />
           <div>
             <label htmlFor="code-email" className={labelClass}>
-              Correo con el que te invitaron
+              Tu correo en Loyalty
             </label>
             <input id="code-email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="nombre@tunegocio.com" required disabled={busy} className={fieldClass} />
-            <p className="mt-2 text-xs text-slate-500">Te enviaremos un código de un solo uso. No necesitas contraseña.</p>
+            <p className="mt-2 text-xs text-slate-500">Con el que te invitaron o registraste tu negocio. Te enviaremos un código de un solo uso.</p>
           </div>
           <Captcha onToken={setCaptcha} resetKey={captchaReset} />
           {feedback}
@@ -280,8 +299,8 @@ export function LoginForm({ next }: { next: string }) {
 }
 
 const modes = [
-  { value: "password", label: "Contraseña", hint: "Si ya tienes cuenta con contraseña." },
-  { value: "code", label: "Código por correo", hint: "Si te invitaron o no recuerdas tu contraseña." },
+  { value: "code", label: "Código por correo", hint: "Sirve para todas las cuentas. No necesitas contraseña." },
+  { value: "password", label: "Contraseña", hint: "Solo si tu cuenta ya tiene contraseña." },
 ] as const;
 
 function Spinner() {

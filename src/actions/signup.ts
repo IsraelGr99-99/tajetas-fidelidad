@@ -25,11 +25,11 @@ export async function requestSignupCodeAction(rawEmail: string): Promise<SignupC
   const parsed = emailSchema.safeParse(String(rawEmail ?? ""));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Correo inválido." };
   const admin = createSupabaseAdminClient();
-  if (!admin) return { ok: false, message: "El registro no está configurado en este entorno." };
+  if (!admin) return { ok: false, message: "El registro no está disponible en este momento. Inténtalo más tarde." };
   const clientKey = await clientHash("signup-otp");
   if (!clientKey) return { ok: false, message: "No pudimos procesar la solicitud. Intenta de nuevo más tarde." };
   const { data, error } = await admin.rpc("request_signup_code", { p_email: parsed.data, p_client_hash: clientKey });
-  if (error) return { ok: false, message: "No se pudo contactar al servidor. Intenta de nuevo." };
+  if (error) return { ok: false, message: "No hubo respuesta. Revisa tu internet e inténtalo de nuevo." };
   return data?.ok ? { ok: true } : { ok: false, message: signupErrorMessage(data?.code) };
 }
 
@@ -41,7 +41,7 @@ export async function createOwnBusinessAction(_prev: ActionState, formData: Form
     return { ok: false, message: "Revisa los campos marcados.", fieldErrors };
   }
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { ok: false, message: "El servicio no está configurado." };
+  if (!supabase) return { ok: false, message: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const d = parsed.data;
   const { data, error } = await supabase.rpc("signup_create_business", {
     p_owner_name: d.ownerName, p_name: d.name, p_slug: d.slug, p_branch_name: d.branchName,
@@ -49,7 +49,7 @@ export async function createOwnBusinessAction(_prev: ActionState, formData: Form
     p_terms_version: TERMS_VERSION, p_privacy_version: PLATFORM_PRIVACY_VERSION,
   });
   // Repetir el mismo envío es seguro: la base devuelve el negocio ya creado.
-  if (error) return { ok: false, message: "No hubo respuesta del servidor. Vuelve a enviarlo: no se creará dos veces." };
+  if (error) return { ok: false, message: "No hubo respuesta. Vuelve a enviarlo: no se creará dos veces." };
   if (!data?.ok) {
     if (data?.code === "not_authenticated" || data?.code === "mfa_required") redirect(SIGNUP_PATH);
     const message = signupErrorMessage(data?.code);

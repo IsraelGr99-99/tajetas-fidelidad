@@ -11,6 +11,9 @@ export const PLATFORM_PATH = "/plataforma";
 /** Segundo paso del administrador de plataforma: la de arriba exige ser personal. */
 export const PLATFORM_SECOND_FACTOR_PATH = "/plataforma/verificacion";
 
+/** Dispositivos de quien administra la plataforma. */
+export const PLATFORM_ACCESS_PATH = "/plataforma/mi-acceso";
+
 /** Secciones que requieren sesión de personal (las protege `proxy.ts`). */
 export const CONSOLE_PREFIXES = ["/inicio", "/barra", "/movimientos", "/negocio", "/cuenta", "/seleccionar-negocio", "/plataforma"] as const;
 

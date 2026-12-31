@@ -11,7 +11,7 @@ type Claim = Extract<ClaimResult, { ok: true }>;
 type Phase =
   | { name: "scan"; error?: string }
   | { name: "claiming" }
-  | { name: "visit"; claim: Claim; key: string; quantity: number; submitting?: boolean; error?: Extract<StampResult, { ok: false }> }
+  | { name: "visit"; claim: Claim; key: string; quantity: number; /** Hora de este equipo desde la que se puede sumar; nula si ya se puede. */ blockedUntil: number | null; submitting?: boolean; error?: Extract<StampResult, { ok: false }> }
   | { name: "redeem"; claim: Claim; key: string; submitting?: boolean; error?: Extract<RedeemResult, { ok: false }> }
   | { name: "done_earn"; claim: Claim; result: Extract<StampResult, { ok: true }>; at: number }
   | { name: "done_redeem"; claim: Claim; result: Extract<RedeemResult, { ok: true }>; at: number };
@@ -41,7 +41,7 @@ export function BarFlow({
     initialClaim
       ? initialClaim.purpose === "redeem"
         ? { name: "redeem", claim: initialClaim, key: "preview-redeem-key" }
-        : { name: "visit", claim: initialClaim, key: "preview-earn-key", quantity: 1 }
+        : { name: "visit", claim: initialClaim, key: "preview-earn-key", quantity: 1, blockedUntil: blockedUntil(initialClaim, Date.now()) }
       : { name: "scan" },
   );
   const [now, setNow] = useState(() => Date.now());
@@ -70,11 +70,12 @@ export function BarFlow({
     try {
       r = await claimCardAction({ payload });
     } catch {
-      return setPhase({ name: "scan", error: "Sin conexión con el servidor. Vuelve a escanear." });
+      return setPhase({ name: "scan", error: "Sin conexión a internet. Vuelve a escanear." });
     }
     if (!r.ok) return setPhase({ name: "scan", error: r.error });
-    setNow(Date.now());
-    setPhase(r.purpose === "redeem" ? { name: "redeem", claim: r, key: newIdempotencyKey("redeem") } : { name: "visit", claim: r, key: newIdempotencyKey("earn"), quantity: 1 });
+    const receivedAt = Date.now();
+    setNow(receivedAt);
+    setPhase(r.purpose === "redeem" ? { name: "redeem", claim: r, key: newIdempotencyKey("redeem") } : { name: "visit", claim: r, key: newIdempotencyKey("earn"), quantity: 1, blockedUntil: blockedUntil(r, receivedAt) });
   }
 
   async function cancel(claim: Claim) {
@@ -83,7 +84,7 @@ export function BarFlow({
   }
 
   async function submitStamp() {
-    if (phase.name !== "visit" || busy.current) return;
+    if (phase.name !== "visit" || busy.current || isBlocked(phase.blockedUntil, Date.now())) return;
     busy.current = true;
     const { claim, key } = phase;
     const quantity = Math.min(phase.quantity, maxPerVisit(claim));
@@ -99,9 +100,16 @@ export function BarFlow({
       const at = Date.now();
       setNow(at);
       setPhase({ name: "done_earn", claim, result: r, at });
+    } else if (r.code === "too_soon" && r.retryAfterSeconds !== undefined) {
+      // Alguien más le sumó mientras tanto: se espera igual que si hubiera llegado bloqueada.
+      const at = Date.now();
+      const until = at + r.retryAfterSeconds * 1000;
+      const earnLimit = { ...(claim.earnLimit ?? { maxPerDay: 0, earnedToday: 0 }), blocked: "too_soon" as const, retryAfterSeconds: r.retryAfterSeconds, availableAt: new Date(until).toISOString(), availableInSeconds: r.retryAfterSeconds };
+      setNow(at);
+      setPhase({ name: "visit", claim: { ...claim, earnLimit }, key, quantity, blockedUntil: until });
     } else {
-      const error = r.code === "network" ? { ...r, error: "No hubo respuesta del servidor. Reintenta: si ya se registró, no se duplicará." } : r;
-      setPhase({ name: "visit", claim, key, quantity, error });
+      const error = r.code === "network" ? { ...r, error: "No hubo respuesta. Revisa tu conexión y reintenta: si ya se registró, no se duplicará." } : r;
+      setPhase({ name: "visit", claim, key, quantity, blockedUntil: null, error });
     }
   }
 
@@ -164,6 +172,7 @@ export function BarFlow({
         <div className="min-w-0">
           <p className="truncate font-display text-2xl">{claim.displayName ?? "Cliente"}</p>
           {claim.contactMasked ? <p className="text-sm text-crema/75">{claim.contactMasked}</p> : null}
+          {claim.birthdayThisMonth ? <p className="mt-2 inline-flex rounded-full bg-mostaza px-3 py-1 text-sm font-bold text-tabaco">Cumple años este mes</p> : null}
         </div>
         {phase.name === "visit" || phase.name === "redeem" ? (
           <p className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${holdLeft < 60 ? "bg-mostaza text-tabaco" : "bg-crema/10"}`} aria-live="polite">
@@ -171,12 +180,12 @@ export function BarFlow({
           </p>
         ) : null}
       </div>
-      <div className="mt-4 flex items-center gap-3">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-crema/15" aria-hidden="true">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-crema/15" aria-hidden="true">
           <div className="h-full rounded-full bg-mostaza" style={{ width: `${Math.min(100, (claim.stampsBalance / claim.stampsRequired) * 100)}%` }} />
         </div>
-        <p className="shrink-0 text-sm font-semibold">
-          {claim.stampsBalance} de {claim.stampsRequired}
+        <p className="text-sm font-semibold">
+          {progress(claim.stampsBalance, claim.stampsRequired)}
           {claim.rewardsBalance > 0 ? ` · ${claim.rewardsBalance} recompensa${claim.rewardsBalance === 1 ? "" : "s"}` : ""}
         </p>
       </div>
@@ -213,7 +222,7 @@ export function BarFlow({
           </p>
           <p className="mt-1 text-crema/90">
             {claim.displayName ?? "Cliente"} ·{" "}
-            {earn ? `${earn.stampsBalance} de ${stampsText(earn.stampsRequired)}` : redeem?.rewardsBalance === 1 ? "le queda 1 recompensa" : `le quedan ${redeem?.rewardsBalance ?? 0} recompensas`}
+            {earn ? progress(earn.stampsBalance, earn.stampsRequired) : redeem?.rewardsBalance === 1 ? "le queda 1 recompensa" : `le quedan ${redeem?.rewardsBalance ?? 0} recompensas`}
           </p>
           {earn?.replayed ? <p className="mt-2 text-sm">Ya había quedado registrado en el primer intento. No se duplicó.</p> : null}
         </div>
@@ -286,7 +295,10 @@ export function BarFlow({
   const max = maxPerVisit(claim);
   const quantity = Math.min(phase.quantity, max);
   const preview = claim.earnPreview[quantity - 1];
-  const limit = claim.earnLimit ? describeEarnLimit(claim.earnLimit) : null;
+  const blocked = isBlocked(phase.blockedUntil, now);
+  // Cumplida la hora, el motivo deja de aplicar; si algo más lo impide, lo dirá la base al sumar.
+  const waited = !blocked && claim.earnLimit?.blocked;
+  const limit = claim.earnLimit && !waited ? describeEarnLimit(claim.earnLimit, now) : null;
   // Sin respuesta no se sabe si quedó registrado: solo cabe repetir la misma solicitud, que nunca se duplica.
   const unknown = phase.error?.code === "network";
   const restart = !unknown && (holdExpired || FINAL.has(phase.error?.code ?? ""));
@@ -295,7 +307,7 @@ export function BarFlow({
     <div className="mx-auto max-w-md space-y-4">
       <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-slate-950 outline-none">Confirma los sellos</h1>
       {customer}
-      {limit ? <Notice tone={claim.earnLimit?.blocked ? "error" : "info"} title={limit} /> : null}
+      {limit ? <Notice tone={blocked ? "error" : "info"} title={limit} /> : null}
 
       <section aria-labelledby="que-suma" className="rounded-3xl border border-tabaco/15 bg-papel px-5 py-4 text-tabaco">
         <h2 id="que-suma" className="font-sans text-sm font-semibold tracking-normal">Qué compras suman sello</h2>
@@ -316,7 +328,7 @@ export function BarFlow({
         {phase.error ? <Notice tone="error" title={phase.error.error} /> : null}
         {holdExpired && !unknown ? <Notice tone="error" title="El apartado venció. Pide al cliente un código nuevo." /> : null}
         {max > 1 ? (
-          <fieldset disabled={phase.submitting || unknown || restart} className="disabled:opacity-60">
+          <fieldset disabled={phase.submitting || unknown || restart || blocked} className="disabled:opacity-60">
             <legend className="mb-1 px-1 text-sm font-semibold text-tabaco">¿Cuántos sellos?</legend>
             <div className="flex gap-2">
               {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
@@ -330,7 +342,7 @@ export function BarFlow({
           </fieldset>
         ) : null}
         <p className="px-1 text-sm text-tabaco" aria-live="polite">
-          {claim.earnLimit?.blocked ? "Todavía no puede sumar otro sello" : preview ? capitalize(describeEarnPreview(preview, claim.stampsBalance, claim.stampsRequired)) : "Los sellos se calculan al registrar"}.
+          {waited ? "Ya puede sumar. " : ""}{blocked ? "Todavía no puede sumar otro sello. Canjear sí se puede, con su código de canje" : preview ? capitalize(describeEarnPreview(preview, claim.stampsBalance, claim.stampsRequired)) : "Los sellos se calculan al registrar"}.
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={() => cancel(claim)} disabled={phase.submitting} className="btn min-h-14 border border-tabaco/25 px-4 text-tabaco">
@@ -341,7 +353,7 @@ export function BarFlow({
               Escanear de nuevo
             </button>
           ) : (
-            <button type="button" onClick={submitStamp} disabled={phase.submitting} className="btn btn-oscuro min-h-14 flex-1 text-lg disabled:opacity-70">
+            <button type="button" onClick={submitStamp} disabled={phase.submitting || blocked} className="btn btn-oscuro min-h-14 flex-1 text-lg disabled:cursor-not-allowed disabled:opacity-60">
               {phase.submitting ? "Registrando…" : phase.error ? "Reintentar" : action}
             </button>
           )}
@@ -351,6 +363,16 @@ export function BarFlow({
   );
 }
 
+/** Con el reloj de este equipo se mide solo cuánto falta; la hora la da la base, que vuelve a decidir al sumar. */
+function blockedUntil(claim: Claim, receivedAt: number): number | null {
+  const limit = claim.earnLimit;
+  if (!limit?.blocked) return null;
+  const seconds = limit.availableInSeconds ?? (limit.blocked === "too_soon" ? limit.retryAfterSeconds : null);
+  return seconds === null ? Number.POSITIVE_INFINITY : receivedAt + seconds * 1000;
+}
+const isBlocked = (until: number | null, now: number) => until !== null && now < until;
+/** Si la regla bajó de sellos, el saldo puede pasar de lo que se pide: nunca «4 de 3». */
+const progress = (balance: number, required: number) => balance < required ? `${balance} de ${stampsText(required)}` : "Completa: su premio sale en su próxima visita";
 const maxPerVisit = (claim: Claim) => Math.max(1, claim.earnPreview.length);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { type ActionState, inviteStaffAction, revokeInvitationAction, updateStaffAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { errorTextClass, hintClass, inputClass, labelClass } from "@/components/ui/form";
+import { InvitationMessage } from "./InvitationMessage";
 import { ROLE_LABELS, type StaffRole } from "@/domain/staff/permissions";
 
 type Branch = { id: string; name: string };
@@ -41,9 +43,9 @@ function RoleAndBranches({
       {needsBranches ? (
         <fieldset>
           <legend className={labelClass}>Sucursales donde opera</legend>
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm text-tabaco">
+          <div className="mt-1 flex flex-wrap gap-x-5 text-sm text-tabaco">
             {branches.map((b) => (
-              <label key={b.id} className="flex items-center gap-2">
+              <label key={b.id} className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" name="branchIds" value={b.id} defaultChecked={defaultBranchIds.includes(b.id)} className="h-5 w-5 accent-tabaco" />
                 {b.name}
               </label>
@@ -57,11 +59,13 @@ function RoleAndBranches({
   );
 }
 
-export function InviteForm({ roles, branches }: { roles: StaffRole[]; branches: Branch[] }) {
+export function InviteForm({ roles, branches, businessName, loginUrl }: { roles: StaffRole[]; branches: Branch[]; businessName: string; loginUrl: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(inviteStaffAction, idle);
+  const form = useKeptForm(state, action, "displayName email");
   const err = state.fieldErrors ?? {};
   return (
-    <form action={action} className="space-y-4">
+    <>
+    <form {...form} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="inv-name" className={labelClass}>
@@ -84,6 +88,8 @@ export function InviteForm({ roles, branches }: { roles: StaffRole[]; branches: 
         {pending ? "Invitando…" : "Crear invitación"}
       </button>
     </form>
+    {state.ok && state.values ? <InvitationMessage key={state.values.email} name={state.values.displayName} email={state.values.email} businessName={businessName} loginUrl={loginUrl} /> : null}
+    </>
   );
 }
 
@@ -97,8 +103,9 @@ export function StaffMemberForm({
   branches: Branch[];
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(updateStaffAction, idle);
+  const form = useKeptForm(state, action);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="staffMemberId" value={member.id} />
       <RoleAndBranches uid={member.id} roles={roles} branches={branches} defaultRole={member.role} defaultBranchIds={member.branch_ids} />
       <label className="flex items-center gap-2 text-sm text-tabaco">

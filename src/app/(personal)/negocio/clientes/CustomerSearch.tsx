@@ -3,6 +3,7 @@
 import { useActionState, useState, type FormEvent } from "react";
 import { type ActionState, type CustomerRow, adjustStampsAction, findCustomersAction } from "@/actions/management";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { useKeptForm } from "@/components/ui/useKeptForm";
 import { errorTextClass, hintClass, inputClass, labelClass } from "@/components/ui/form";
 import { formatDateTime } from "@/lib/format";
 
@@ -32,7 +33,7 @@ export function CustomerSearch() {
         setMessage(r.message);
       }
     } catch {
-      setMessage("No se pudo contactar al servidor.");
+      setMessage("No hay conexión. Revisa tu internet e intenta de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -67,7 +68,7 @@ export function CustomerSearch() {
                 <div>
                   <p className="font-display text-2xl text-tabaco">{c.display_name ?? "Cliente sin nombre"}</p>
                   <p className="text-sm text-tabaco/75">
-                    {c.contact_masked} · serial {c.card_serial.slice(0, 8)}…
+                    {c.contact_masked} · tarjeta {c.card_serial.slice(0, 8)}…
                   </p>
                   <p className="text-sm text-tabaco/75">
                     Desde {formatDateTime(c.enrolled_at)}
@@ -91,13 +92,14 @@ export function CustomerSearch() {
   );
 }
 
-function AdjustForm({ cardId }: { cardId: string }) {
+export function AdjustForm({ cardId }: { cardId: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(adjustStampsAction, { ok: false, message: null });
   // Una llave por formulario: reintentos tras un corte de red no duplican el ajuste.
   const [key] = useState(() => `adj-${crypto.randomUUID()}`);
   const err = state.fieldErrors ?? {};
+  const form = useKeptForm(state, action);
   return (
-    <form action={action} className="mt-4 space-y-3">
+    <form {...form} className="mt-4 space-y-3">
       <input type="hidden" name="cardId" value={cardId} />
       <input type="hidden" name="idempotencyKey" value={key} />
       <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">

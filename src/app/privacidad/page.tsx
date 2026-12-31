@@ -25,6 +25,7 @@ export default function PlatformPrivacyPage() {
           <li>De clientes: un medio de contacto (correo o teléfono), un nombre corto opcional y el historial de sellos y recompensas.</li>
           <li>De personal: correo de acceso, nombre, rol y las operaciones que registra.</li>
           <li>De quien registra un negocio: correo, nombre, y la versión y fecha de los textos que aceptó. También una huella derivada del correo, para dar una sola prueba por persona.</li>
+          <li>De quien contrata el servicio: Stripe cobra en sus propias páginas y recibe la tarjeta y el correo para recibos. La plataforma le envía el nombre del negocio y guarda solo el estado de la suscripción y sus identificadores.</li>
         </ul>
       </section>
       <section>

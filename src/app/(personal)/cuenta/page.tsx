@@ -3,6 +3,7 @@ import Link from "next/link";
 import { selectBranchAction, selectBusinessAction } from "@/actions/staff-session";
 import { Notice } from "@/components/staff/OperationParts";
 import { MfaSetup } from "@/components/staff/Mfa";
+import { MfaDevices } from "@/components/staff/MfaDevices";
 import { SignOutButton } from "@/components/staff/SignOutButton";
 import { ROLE_LABELS, capabilitiesOf } from "@/domain/staff/permissions";
 import { PLATFORM_PATH, SECOND_FACTOR_PATH, safeNextPath } from "@/domain/staff/routes";
@@ -116,7 +117,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
-      {membership.role === "owner" || membership.role === "admin" ? <MfaSetup /> : null}
+      {membership.role !== "owner" && membership.role !== "admin" ? null : !membership.mfa_pending ? <MfaDevices /> : membership.mfa_enrolled ? null : <MfaSetup />}
 
       <SignOutButton className="btn w-full border border-tabaco/25 text-tabaco hover:border-tabaco" />
     </div>

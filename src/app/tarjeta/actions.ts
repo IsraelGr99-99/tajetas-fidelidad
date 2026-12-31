@@ -28,10 +28,10 @@ export async function enrollAction(businessSlug: string, _prev: FormState, formD
   if (formData.get("privacy") !== "on") return { error: "Para crear tu tarjeta necesitas aceptar el aviso de privacidad." };
   const birthdayConsent = formData.get("birthdayOffer") === "on";
   const birthday = birthdayConsent ? parseBirthday(formData.get("birthMonth"), formData.get("birthDay")) : null;
-  if (birthdayConsent && !birthday) return { error: "Revisa el día y mes de cumpleaños, o deja desactivada la opción promocional." };
+  if (birthdayConsent && !birthday) return { error: "Revisa el día y mes de cumpleaños, o deja la casilla sin marcar." };
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: "El servicio no está configurado en este entorno." };
+  if (!supabase) return { error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
 
   const { data, error } = await supabase.rpc("enroll_customer_with_birthday", {
     p_business_slug: businessSlug,
@@ -57,7 +57,7 @@ export async function updateBirthdayOfferAction(businessSlug: string, _prev: Bir
   const birthday = consent ? parseBirthday(formData.get("birthMonth"), formData.get("birthDay")) : null;
   if (consent && !birthday) return { error: "Revisa el día y mes de cumpleaños.", success: null };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: "El servicio no está configurado.", success: null };
+  if (!supabase) return { error: "El servicio no está disponible en este momento. Inténtalo más tarde.", success: null };
   const { data, error } = await supabase.rpc("set_my_birthday_offer", {
     p_business_slug: businessSlug,
     p_month: birthday?.month ?? null,
@@ -67,7 +67,7 @@ export async function updateBirthdayOfferAction(businessSlug: string, _prev: Bir
   });
   if (error || !data?.ok) return { error: error ? "No se pudo guardar la preferencia." : rpcErrorMessage(data?.code), success: null };
   revalidatePath(customerPaths(businessSlug).card);
-  return { error: null, success: consent ? "Preferencia de cumpleaños guardada. Aún no hay envíos automáticos configurados." : "Consentimiento retirado y fecha eliminada." };
+  return { error: null, success: consent ? "Preferencia de cumpleaños guardada." : "Consentimiento retirado y fecha eliminada." };
 }
 
 const qrRequestSchema = z.object({ cardId: z.uuid(), purpose: z.enum(["identify", "redeem"]) });
@@ -87,7 +87,7 @@ export async function issueQrAction(input: { cardId: string; purpose: "identify"
   if (!parsed.success) return { ok: false, error: "Solicitud inválida." };
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { ok: false, error: "El servicio no está configurado en este entorno." };
+  if (!supabase) return { ok: false, error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
 
   const { payload, hash } = generateScanToken();
   const { data, error } = await supabase.rpc("issue_scan_token", {
@@ -127,7 +127,7 @@ export async function disableMyAccountAction(businessSlug: string, _prev: FormSt
   const reason = z.string().trim().min(3).max(200).safeParse(formData.get("reason"));
   if (!category.success || !reason.success) return { error: "Elige un motivo y explica brevemente por qué (3 a 200 caracteres)." };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: "El servicio no está configurado." };
+  if (!supabase) return { error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const { data: mine } = await supabase.rpc("get_my_card", { p_business_slug: businessSlug });
   const cardId = mine?.ok ? (mine.card?.id as string | undefined) : undefined;
   const { data, error } = await supabase.rpc("disable_my_customer_account", {
@@ -143,7 +143,7 @@ export async function reactivateMyAccountAction(businessSlug: string, _prev: For
   if (!isValidBusinessSlug(businessSlug)) return { error: "Negocio inválido." };
   if (formData.get("privacy") !== "on") return { error: "Confirma que aceptas el aviso de privacidad para reactivar tu tarjeta." };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: "El servicio no está configurado." };
+  if (!supabase) return { error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const { data, error } = await supabase.rpc("reactivate_my_customer_account", {
     p_business_slug: businessSlug, p_privacy_version: PRIVACY_VERSION,
   });
@@ -166,7 +166,7 @@ export async function deleteMyDataAction(businessSlug: string, _prev: FormState,
   const category = reasonCategory.safeParse(formData.get("category"));
   if (!category.success) return { error: "Selecciona el motivo de la eliminación." };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: "El servicio no está configurado en este entorno." };
+  if (!supabase) return { error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
   if (!userId) redirect(customerPaths(businessSlug).access);
@@ -207,9 +207,9 @@ export type WalletResult = { ok: true; url: string } | { ok: false; error: strin
 export async function addToGoogleWalletAction(businessSlug: string): Promise<WalletResult> {
   if (!isValidBusinessSlug(businessSlug)) return { ok: false, error: "Negocio inválido." };
   const config = googleWalletConfig();
-  if (!config) return { ok: false, error: "Google Wallet no está configurado en este entorno." };
+  if (!config) return { ok: false, error: "Google Wallet todavía no está habilitado para este negocio." };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { ok: false, error: "El servicio no está configurado." };
+  if (!supabase) return { ok: false, error: "El servicio no está disponible en este momento. Inténtalo más tarde." };
   const { data } = await supabase.rpc("get_my_card", { p_business_slug: businessSlug });
   const cardId = data?.ok ? (data.card?.id as string | undefined) : undefined;
   if (!cardId) return { ok: false, error: rpcErrorMessage(data?.code ?? "not_enrolled") };

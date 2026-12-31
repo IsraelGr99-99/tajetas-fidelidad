@@ -46,7 +46,7 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
           {params.salida && <p role="status" className={styles.notice}><span aria-hidden="true">✓</span>Cerraste sesión correctamente.</p>}
           <div className={styles.formFrame}>
             {session.status === "not_configured"
-              ? <p role="alert" className={styles.unavailable}><strong>Acceso no disponible.</strong> Este entorno todavía no tiene conexión con Supabase.</p>
+              ? <p role="alert" className={styles.unavailable}><strong>Acceso no disponible.</strong> El acceso todavía no está configurado en este sitio.</p>
               : <LoginForm next={next} />}
           </div>
         </div>

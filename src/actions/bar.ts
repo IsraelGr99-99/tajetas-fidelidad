@@ -27,7 +27,7 @@ async function operatorContext() {
   if (session.status !== "staff") return { error: { ok: false, error: rpcErrorMessage("not_authenticated"), code: "not_authenticated" } as Failure };
   if (!session.activeBranch) return { error: { ok: false, error: "Elige una sucursal antes de operar.", code: "no_branch" } as Failure };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { error: { ok: false, error: "El servicio no está configurado.", code: "not_configured" } as Failure };
+  if (!supabase) return { error: { ok: false, error: "El servicio no está disponible en este momento. Inténtalo más tarde.", code: "not_configured" } as Failure };
   return { session, branchId: session.activeBranch.id, supabase };
 }
 
@@ -35,7 +35,7 @@ function fail(code: unknown): Failure {
   return { ok: false, error: rpcErrorMessage(code), code: typeof code === "string" ? code : undefined };
 }
 
-const networkFailure: Failure = { ok: false, error: "No se pudo contactar al servidor. Revisa la conexión y reintenta.", code: "network" };
+const networkFailure: Failure = { ok: false, error: "No hubo respuesta. Revisa tu internet y reintenta.", code: "network" };
 
 // ---------------------------------------------------------------------
 // Escanear y apartar la tarjeta
@@ -61,6 +61,8 @@ export type ClaimResult =
       /** Resultado de dar 1, 2… sellos, hasta el máximo por visita. */
       earnPreview: EarnPreview[];
       earnLimit: EarnLimit | null;
+      /** Solo si lo autorizó con el texto vigente. Nunca la fecha. */
+      birthdayThisMonth?: boolean;
     }
   | Failure;
 
@@ -84,9 +86,12 @@ const claimResponse = z.object({
       earned_today: z.number().int(),
       blocked: z.enum(["too_soon", "daily_limit"]).nullable(),
       retry_after_seconds: z.number().int(),
+      available_at: z.string().nullable().default(null),
+      available_in_seconds: z.number().int().nullable().default(null),
     })
     .nullable()
     .default(null),
+  birthday_this_month: z.boolean().default(false),
 });
 
 export async function claimCardAction(input: { payload: string }): Promise<ClaimResult> {
@@ -126,7 +131,10 @@ export async function claimCardAction(input: { payload: string }): Promise<Claim
       earnedToday: r.earn_limit.earned_today,
       blocked: r.earn_limit.blocked,
       retryAfterSeconds: r.earn_limit.retry_after_seconds,
+      availableAt: r.earn_limit.available_at,
+      availableInSeconds: r.earn_limit.available_in_seconds,
     },
+    birthdayThisMonth: r.birthday_this_month,
   };
 }
 
@@ -149,7 +157,7 @@ const stampInput = z.object({ hold: z.string().max(200), quantity: z.number().in
 
 export type StampResult =
   | { ok: true; replayed: boolean; stampsAdded: number; rewardsIssued: number; stampsBalance: number; rewardsBalance: number; stampsRequired: number }
-  | Failure;
+  | (Failure & { retryAfterSeconds?: number });
 
 const stampResponse = z.object({
   ok: z.literal(true),
@@ -183,7 +191,7 @@ export async function addStampAction(input: z.input<typeof stampInput>): Promise
     const failure = fail(data?.code);
     // El mismo apartado sirve al terminar la espera: se dice cuánto falta.
     return data?.code === "too_soon" && typeof data.retry_after_seconds === "number"
-      ? { ...failure, error: describeWait(data.retry_after_seconds) }
+      ? { ...failure, error: describeWait(data.retry_after_seconds), retryAfterSeconds: data.retry_after_seconds }
       : failure;
   }
   const r = stampResponse.parse(data);

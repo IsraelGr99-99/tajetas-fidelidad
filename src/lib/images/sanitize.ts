@@ -93,9 +93,9 @@ export async function sanitizeImage(bytes: Uint8Array, declaredType: string): Pr
 export const IMAGE_REJECTION_MESSAGES: Record<ImageRejection, string> = {
   too_large: "La imagen debe pesar 2 MB o menos.",
   unsupported: "El archivo no es una imagen JPG, PNG o WebP válida.",
-  type_mismatch: "El contenido del archivo no coincide con su tipo. Guárdalo de nuevo como JPG, PNG o WebP.",
+  type_mismatch: "El archivo no es lo que dice su nombre. Ábrelo y guárdalo otra vez como JPG, PNG o WebP.",
   animated: "No se aceptan imágenes animadas. Usa una imagen fija.",
-  too_many_pixels: "La imagen tiene demasiados píxeles (máximo 25 megapíxeles). Redúcela e intenta de nuevo.",
+  too_many_pixels: "La imagen es demasiado grande (más de 25 megapíxeles). Redúcela e inténtalo de nuevo.",
   corrupt: "La imagen está dañada o incompleta. Prueba con otra.",
-  unavailable: "El servidor no puede procesar imágenes en este momento. Avisa al administrador.",
+  unavailable: "Por ahora no podemos recibir imágenes. Guarda tus colores sin logo y avísanos para corregirlo.",
 };

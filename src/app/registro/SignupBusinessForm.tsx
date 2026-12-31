@@ -7,15 +7,45 @@ import { createOwnBusinessAction } from "@/actions/signup";
 import { Field } from "@/components/platform/Field";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { errorTextClass } from "@/components/ui/form";
+import { useHydrated } from "@/components/ui/useHydrated";
 import { toBusinessSlug } from "@/domain/business/onboarding";
 import { TRIAL_DAYS } from "@/domain/subscription/subscription";
 
+const EMPTY = { ownerName: "", name: "", slug: "", branchName: "Principal", stampsRequired: "10", rewardDescription: "" };
+type Draft = typeof EMPTY;
+const DRAFT_KEY = "loyalty_alta";
+
+/** Lo escrito en esta pestaña, para que recargar no lo borre. No incluye la aceptación de los textos legales. */
+function readDraft(): Draft {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(EMPTY).map(([key, value]) => [key, typeof saved[key] === "string" ? saved[key] : value])) as Draft;
+  } catch {
+    return EMPTY;
+  }
+}
+function saveDraft(draft: Draft | null) {
+  try {
+    if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Sin almacenamiento (modo privado estricto) solo se pierde la comodidad.
+  }
+}
+
 export function SignupBusinessForm({ publicPrefix }: { publicPrefix: string }) {
+  const hydrated = useHydrated();
+  // Al salir de la página (negocio creado o sesión cerrada) el borrador se borra; una recarga no pasa por aquí.
+  useEffect(() => () => saveDraft(null), []);
+  return <BusinessFields key={hydrated ? "listo" : "servidor"} publicPrefix={publicPrefix} initial={hydrated ? readDraft() : EMPTY} />;
+}
+
+function BusinessFields({ publicPrefix, initial }: { publicPrefix: string; initial: Draft }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createOwnBusinessAction, { ok: false, message: null });
   // Controlados: si la base rechaza el alta, no se pierde lo escrito.
-  const [values, setValues] = useState({ ownerName: "", name: "", slug: "", branchName: "Principal", stampsRequired: "10", rewardDescription: "" });
+  const [values, setValues] = useState(initial);
   const [accepted, setAccepted] = useState(false);
-  const [ownSlug, setOwnSlug] = useState(false);
+  const [ownSlug, setOwnSlug] = useState(initial.slug !== "");
   const formRef = useRef<HTMLFormElement>(null);
   const slug = ownSlug ? values.slug : toBusinessSlug(values.name);
   const termsError = state.fieldErrors?.terms;
@@ -28,7 +58,9 @@ export function SignupBusinessForm({ publicPrefix }: { publicPrefix: string }) {
     id: name, name, value: name === "slug" ? slug : values[name], error: state.fieldErrors?.[name], readOnly: pending, required: true,
     onChange: (event: { target: { value: string } }) => {
       if (name === "slug") setOwnSlug(event.target.value !== "");
-      setValues((current) => ({ ...current, [name]: event.target.value }));
+      const next = { ...values, [name]: event.target.value };
+      setValues(next);
+      saveDraft(next);
     },
   });
 

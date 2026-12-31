@@ -35,8 +35,8 @@ function loadScript() {
 
 /** Mensaje claro para los errores más comunes de Turnstile (códigos de Cloudflare). */
 function captchaErrorMessage(code: string): string {
-  if (code.startsWith("1102")) return "La verificación de seguridad no está autorizada para este sitio. Administración debe agregar este dominio en Cloudflare Turnstile.";
-  if (code.startsWith("1101")) return "La llave de la verificación de seguridad no es válida. Avisa a administración.";
+  if (code.startsWith("1102")) return "La verificación de seguridad no funciona en este sitio. Avísanos para corregirlo.";
+  if (code.startsWith("1101")) return "La verificación de seguridad no funciona en este sitio. Avísanos para corregirlo.";
   if (code.startsWith("300") || code.startsWith("600")) return "No pudimos verificar que eres una persona. Recarga la página e inténtalo de nuevo.";
   return "La verificación de seguridad falló. Recarga la página e inténtalo de nuevo.";
 }
