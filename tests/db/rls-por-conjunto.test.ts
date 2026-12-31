@@ -141,11 +141,12 @@ async function loadOwners() {
   }
 }
 
+/** Las de cumpleaños dejaron de leerse en ADR-045: se excluyen para comparar las mismas filas antes y después (`reparaciones-qa.test.ts` prueba que están cerradas). */
 const readableColumns = async () => Object.fromEntries((await db.admin<{ name: string; cols: string }>(`
   select case when c.relnamespace = 'public'::regnamespace then c.relname else 'storage.' || c.relname end as name, string_agg(quote_ident(a.attname), ', ' order by a.attnum) as cols
   from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
   where ((c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')) or c.oid = 'storage.objects'::regclass)
-    and has_column_privilege('authenticated', c.oid, a.attnum, 'select')
+    and has_column_privilege('authenticated', c.oid, a.attnum, 'select') and a.attname !~ '^birth'
   group by 1 order by 1`)).map((r) => [r.name, r.cols]));
 
 async function snapshot(tables = Object.keys(columns)): Promise<Snapshot> {
@@ -357,7 +358,7 @@ describe("nadie puede listar negocios", () => {
       expect(r).toMatchObject({ ok: true, business: { name: "negocio-b", customer_enrollment_open: true } });
       expect(Object.keys(r.business as Json).sort()).toEqual([
         "brand_cta", "brand_description", "brand_headline", "brand_terms", "card_background_color", "card_logo_path", "card_secondary_color",
-        "card_text_color", "customer_enrollment_open", "name", "privacy_address", "privacy_email", "privacy_responsible", "program",
+        "card_text_color", "customer_enrollment_open", "name", "privacy_address", "privacy_email", "privacy_responsible", "program", "rule",
       ]);
       expect(JSON.stringify(r)).not.toContain(B.id);
     }

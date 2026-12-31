@@ -39,6 +39,12 @@ create table auth.mfa_factors (
   factor_type text not null default 'totp',
   status text not null default 'unverified'
 );
+create table auth.sessions (
+  id uuid primary key,
+  user_id uuid not null,
+  aal text not null default 'aal1',
+  not_after timestamptz
+);
 grant execute on function auth.jwt() to anon, authenticated, service_role;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
@@ -84,6 +90,7 @@ export class TestDb {
    * llamadas van con `aal2`. Las pruebas de MFA pasan `aal1` explícito.
    */
   private readonly secondFactorDone = new Set<string>();
+  private readonly sessions = new Set<string>();
 
   private constructor(readonly pg: PGlite) {}
 
@@ -123,7 +130,13 @@ export class TestDb {
 
   /** Ejecuta como un usuario de Supabase (rol `authenticated` + claims) o como `anon`. */
   async as<T = Json>(userId: string | null, sql: string, params: unknown[] = [], aal?: Aal): Promise<T[]> {
-    const claims = userId ? JSON.stringify({ sub: userId, role: "authenticated", aal: this.resolveAal(userId, aal) }) : "";
+    const level = this.resolveAal(userId, aal);
+    // Como Supabase Auth: el token lleva su sesión. La sesión aal2 usa el id de la persona; las pruebas la cierran borrándola.
+    if (userId && level === "aal2" && !this.sessions.has(userId)) {
+      this.sessions.add(userId);
+      await this.pg.query("insert into auth.sessions (id, user_id, aal) values ($1, $1, 'aal2')", [userId]);
+    }
+    const claims = userId ? JSON.stringify({ sub: userId, role: "authenticated", aal: level, session_id: level === "aal2" ? userId : randomUUID() }) : "";
     await this.pg.query("select set_config('request.jwt.claims', $1, false)", [claims]);
     await this.pg.exec(`set role ${userId ? "authenticated" : "anon"}`);
     try {

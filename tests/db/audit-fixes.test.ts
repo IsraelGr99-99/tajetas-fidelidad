@@ -158,6 +158,8 @@ describe("I5: inventario de funciones ejecutables", () => {
       // ADR-044: las del dueño exigen rol y aal2; la elegibilidad solo habla de la cuenta que pregunta.
       "public.get_billing_status", "public.authorize_billing", "public.accept_platform_terms", "public.set_business_privacy", "public.get_my_signup_eligibility",
       "public.platform_billing_overview", "public.platform_authorize_billing_sync", "public.platform_resolve_billing_notice",
+      // ADR-045: panel (administrador con aal2) y clientes que cumplen años (administración con aal2).
+      "public.platform_list_business_access", "public.platform_authorize_mfa_reset", "public.list_birthday_customers",
       "private.staff_role_in", "private.has_role", "private.can_operate_branch", "private.owns_card",
       // ADR-039: lectura pública por enlace y conjuntos que usan las políticas RLS.
       "public.get_public_business",
