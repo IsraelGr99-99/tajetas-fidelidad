@@ -20,6 +20,10 @@ insert into public.businesses (id, slug, name, timezone, currency, is_demo,
   ('20000000-0000-4000-8000-000000000001', 'brisa-helados', 'Brisa Helados', 'America/Mexico_City', 'MXN', true, '#234D68', '#FFD48D', '#FFFFFF')
 on conflict (id) do nothing;
 
+insert into private.subscriptions (business_id, status) values
+  ('10000000-0000-4000-8000-000000000001', 'courtesy'), ('20000000-0000-4000-8000-000000000001', 'courtesy')
+on conflict (business_id) do nothing;
+
 insert into public.branches (id, business_id, slug, name, address) values
   ('10000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-000000000001', 'centro', 'Centro', 'Centro, Puebla, Pue.'),
   ('10000000-0000-4000-8000-0000000000b2', '10000000-0000-4000-8000-000000000001', 'angelopolis', 'Angelópolis', 'Angelópolis, Puebla, Pue.'),

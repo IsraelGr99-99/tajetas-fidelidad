@@ -60,9 +60,11 @@ const calls = (id: string): [string, unknown[]][] => [
   ["platform_set_enrollment", [id, true, true]],
   ["platform_change_slug", [id, slug()]],
   ["platform_clear_demo", [id]],
+  ["platform_set_subscription", [id, "suspend", "Motivo de prueba", 1]],
 ];
 const snapshot = async () => (await db.admin<{ s: string }>(`select md5(
   (select coalesce(string_agg(b::text, '|' order by b.id), '') from public.businesses b) ||
+  (select coalesce(string_agg(s::text, '|' order by s.business_id), '') from private.subscriptions s) ||
   (select coalesce(string_agg(i::text, '|' order by i.id), '') from public.staff_invitations i)) as s`))[0].s;
 
 describe("quién puede usar el panel", () => {
@@ -170,7 +172,7 @@ describe("aislamiento: ve conteos, nunca datos de clientes", () => {
   test("la lista devuelve solo conteos y configuración", async () => {
     const r = await db.rpc(admin, "platform_list_businesses", ["negocio-ejemplo", 20, 0]);
     const [row] = r.businesses as Json[];
-    expect(Object.keys(row).sort()).toEqual(["branches", "cards", "created_at", "customers", "enrollment_open", "has_owner", "id", "is_demo", "name", "slug"]);
+    expect(Object.keys(row).sort()).toEqual(["branches", "cards", "created_at", "customers", "enrollment_open", "has_owner", "id", "is_demo", "name", "slug", "subscription"]);
     const [{ n }] = await db.admin<{ n: number }>("select count(*)::int as n from public.customers where business_id = $1 and status = 'active'", [IDS.business]);
     expect(row).toMatchObject({ slug: "negocio-ejemplo", customers: n, branches: 1 });
   });
@@ -225,6 +227,7 @@ describe("alta e invitación del dueño", () => {
     ["slug con ruta", { slug: "a/../b" }, "invalid_request"],
     ["slug largo", { slug: "a".repeat(61) }, "invalid_request"],
     ["slug usado", { slug: "negocio-ejemplo" }, "slug_taken"],
+    ["slug reservado", { slug: "registro" }, "slug_reserved"],
     ["sucursal vacía", { branch: " " }, "invalid_request"],
     ["sellos en cero", { stamps: 0 }, "invalid_request"],
     ["sellos nulos", { stamps: null }, "invalid_request"],
@@ -304,6 +307,7 @@ describe("enlace y marca DEMO", () => {
     const [before, after] = [slug(), slug()];
     const id = await newBusiness({ slug: before });
     expect(await db.rpc(admin, "platform_change_slug", [id, "negocio-ejemplo"])).toEqual({ ok: false, code: "slug_taken" });
+    expect(await db.rpc(admin, "platform_change_slug", [id, "plataforma"])).toEqual({ ok: false, code: "slug_reserved" });
     for (const bad of ["Con Espacios", "-guion", "", null, "a".repeat(61), "../x"]) {
       expect(await db.rpc(admin, "platform_change_slug", [id, bad])).toEqual({ ok: false, code: "invalid_request" });
     }

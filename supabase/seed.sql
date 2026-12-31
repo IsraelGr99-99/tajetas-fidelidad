@@ -6,6 +6,9 @@ insert into public.businesses (id, slug, name, timezone, currency, is_demo, cust
 values ('00000000-0000-4000-8000-000000000001', 'negocio-ejemplo', 'Negocio de ejemplo', 'America/Mexico_City', 'MXN', true, true)
 on conflict (id) do nothing;
 
+insert into private.subscriptions (business_id, status) values ('00000000-0000-4000-8000-000000000001', 'courtesy')
+on conflict (business_id) do nothing;
+
 insert into public.branches (id, business_id, slug, name, address)
 values ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-000000000001', 'principal',
         'Sucursal principal', null)

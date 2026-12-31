@@ -15,6 +15,7 @@ beforeAll(async () => {
   [{ id: closedId }] = await db.admin<{ id: string }>(
     "insert into public.businesses (slug, name, is_demo) values ('negocio-cerrado', 'Negocio Cerrado', true) returning id",
   );
+  await db.setSubscription(closedId);
 });
 afterAll(async () => {
   await db?.close();
@@ -75,14 +76,6 @@ describe("alta de clientes por negocio", () => {
     await expect(db.as(null, sql, [closedId])).rejects.toThrow(/permission denied/);
     const [{ open }] = await db.admin<{ open: boolean }>("select customer_enrollment_open as open from public.businesses where id = $1", [closedId]);
     expect(open).toBe(false);
-  });
-
-  test("los negocios DEMO creados por un propietario nacen cerrados", async () => {
-    const owner = await db.createStaff("owner");
-    await db.admin("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [owner.userId]);
-    const created = await db.rpc(owner.userId, "create_demo_business", ["demo-cerrado", "Demo Cerrado", "Principal"], "aal2");
-    expect(created.ok).toBe(true);
-    expect(await db.rpc(await newUser(), "enroll_customer", ["demo-cerrado", null, "2026-10-23"])).toEqual({ ok: false, code: "enrollment_closed" });
   });
 });
 

@@ -11,6 +11,7 @@ beforeAll(async () => {
   [{ id: otherBusiness }] = await db.admin<{ id: string }>(
     "insert into public.businesses (slug, name) values ('otro-cafe', 'Otro Café') returning id",
   );
+  await db.setSubscription(otherBusiness);
   [{ id: otherBranch }] = await db.admin<{ id: string }>(
     "insert into public.branches (business_id, slug, name) values ($1, 'centro', 'Centro') returning id",
     [otherBusiness],
@@ -34,7 +35,7 @@ describe("acceso anónimo", () => {
     await expect(db.as(null, "select name from public.branches")).rejects.toThrow(/permission denied/);
   });
 
-  test.each(["add_stamp", "redeem_reward", "get_my_card", "adjust_stamps", "create_demo_business"])("anon no puede ejecutar %s", async (fn) => {
+  test.each(["add_stamp", "redeem_reward", "get_my_card", "adjust_stamps", "signup_create_business", "platform_set_subscription"])("anon no puede ejecutar %s", async (fn) => {
     await expect(db.as(null, `select public.${fn}()`)).rejects.toThrow(/permission denied|does not exist/);
   });
 
