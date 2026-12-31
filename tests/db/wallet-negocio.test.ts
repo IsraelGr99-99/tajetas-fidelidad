@@ -266,6 +266,23 @@ describe("cambios del negocio", () => {
     expect(sim.log).toHaveLength(before);
   });
 
+  test("logotipo ancho y portada: se envían si el diseño los trae y se quitan de Google al borrarlos", async () => {
+    await withPass();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://storage.test");
+    // Las columnas las crea la migración de diseño; aquí se comprueban con y sin ella.
+    await db.admin("alter table public.businesses add column if not exists card_wide_logo_path text, add column if not exists card_cover_path text");
+    const paths = (wide: string | null, cover: string | null) => db.admin("update public.businesses set card_wide_logo_path = $2, card_cover_path = $3 where id = $1", [IDS.business, wide, cover]);
+    const file = `${IDS.business}/${randomUUID()}.png`;
+    await paths(file, file);
+    await refresh();
+    const uri = `https://storage.test/storage/v1/object/public/business-logos/${file}`;
+    expect(klass()).toMatchObject({ wideProgramLogo: { sourceUri: { uri } }, heroImage: { sourceUri: { uri } } });
+    await paths(null, null);
+    await refresh();
+    expect(klass()).not.toHaveProperty("wideProgramLogo");
+    expect(klass()).not.toHaveProperty("heroImage");
+  });
+
   test("dos cambios de marca cruzados: queda el último", async () => {
     await withPass();
     sim.slow = { match: /PATCH .*loyaltyClass/, ms: 300, times: 1 };

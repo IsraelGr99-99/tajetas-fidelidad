@@ -3,8 +3,8 @@ import { readWalletSetup, renderKey, walletAppliesTo, walletConfigError } from "
 import { isAppleMobile } from "./device";
 
 const account = (extra: object = {}) => Buffer.from(JSON.stringify({ client_email: "a@b.test", private_key: "PRIVATE KEY (prueba)", ...extra })).toString("base64");
-const env = (extra: Record<string, string> = {}) => ({ NEXT_PUBLIC_APP_URL: "https://loyalty.test", GOOGLE_WALLET_ISSUER_ID: "3388000000", GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64: account(), ...extra });
-const ready = (e: Record<string, string>) => {
+const env = (extra: Record<string, string | undefined> = {}): Record<string, string | undefined> => ({ NEXT_PUBLIC_APP_URL: "https://loyalty.test", GOOGLE_WALLET_ISSUER_ID: "3388000000", GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64: account(), ...extra });
+const ready = (e: Record<string, string | undefined>) => {
   const s = readWalletSetup(e);
   if (s.status !== "ready") throw new Error(s.status);
   return s.config;

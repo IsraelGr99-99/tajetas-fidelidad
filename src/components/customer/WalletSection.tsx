@@ -56,8 +56,8 @@ export function WalletSection({ offered, testMode, hasGooglePass, apple, busines
                 {busy ? "Preparando tu tarjeta…" : hasGooglePass ? "Volver a guardar en Google Wallet" : "Guardar en Google Wallet"}
               </button>
               <p id="wallet-nota" className="mt-3 text-sm leading-6 text-tabaco/75">
-                Se abre la página de Google: Google te lo confirma en su pantalla.
-                {testMode ? " Está en pruebas: solo funciona con las cuentas de Google que el negocio anotó." : ""}
+                Se abre otra página y Google te lo confirma en su pantalla.
+                {testMode ? " Está en pruebas: solo funciona con las cuentas de Google anotadas para probar." : ""}
               </p>
             </>
           ) : null}
