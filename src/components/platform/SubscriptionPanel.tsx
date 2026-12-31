@@ -24,24 +24,24 @@ export function SubscriptionPanel({ businessId, subscription: s }: { businessId:
 
       {s.billing_managed ? <p className="text-sm leading-6 text-slate-700">Tiene un cobro activo: la prueba y la cortesía se cambian primero en el proveedor de pagos.</p> : null}
       {!s.billing_managed && (s.status === "trial" || s.status === "courtesy") ? (
-        <ConfirmAction key={`extend-${s.version}`} action={setSubscriptionAction} fields={fields("extend_trial")} trigger={s.status === "trial" ? "Extender prueba" : "Pasar a prueba"} title={s.status === "trial" ? "¿Extender la prueba?" : "¿Cambiar la cortesía por una prueba?"} confirm={s.status === "trial" ? "Sí, extender" : "Sí, pasar a prueba"}>
+        <ConfirmAction key="extend" action={setSubscriptionAction} fields={fields("extend_trial")} trigger={s.status === "trial" ? "Extender prueba" : "Pasar a prueba"} title={s.status === "trial" ? "¿Extender la prueba?" : "¿Cambiar la cortesía por una prueba?"} confirm={s.status === "trial" ? "Sí, extender" : "Sí, pasar a prueba"}>
           <p>{s.status === "trial" ? "Los días se suman al final de la prueba. Si ya terminó, cuentan desde ahora." : "Dejará de tener acceso sin vencimiento: la prueba cuenta desde ahora."}{suspended ? " No quita la suspensión." : ""}</p>
           <ReasonField days hint={HINT} />
         </ConfirmAction>
       ) : null}
       {!s.billing_managed && s.status !== "courtesy" ? (
-        <ConfirmAction key={`courtesy-${s.version}`} action={setSubscriptionAction} fields={fields("courtesy")} trigger="Dar cortesía" title="¿Dar cortesía sin vencimiento?" confirm="Sí, dar cortesía">
+        <ConfirmAction key="courtesy" action={setSubscriptionAction} fields={fields("courtesy")} trigger="Dar cortesía" title="¿Dar cortesía sin vencimiento?" confirm="Sí, dar cortesía">
           <p>Tendrá acceso completo sin fecha de término.{suspended ? " No quita la suspensión." : ""}</p>
           <ReasonField hint={HINT} />
         </ConfirmAction>
       ) : null}
       {suspended ? (
-        <ConfirmAction key={`resume-${s.version}`} action={setSubscriptionAction} fields={fields("resume")} trigger="Reactivar" title="¿Reactivar el negocio?" confirm="Sí, reactivar">
+        <ConfirmAction key="resume" action={setSubscriptionAction} fields={fields("resume")} trigger="Reactivar" title="¿Reactivar el negocio?" confirm="Sí, reactivar">
           <p>Vuelve al estado que le corresponde por sus fechas. Si su prueba ya venció, extiéndela también.</p>
           <ReasonField hint={HINT} />
         </ConfirmAction>
       ) : (
-        <ConfirmAction key={`suspend-${s.version}`} action={setSubscriptionAction} fields={fields("suspend")} trigger="Suspender" title="¿Suspender el negocio?" confirm="Sí, suspender" danger>
+        <ConfirmAction key="suspend" action={setSubscriptionAction} fields={fields("suspend")} trigger="Suspender" title="¿Suspender el negocio?" confirm="Sí, suspender" danger>
           <p>De inmediato deja de sumar sellos, registrar clientes y cambiar su configuración. Sus clientes podrán canjear lo ya ganado durante {REDEEM_ONLY_DAYS} días; después se cierra.</p>
           <p>No se borra nada y puedes reactivarlo.</p>
           <ReasonField hint={HINT} />

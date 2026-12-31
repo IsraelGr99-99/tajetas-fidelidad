@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ActionState } from "@/actions/management";
 import { createOwnBusinessAction } from "@/actions/signup";
 import { Field } from "@/components/platform/Field";
@@ -32,8 +32,16 @@ export function SignupBusinessForm({ publicPrefix }: { publicPrefix: string }) {
     },
   });
 
+  // Con `action` React restablece el formulario al terminar y la casilla aceptada quedaría desmarcada.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  }
+
   return (
-    <form ref={formRef} action={action} noValidate className="mt-6 grid gap-5">
+    <form ref={formRef} onSubmit={submit} noValidate className="mt-6 grid gap-5">
       <Field label="Tu nombre" maxLength={80} autoComplete="name" {...props("ownerName")} />
       <Field label="Nombre del negocio" maxLength={120} autoComplete="organization" {...props("name")} />
       <Field label="Enlace" maxLength={60} autoComplete="off" autoCapitalize="none" spellCheck={false} {...props("slug")}
