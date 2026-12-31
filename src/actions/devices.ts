@@ -36,6 +36,6 @@ export async function removeDeviceAction(_prev: ActionState, formData: FormData)
   const { error: sessionsError } = await supabase.auth.signOut({ scope: "others" });
   revalidatePath("/cuenta");
   return { ok: true, message: sessionsError
-    ? "Dispositivo quitado, pero no pudimos cerrar tus otras sesiones. Cierra sesión y vuelve a entrar."
+    ? "Dispositivo quitado, pero no pudimos cerrar tus otras sesiones. Ciérralas en esos equipos; si los perdiste, escríbenos."
     : "Dispositivo quitado. Cerramos tus sesiones en los demás equipos." };
 }

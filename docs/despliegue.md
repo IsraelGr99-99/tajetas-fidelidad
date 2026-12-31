@@ -145,6 +145,19 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
   Se comprobó en Supabase local. La app anterior con la migración aplicada pasa los recorridos de registro, panel y sellos. La app nueva sin la migración pasa el del panel; en el registro, quien ya usó su prueba ve el formulario y se le rechaza al enviarlo.
 
   **Para volver atrás:** publica la app anterior; la migración se queda. **Si ya hay suscripciones reales, evítalo:** Stripe seguiría cobrando y la app anterior no recibe avisos ni ofrece el portal. Stripe reintenta los avisos hasta tres días; al volver a la app nueva, la conciliación corrige el resto. Para dejar de vender sin afectar a quien paga, archiva el precio en Stripe. No borres `private.legal_acceptances`.
+- **Reparaciones de QA (`20270106100000_reparaciones_qa.sql`, ADR-045):** orden **primero la migración y después la app**. Necesita `20270105100000`. No borra ni cambia datos.
+  1. Confirma que `SUPABASE_SECRET_KEY` está definida en la app: sin ella no se puede quitar el segundo paso desde el panel.
+  2. Respalda y aplica solo este archivo, en una transacción; regístralo con `supabase migration repair --status applied 20270106100000`. Si una función no tiene la forma esperada, se detiene sin cambiar nada.
+  3. Sucursales activas que ya estén repetidas se quedan. Para verlas: `select business_id, private.branch_name_key(name), count(*) from public.branches where active group by 1, 2 having count(*) > 1;`
+  4. Publica la app.
+  5. En **Authentication → Emails**, activa los avisos de seguridad de segundo paso agregado, segundo paso quitado y contraseña cambiada, con textos en español. Es lo que alerta a un dueño si alguien toca su cuenta. Al recuperar una cuenta también llega el de contraseña.
+  6. Entra a `/plataforma/mi-acceso` y registra tu segundo dispositivo.
+
+  La app anterior funciona con la migración aplicada, con dos diferencias: un token cuya sesión ya se cerró deja de administrar de inmediato, y repetir el nombre de una sucursal se rechaza. **La app nueva sin la migración falla** al guardar un cumpleaños, porque la base no conoce el texto nuevo, y no abre los accesos del negocio ni el filtro de cumpleaños.
+
+  El aviso de privacidad cambió de versión. Los cumpleaños ya guardados no se muestran al personal hasta que cada cliente acepte el texto nuevo en su tarjeta.
+
+  **Para volver atrás:** publica la app anterior; la migración se queda. No borres `private.mfa_resets`: es la constancia de cada recuperación. No restaures la versión anterior de `private.mfa_satisfied()`: volvería a aceptar sesiones cerradas.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo con un negocio neutro y su programa; `db push` no ejecuta el seed. No uses `db reset` remoto ni sustituyas datos existentes.
@@ -170,6 +183,7 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
 - [ ] Migración `20270103110000_elimina_tablas_de_venta.sql`: **solo** con autorización del dueño y un respaldo ya restaurado aparte. Puede quedar pendiente.
 - [ ] Migración `20270104100000_suscripciones.sql` aplicada **antes** de publicar esta versión de la app: todos los negocios en cortesía y `/registro` responde que todavía no está abierto.
 - [ ] Migración `20270105100000_cobro.sql` aplicada **antes** de publicar esta versión de la app; sin variables de Stripe, Suscripción dice «Aún no disponible».
+- [ ] Migración `20270106100000_reparaciones_qa.sql` aplicada **antes** de publicar esta versión de la app; dos dispositivos registrados para el administrador de plataforma y avisos de seguridad por correo activos.
 - [ ] `curl -s -o /dev/null -w "%{http_code}" -X POST https://loyalty.iautomexa.com/api/stripe/webhook` responde 503 sin configurar o 400 configurado, nunca una redirección.
 - [ ] Con `TRUSTED_IP_HEADER` definida, pedir un código del personal en `/entrar` funciona (si responde “No pudimos procesar la solicitud”, la cabecera no llega).
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.

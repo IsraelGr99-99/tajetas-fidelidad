@@ -123,6 +123,62 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 | Fuga de PII | El barista ve contacto enmascarado; la auditoría no guarda tokens ni búsquedas; Google no recibe contacto | `security.test.ts`, `wallet.test.ts` |
 | Datos temporales | `private.cleanup_ephemeral()` cada hora con pg_cron | `audit-fixes.test.ts` |
 
+## Teléfono perdido (2026-12-31, ADR-045)
+
+Quien administra puede registrar hasta 5 dispositivos y cualquiera sirve para entrar. Para quitar uno se pide un código de otro que se conserva; nunca se quita el último. Al quitarlo se cierran las demás sesiones.
+
+Si perdió todos, un administrador de plataforma quita su segundo paso en `/plataforma` → negocio → «Accesos y teléfono perdido». Eso **no da acceso a nadie**: la persona entra después con el código de su correo e inscribe otro teléfono.
+
+### Comprobar la identidad
+Hazlo siempre, aunque haya prisa. Quien controla el correo de un dueño solo necesita convencerte a ti.
+
+1. La solicitud llega desde el correo con que entra. Si dice que ya no tiene ese correo, no sigas por esta vía.
+2. **Llama tú**, a un número que ya conocías o que el negocio publica en otro lado. No uses el que venga en la solicitud ni aceptes que te llamen.
+3. Pide dos datos que no estén en su página pública: cuándo registró el negocio, sus sucursales, fecha e importe del último pago.
+4. Si hay otro dueño o administrador, confírmalo también con él.
+5. Mira el aviso de otros negocios: el cambio afecta a toda la cuenta de esa persona.
+6. Escribe el motivo sin datos personales («Llamada al número del local, confirmó alta y último pago»).
+7. Avísale por otro medio cuando termines. Pídele que inscriba su teléfono de inmediato y registre uno de respaldo.
+
+Nunca pidas contraseñas ni códigos. Ante cualquier duda, espera: el personal puede seguir sellando sin el dueño.
+
+### Qué hace el sistema
+1. `platform_authorize_mfa_reset` decide: administrador de plataforma con `aal2`, motivo, casilla de identidad, y una persona que sea owner o admin activo de **ese** negocio. No aplica a uno mismo ni a otro administrador de plataforma. Límites: 10 por hora por administrador y 5 al día por persona.
+2. El servidor canjea esa autorización, una sola vez y en 10 minutos. La base le dice a quién afecta; el navegador no.
+3. Cierra **todas** sus sesiones y anula su contraseña; después borra sus dispositivos. Supabase no permite cerrar las sesiones de otra persona desde la API, pero cambiarle la contraseña sí las cierra. La nueva es aleatoria y no se guarda: en adelante entra con código por correo.
+4. Anota el resultado. Si algo falla, el panel dice en qué paso y se puede repetir.
+
+Un token robado antes deja de servir para administrar en ese momento: `private.mfa_satisfied()` exige que su sesión siga viva y en `aal2`. La bitácora de la plataforma guarda motivo y resultado; la del negocio, solo que ocurrió.
+
+### Recuperar al administrador de plataforma
+No se puede desde la app, a propósito. Requiere acceso al proyecto de Supabase. En el SQL Editor:
+
+```sql
+begin;
+-- Debe devolver exactamente una fila. Si no, rollback;
+select u.id, u.email from auth.users u join private.platform_admins a on a.user_id = u.id
+where lower(u.email) = lower('<correo>') and a.active;
+
+delete from auth.sessions where user_id = '<uuid>';
+delete from auth.mfa_factors where user_id = '<uuid>';
+commit;
+```
+
+Entra enseguida a `/plataforma` con el código de tu correo, inscribe el teléfono nuevo y registra otro en «Mi acceso». Si sospechas de tu correo, primero retira el permiso (`active = false`) y recupera el correo.
+
+La cuenta de Supabase es entonces la llave maestra: protégela con su propio segundo paso, registrado en dos dispositivos distintos.
+
+### Abusos y riesgo que queda
+| Abuso | Defensa | Lo que queda |
+|---|---|---|
+| Robar el correo del dueño y engañar al administrador | Llamada de vuelta, datos no públicos, casilla y motivo obligatorios, límites, bitácora y constancia para el negocio | **Depende de una persona.** Si se deja engañar, quien tenga el correo inscribe su teléfono y entra |
+| Administrador de plataforma deshonesto o con la sesión robada | No puede dar acceso, solo quitar el segundo paso; límites y bitácora | Con el correo de la víctima además, podría entrar |
+| Sesión `aal2` robada que registra un dispositivo | Cookies del sitio, cierre de sesiones al quitar un dispositivo, lista con nombre y fecha en «Mi cuenta», aviso por correo si se activa en Supabase | Supabase deja registrar otro a una sesión `aal2` **sin pedir un código nuevo**, y llamando directo a Auth también quitar uno. La app no puede impedirlo. Sin el aviso por correo, solo se nota al ver la lista |
+| Usar una sesión o token anterior tras la recuperación | Se cierran todas y la base exige sesión viva | Las lecturas que no piden segundo paso aceptan el token hasta que vence (1 hora como máximo por omisión) |
+| Fallo a la mitad | Primero sesiones, después dispositivos; se repite con otra autorización | Entre el fallo y la repetición la persona no puede entrar con contraseña |
+
+Pruebas: `tests/db/reparaciones-qa.test.ts`, `tests/reparaciones-qa.test.ts`.
+
 ## Suscripciones y registro de negocios (2026-12-30, ADR-043)
 - **El registro nace cerrado.** Solo lo abre el administrador en `/plataforma`, con motivo y bitácora. No lo abras sin los textos legales definitivos.
 - **Qué lo limita.** Pedir código: 5 por hora por correo y 20 por IP, más Turnstile y los límites de Supabase. Crear el negocio: 20 intentos por hora por persona, correo verificado, segundo factor y una sola prueba. Lo decide la base dentro de la misma transacción.
@@ -166,7 +222,7 @@ Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tes
 - Activar CAPTCHA en Supabase, definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `REQUIRE_CAPTCHA=true` en producción.
 - Definir `TRUSTED_IP_HEADER` con la cabecera que el hosting reescribe y comprobarla en Hostinger (sin ella, el personal no puede pedir códigos en producción).
 - ~~Hacer obligatoria la MFA para owner/admin~~ (hecho en ADR-032). Antes de aplicar `20261218100000_mfa_obligatoria.sql` en producción, cada owner/admin real debe inscribir su TOTP; sin eso quedará redirigido a inscribirlo en su siguiente ingreso.
-- Recuperación de MFA: hoy, si un owner/admin pierde su teléfono, otra persona con acceso al panel de Supabase debe quitar su factor (Authentication → Users). Falta un procedimiento documentado y auditado.
+- ~~Recuperación de MFA~~ (hecho en ADR-045, sección «Teléfono perdido»). Falta activar en Supabase los avisos por correo de cambios en el segundo paso (`docs/despliegue.md`) y que el administrador de plataforma registre dos dispositivos.
 - Pruebas de concurrencia con varias conexiones contra Supabase. PGlite usa una sola, así que las carreras de bloqueo no se pudieron reproducir.
 - Alertas: barista con proporción alta de sellos, ajustes grandes, reversos de canje.
 - Confirmar en el proyecto en la nube la política de contraseñas, la confirmación de correo y los límites de Auth.

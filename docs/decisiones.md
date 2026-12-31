@@ -424,3 +424,27 @@ Conecta el cobro que ADR-043 dejó pendiente. Los pasos para el dueño del SaaS 
 **Encontrado al probar en Supabase real.** Su API rechaza un `UPDATE` sin `WHERE`, cosa que PGlite permite: la conciliación habría fallado siempre. Ahora una prueba revisa todas las funciones.
 
 Orden de despliegue: primero la migración y después la app. Pruebas: `tests/db/cobro.test.ts` (servidor real, PostgreSQL y simulador), `src/domain/billing/config.test.ts`, `tests/subscription-screens.test.ts`, `src/lib/signup.test.ts`.
+
+## 2026-12-31 · ADR-045 Teléfono perdido y reparaciones de la prueba de 50 casos
+Israel aprobó reparar los hallazgos. Completa ADR-032, que dejó pendiente recuperar el segundo paso.
+
+**Teléfono perdido.** El procedimiento, los abusos y el riesgo que queda están en `docs/seguridad.md`.
+- **Dispositivos de respaldo** en vez de códigos impresos: Supabase admite varios factores TOTP y no ofrece códigos de recuperación. Un sistema propio sería otra credencial que guardar y proteger. [MFA](https://supabase.com/docs/guides/auth/auth-mfa).
+- **La base autoriza y el servidor ejecuta.** Los factores se borran con la [API de administración](https://supabase.com/docs/reference/javascript/auth-admin-mfa-deletefactor). `createSupabaseAdminClient` no decide a quién: la base se lo dice al canjear una autorización de un solo uso.
+- **La contraseña se anula** porque es la única forma de cerrar todas las sesiones de otra persona desde la API. Se entra con código por correo.
+- **La sesión debe seguir viva.** `mfa_satisfied()` consulta `auth.sessions`. Antes, un token `aal2` servía hasta caducar aunque su sesión estuviera cerrada, y volvía a servir al inscribir otro teléfono.
+- **Quitar un dispositivo pide un código de otro** y cierra las demás sesiones. En las pruebas, el teléfono perdido desde el que se registró el respaldo seguía administrando.
+
+**Cumpleaños.** El personal ve solo «Cumple años este mes»; la fecha dejó de ser legible por la API para todo el negocio. Cambió lo que se autoriza, así que cambió la versión del texto: los permisos anteriores se conservan pero no se muestran.
+
+**Regla en la página y el cartel.** `get_public_business` agrega sellos y recompensa del programa abierto. Sin programa no se promete nada. El cartel reduce el código con textos largos para caber en una hoja carta o A4.
+
+**Sucursales repetidas.** Se comprueba dentro de `upsert_branch` con un candado por negocio. Se descartó un índice único: fallaría donde ya hay repetidas.
+
+**Espera y máximo.** La base dice desde cuándo se puede sumar y la barra desactiva el botón hasta entonces. La base decide igual al recibir el sello.
+
+**Buscar por correo del dueño.** Correo completo o su principio con arroba, solo en el panel. No queda en la dirección ni en la bitácora.
+
+**Anulaciones.** La tarjeta recibe tipo y fecha de lo anulado, nunca el motivo.
+
+Orden de despliegue: primero la migración y después la app. Pruebas: `tests/db/reparaciones-qa.test.ts`, `tests/reparaciones-qa.test.ts`.

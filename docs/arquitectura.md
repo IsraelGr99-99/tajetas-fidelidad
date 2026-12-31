@@ -62,9 +62,9 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 
 | Función | Quién | Entrada | Éxito |
 |---|---|---|---|
-| `get_public_business(slug)` | cualquiera, sin sesión | enlace exacto | nombre, colores, logotipo, textos, datos de privacidad y si el registro está abierto; `not_found` si no existe |
+| `get_public_business(slug)` | cualquiera, sin sesión | enlace exacto | nombre, colores, logotipo, textos, datos de privacidad, regla vigente (`rule`, nula sin programa activo) y si el registro está abierto; `not_found` si no existe |
 | `enroll_customer(slug, display_name, privacy_version)` | cliente con canal verificado en Auth | `privacy_version` = fecha `AAAA-MM-DD` del aviso aceptado | `card_id`, saldos |
-| `get_my_card(slug)` | cliente | — | tarjeta, programa con sus textos, contacto enmascarado, historial (sin actores ni hashes) |
+| `get_my_card(slug)` | cliente | — | tarjeta, programa con sus textos, contacto enmascarado, historial (sin actores ni hashes); cada anulación trae `reversed_type` y `reversed_at` del movimiento original |
 | `issue_scan_token(card_id, purpose, token_hash, ttl)` | dueño de la tarjeta | `purpose`: `identify`/`redeem`, TTL 30–300 s | `expires_at` |
 | `add_stamp(branch_id, hold_hash, quantity, idem_key)` | personal de la sucursal, con el apartado que él mismo escaneó | `quantity`: 1 al máximo por visita de la regla vigente | `replayed`, `event_id`, `card_id`, `stamps_added`, `rewards_issued`, `stamps_balance`, `rewards_balance`, `stamps_required` |
 | `redeem_reward(branch_id, idem_key, redeem_token_hash)` | personal; requiere QR de canje del cliente | — | `reward_description`, `reward_conditions`, `reward_value_cap_cents` (solo recompensas anteriores), saldos |
@@ -78,9 +78,10 @@ Todas devuelven `jsonb`: `{ "ok": true, ... }` o `{ "ok": false, "code": "<códi
 | `upsert_product` / `upsert_branch` | admin, owner | — | id; auditoría con antes/después |
 | `invite_staff` / `revoke_staff_invitation` / `update_staff_member` / `list_staff` | admin, owner (con jerarquía) | — | — |
 | `admin_find_customers(business, query)` | admin, owner | correo, teléfono o serial exactos | hasta 10 tarjetas con contacto enmascarado |
+| `list_birthday_customers(business, limit, offset)` | admin, owner | — | clientes que cumplen este mes y lo autorizaron, sin fecha |
 | `delete_my_customer_data(slug)` | cliente | — | anonimiza y borra códigos QR |
 | `request_staff_login_code(email, client_hash)` | **solo servidor** (`service_role`) | — | `eligible` (la UI no lo revela) |
-| `staff_claim_card(branch, qr_hash, hold_hash)` / `staff_release_hold(hold_hash)` | personal de la sucursal | — | datos mínimos y apartado de 5 min |
+| `staff_claim_card(branch, qr_hash, hold_hash)` / `staff_release_hold(hold_hash)` | personal de la sucursal | — | datos mínimos, `birthday_this_month`, límite de visitas con `available_at` y apartado de 5 min |
 | `my_card_status(card, token_hash?)` | dueño de la tarjeta | — | versión, saldos, estado del QR, último movimiento |
 
 ### Suscripción y registro de negocios (ADR-043)
@@ -172,6 +173,9 @@ Solo para quien está activo en `private.platform_admins`, con `aal2` y factor v
 | `platform_change_slug(business, slug)` | `slug`, `previous_slug` | `has_cards`, `slug_taken`, `slug_reserved` |
 | `platform_clear_demo(business)` | — | — |
 | `platform_set_subscription(business, action, reason, version, days?)` | `action`: `extend_trial` (1 a 90 días), `courtesy`, `suspend`, `resume` | `stale_state`, `invalid_state`, `billing_managed` |
+| `platform_list_business_access(business)` | dueños y administradores activos, con número de dispositivos y otros negocios | — |
+| `platform_authorize_mfa_reset(business, staff_member, reason, identity_checked)` | `reset_id`; autoriza, no quita nada | `cannot_reset_self`, `target_is_platform_admin`, `identity_not_confirmed` |
+| `mfa_reset_begin(reset)` / `mfa_reset_finish(reset, failed_step, devices)` (**solo servidor**) | persona afectada / resultado anotado | `invalid_state` |
 | `platform_set_signups(open, reason)` | abre o cierra el registro de negocios | — |
 
 `get_staff_context()` agrega `pending_invitations: true` si la persona ya es personal de un negocio y la invitaron a otro; la app reclama entonces la invitación.
