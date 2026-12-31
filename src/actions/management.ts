@@ -7,7 +7,7 @@ import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { type Capability, STAFF_ROLES, type StaffRole, can } from "@/domain/staff/permissions";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { syncWalletAfterResponse } from "@/lib/wallet/sync";
+import { refreshWalletDesignAfterResponse, syncWalletAfterResponse } from "@/lib/wallet/sync";
 
 /**
  * Acciones de gerencia y administración. Cada una revalida identidad y capacidad
@@ -150,11 +150,14 @@ export async function publishCampaignAction(_prev: ActionState, formData: FormDa
 
   const ctx = await context("manage_campaigns");
   if ("error" in ctx) return keep({ ok: false, message: ctx.error ?? null });
-  return keep(await run(
+  const published = await run(
     ctx.supabase.rpc("publish_campaign_version", { p_campaign_id: form.data.campaignId, p_rules: rules.data, p_reason: form.data.reason }),
     "Regla publicada. Las tarjetas conservan sus sellos y las recompensas ya ganadas, sus condiciones.",
     ["/negocio/programa", "/inicio"],
-  ));
+  );
+  // La próxima recompensa va en la clase de Google Wallet: un envío la cambia en todos los pases.
+  if (published.ok) refreshWalletDesignAfterResponse(ctx.businessId);
+  return keep(published);
 }
 
 // ---------------------------------------------------------------------

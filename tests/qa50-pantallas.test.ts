@@ -26,7 +26,8 @@ const role = { value: "owner" };
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {} }), redirect: (to: string) => { throw new Error(`redirect ${to}`); }, notFound: () => { throw new Error("404"); } }));
-vi.mock("@/lib/wallet/sync", () => ({ syncWalletAfterResponse: () => undefined }));
+const walletDesign = vi.fn();
+vi.mock("@/lib/wallet/sync", () => ({ syncWalletAfterResponse: () => undefined, refreshWalletDesignAfterResponse: (id: string) => walletDesign(id) }));
 vi.mock("@/app/tarjeta/actions", () => ({ enrollAction: async () => ({ error: null }) }));
 vi.mock("@/actions/bar", () => ({}));
 vi.mock("@/actions/staff-login", () => ({}));
@@ -278,6 +279,8 @@ describe("QA-22 y QA-26: formularios de Programa", () => {
     latest.mockReturnValue({ version: 4, stamp_conditions: "Cortes" });
     expect(await publishCampaignAction(idle, form(rule))).toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
     expect(rpc).toHaveBeenCalledTimes(1);
+    // ADR-048: solo la regla que sí se publicó actualiza la clase de Google Wallet del negocio.
+    expect(walletDesign.mock.calls).toEqual([["b"]]);
   });
 });
 
