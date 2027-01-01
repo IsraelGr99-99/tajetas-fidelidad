@@ -104,7 +104,7 @@ describe("bitácora", () => {
 });
 
 describe("estado del servicio", () => {
-  const facts: ServiceFacts = { billing: { status: "off", reason: "missing" }, reconcileTask: false, captchaSiteKey: false, captchaRequired: false, googleWallet: "off", walletTask: false, serverKey: false, trialEmails: "off", noticesTask: false };
+  const facts: ServiceFacts = { billing: { status: "off", reason: "missing" }, reconcileTask: false, captchaSiteKey: false, captchaRequired: false, googleWallet: "off", appleWallet: { status: "off" }, walletTask: false, serverKey: false, trialEmails: "off", noticesTask: false };
   const row = (id: string, change: Partial<ServiceFacts> = {}) => serviceRows({ ...facts, ...change }).find((r) => r.id === id)!;
   test("sin configurar lo dice; lo que no se puede comprobar no se da por bueno", () => {
     expect(row("cobro").status).toBe("No");

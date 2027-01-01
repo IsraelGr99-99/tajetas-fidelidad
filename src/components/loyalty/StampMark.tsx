@@ -3,7 +3,7 @@ import type { StampIcon } from "@/domain/loyalty/branding";
 const LINE = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** Dibujos propios en 24×24, de trazo grueso o relleno para que se distingan a 20 px. */
-const MARKS: Record<StampIcon, React.ReactNode> = {
+export const MARKS: Record<StampIcon, React.ReactNode> = {
   check: <path {...LINE} strokeWidth={3} d="m5 12.5 4.6 4.6L19 7.5" />,
   star: <path fill="currentColor" d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8L12 2.8Z" />,
   heart: <path fill="currentColor" d="M12 20.5S3 15.2 3 9.1A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 9 2.1c0 6.1-9 11.4-9 11.4Z" />,

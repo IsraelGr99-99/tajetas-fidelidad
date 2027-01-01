@@ -56,5 +56,6 @@ export const config = {
   // y pasar por aquí duplicaría la verificación.
   // `api/stripe/*` tampoco usa sesión: lo autentican la firma de Stripe o el secreto de la tarea programada, y una
   // redirección cuenta como error para Stripe.
-  matcher: ["/((?!api/tarjeta/estado$|api/stripe/webhook$|api/stripe/conciliar$|api/wallet/sincronizar$|api/avisos/enviar$|_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)"],
+  // `api/wallet/apple/v1/` lo llama el iPhone: lo autentica el token del pase (ADR-053).
+  matcher: ["/((?!api/tarjeta/estado$|api/stripe/webhook$|api/stripe/conciliar$|api/wallet/sincronizar$|api/wallet/apple/v1/|api/avisos/enviar$|_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)"],
 };

@@ -1,8 +1,8 @@
 import "server-only";
 import { createSign } from "node:crypto";
 import { customerPaths } from "@/domain/customer/business-route";
-import { stampsText } from "@/domain/loyalty/stamps";
 import { type WalletConfig, readWalletSetup } from "@/domain/wallet/config";
+import { type BusinessSnapshot, type CardSnapshot, HOW_TO_USE, accountName, balanceText, pendingText, ruleText, shortText } from "@/domain/wallet/content";
 
 /**
  * Adaptador de Google Wallet (tarjetas de lealtad), ADR-017 y ADR-048.
@@ -136,39 +136,6 @@ export async function upsert(config: WalletConfig, kind: Kind, body: Resource, o
 // ---------------------------------------------------------------------
 // Construcción de clase y objeto
 // ---------------------------------------------------------------------
-export type BusinessSnapshot = {
-  business_slug: string;
-  business_name: string;
-  program_name: string | null;
-  background_color: string;
-  logo_path: string | null;
-  /** Opcionales: logotipo ancho y portada del diseño de la tarjeta. */
-  wide_logo_path?: string | null;
-  cover_path?: string | null;
-  stamps_required: number | null;
-  /** Regla vigente: lo que se gana con los sellos nuevos. */
-  reward_description: string | null;
-  program: "open" | "redeem_only" | "closed";
-};
-
-export type CardSnapshot = {
-  public_serial: string;
-  version: number;
-  stamps_balance: number;
-  rewards_balance: number;
-  display_name: string | null;
-  customer_active: boolean;
-  stamps_required: number | null;
-  /** Recompensas ya ganadas, en orden de canje (20270101110000_recompensas_y_sellos_visibles.sql). */
-  pending_rewards?: { reward_description: string }[];
-};
-
-/** Google recomienda 20 caracteres para estos textos; más largos se cortan en pantallas chicas. */
-export const shortText = (value: string, max = 20) => {
-  const chars = [...value.trim()];
-  return chars.length <= max ? chars.join("") : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
-};
-
 const es = (value: string) => ({ defaultValue: { language: "es-MX", value } });
 
 /** Google descarga las imágenes por HTTPS. Solo con el simulador se acepta el Storage local. */
@@ -178,11 +145,6 @@ function image(config: WalletConfig, url: string | null, description: string) {
 }
 const stored = (config: WalletConfig, path: string | null | undefined) =>
   path && config.supabaseUrl ? `${config.supabaseUrl}/storage/v1/object/public/business-logos/${path}` : null;
-
-function ruleText(b: BusinessSnapshot): string {
-  if (b.program !== "open") return "Este programa no está sumando sellos por ahora. Los que ya tienes siguen guardados.";
-  return b.stamps_required && b.reward_description ? `Al juntar ${stampsText(b.stamps_required)}: ${b.reward_description}.` : "Programa en pausa.";
-}
 
 /**
  * Todo lo que es igual para los clientes del negocio va en la clase: un solo envío lo cambia en todos los pases guardados.
@@ -207,33 +169,15 @@ export function buildLoyaltyClass(config: WalletConfig, classId: string, b: Busi
     countryCode: "MX",
     textModulesData: [
       { id: "regla", header: "Tu próxima recompensa", body: ruleText(b) },
-      { id: "como-usar", header: "Cómo sumar sellos", body: "Abre tu tarjeta desde el enlace y muestra el código QR al pagar. El código cambia cada 2 minutos por seguridad." },
+      { id: "como-usar", header: "Cómo sumar sellos", body: HOW_TO_USE },
     ],
     linksModuleData: { uris: [{ id: "tarjeta", uri: `${config.appUrl}${customerPaths(b.business_slug).card}`, description: "Abrir mi tarjeta y mostrar mi código" }] },
   };
 }
 
-/** Recompensas que se listan en el pase; el resto se resume. */
-const WALLET_REWARDS = 3;
-const ANONYMOUS = "Cliente";
-
-/** Nombre opcional del cliente. Si escribió ahí un correo o un teléfono, no sale de Loyalty. */
-function accountName(card: CardSnapshot) {
-  const name = card.customer_active ? (card.display_name?.trim() ?? "") : "";
-  return !name || name.includes("@") || name.replace(/\D/g, "").length >= 7 ? ANONYMOUS : shortText(name);
-}
-
-function balanceText(balance: number, required: number) {
-  if (!required) return String(balance);
-  const shown = Math.min(balance, required);
-  const long = `${shown} de ${required}`;
-  return long.length <= 7 ? long : `${shown}/${required}`;
-}
-
 /** Solo lo que es de esta tarjeta: número corto, nombre opcional, sellos y recompensas. Nunca contacto ni código escaneable. */
 export function buildLoyaltyObject(ids: { objectId: string; classId: string }, card: CardSnapshot) {
-  const pending = card.customer_active ? (card.pending_rewards ?? []).slice(0, WALLET_REWARDS) : [];
-  const more = card.rewards_balance - pending.length;
+  const pending = pendingText(card);
   return {
     id: ids.objectId,
     classId: ids.classId,
@@ -244,13 +188,7 @@ export function buildLoyaltyObject(ids: { objectId: string; classId: string }, c
     // «Recompensas» no cabe: Google recomienda 9 caracteres.
     secondaryLoyaltyPoints: { label: "Premios", balance: { int: card.rewards_balance } },
     // Lo ya ganado conserva el texto de su versión aunque el negocio cambie la regla.
-    textModulesData: pending.length > 0
-      ? [{
-          id: "por-canjear",
-          header: "Por canjear",
-          body: [...pending.map((r, i) => `${i + 1}. ${r.reward_description}`), ...(more > 0 ? [`Y ${more} más.`] : [])].join("\n"),
-        }]
-      : [],
+    textModulesData: pending ? [{ id: "por-canjear", header: "Por canjear", body: pending }] : [],
     // Los pases anteriores lo llevaban aquí; ahora va en la clase.
     linksModuleData: null,
   };

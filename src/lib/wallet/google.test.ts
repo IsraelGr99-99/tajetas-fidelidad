@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 import type { WalletConfig } from "@/domain/wallet/config";
 
 vi.mock("server-only", () => ({}));
-const { buildLoyaltyClass, buildLoyaltyObject, shortText } = await import("./google");
+const { buildLoyaltyClass, buildLoyaltyObject } = await import("./google");
+const { shortText } = await import("@/domain/wallet/content");
 
 const config: WalletConfig = {
   issuerId: "3388000000000000000", clientEmail: "wallet@proyecto.test", privateKey: "", mode: "demo", appUrl: "https://loyalty.test",
