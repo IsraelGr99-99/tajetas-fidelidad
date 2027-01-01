@@ -1,6 +1,6 @@
 # Integración continua (ADR-031, hallazgo H-10 de docs/auditoria.md).
-# No usa secretos ni se conecta a ningún Supabase: las pruebas que lo requieren
-# se omiten solas cuando faltan las variables de entorno.
+# No usa secretos ni se conecta a ningún proyecto de Supabase en la nube. El primer job corre sin base:
+# las pruebas que la requieren se omiten solas. El job `recorridos` levanta una local y desechable (ADR-051).
 # Las Actions de terceros se fijan por SHA completo de commit (el comentario indica la versión).
 name: CI
 
@@ -60,6 +60,78 @@ jobs:
           path: |
             playwright-report/
             test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  recorridos:
+    name: Recorridos con Supabase local
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_CLI_VERSION: "3.8.0"
+      SUPABASE_CLI_SHA256: "2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96"
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_APP_URL: http://localhost:3100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Binario oficial con versión y SHA-256 fijos, igual que gitleaks.
+      - name: Instalar Supabase CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo supabase.tar.gz \
+            "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          echo "${SUPABASE_CLI_SHA256}  supabase.tar.gz" | sha256sum --check --strict
+          mkdir supabase-cli
+          tar -xzf supabase.tar.gz -C supabase-cli supabase
+          echo "$RUNNER_TEMP/supabase-cli" >> "$GITHUB_PATH"
+
+      # La base arranca vacía: `start` aplica todas las migraciones y la semilla, y falla si una falla.
+      # Su salida normal muestra las llaves locales; el avance y los errores van por stderr.
+      - name: Levantar Supabase con todas las migraciones
+        run: |
+          node scripts/ci-supabase.mjs preparar "$RUNNER_TEMP/supabase-ci"
+          cd "$RUNNER_TEMP/supabase-ci"
+          supabase start --exclude realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
+
+      - name: Comprobar migraciones y semilla
+        run: node scripts/ci-supabase.mjs comprobar "$RUNNER_TEMP/supabase-ci"
+
+      - name: Revisar las funciones SQL (db lint)
+        working-directory: ${{ runner.temp }}/supabase-ci
+        run: supabase db lint --schema public,private --level warning --fail-on warning
+
+      - name: Variables de la base local (enmascaradas)
+        run: node scripts/ci-supabase.mjs entorno "$RUNNER_TEMP/supabase-ci"
+
+      - name: Build de producción
+        run: npm run build
+
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Pruebas e2e con base real
+        run: npm run test:e2e
+        env:
+          CI: "true"
+
+      # Solo capturas: las trazas y el reporte guardan las peticiones, con llaves y sesiones.
+      - name: Subir capturas (solo si falla)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recorridos-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/**/*.png
           retention-days: 7
           if-no-files-found: ignore
 

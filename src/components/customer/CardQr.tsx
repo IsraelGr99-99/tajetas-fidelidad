@@ -55,6 +55,8 @@ export function CardQr({
   const router = useRouter();
   const [view, setView] = useState<View>(program === "open" ? { state: "loading", purpose: "identify" } : { state: "resting" });
   const refreshes = useRef(0);
+  /** Solo cuenta el último código pedido: uno que llega tarde no borra lo que el cliente abrió mientras tanto. */
+  const latest = useRef(0);
   // Última versión vista de la tarjeta; un cambio posterior significa un movimiento nuevo.
   const version = useRef<number | null>(cardVersion);
   const [memory] = useState(() => createPollMemory(Date.now()));
@@ -69,13 +71,16 @@ export function CardQr({
         refreshes.current = 0;
         polling.current.quietSince = Date.now();
       }
+      const mine = ++latest.current;
       setView({ state: "loading", purpose });
       let r: QrResult;
       try {
         r = await issueQrAction({ cardId, purpose });
       } catch {
+        if (mine !== latest.current) return;
         return setView({ state: "error", message: "No hay conexión. Revisa tu internet." });
       }
+      if (mine !== latest.current) return;
       if (!r.ok) return setView({ state: "error", message: r.error });
       setView({ state: "ready", purpose: r.purpose, svg: r.svg, expiresAt: Date.parse(r.expiresAt), ref: r.ref });
     },
@@ -86,13 +91,15 @@ export function CardQr({
   useEffect(() => {
     if (program !== "open") return;
     let cancelled = false;
+    const mine = ++latest.current;
+    const stale = () => cancelled || mine !== latest.current;
     issueQrAction({ cardId, purpose: "identify" })
       .then((r) => {
-        if (cancelled) return;
+        if (stale()) return;
         if (r.ok) setView({ state: "ready", purpose: r.purpose, svg: r.svg, expiresAt: Date.parse(r.expiresAt), ref: r.ref });
         else setView({ state: "error", message: r.error });
       })
-      .catch(() => !cancelled && setView({ state: "error", message: "No hay conexión. Revisa tu internet." }));
+      .catch(() => !stale() && setView({ state: "error", message: "No hay conexión. Revisa tu internet." }));
     return () => {
       cancelled = true;
     };
@@ -169,8 +176,13 @@ export function CardQr({
     };
   }, [view, cardId, request, router, stampsRequired]);
 
+  /** Cambia de pantalla y deja sin efecto el código que siguiera en camino. */
+  const show = (next: View) => {
+    latest.current += 1;
+    setView(next);
+  };
   /** Punto de partida: el código de visita, o el aviso si por ahora no se suman sellos. */
-  const goHome = () => (program === "open" ? void request("identify") : setView({ state: "resting" }));
+  const goHome = () => (program === "open" ? void request("identify") : show({ state: "resting" }));
   const notice = customerNotice(program, rewardsAvailable);
   const isRedeem = (view.state === "ready" || view.state === "loading" || view.state === "scanned") && view.purpose === "redeem";
 
@@ -222,7 +234,7 @@ export function CardQr({
               {program === "open" ? "Volver al código normal" : "Volver"}
             </button>
           ) : rewardsAvailable > 0 ? (
-            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} style={main} className="btn btn-primario mt-5 w-full">
+            <button type="button" onClick={() => show({ state: "confirm_redeem" })} style={main} className="btn btn-primario mt-5 w-full">
               Canjear mi recompensa
             </button>
           ) : null}
@@ -271,7 +283,7 @@ export function CardQr({
           <p className="font-semibold">{notice.title}</p>
           <p className="mt-1 leading-7">{notice.detail}</p>
           {program === "redeem_only" && rewardsAvailable > 0 ? (
-            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} style={main} className="btn btn-primario mt-5 w-full">
+            <button type="button" onClick={() => show({ state: "confirm_redeem" })} style={main} className="btn btn-primario mt-5 w-full">
               Canjear mi recompensa
             </button>
           ) : null}
