@@ -201,3 +201,17 @@ La UI traduce cada código a un mensaje claro en español (etapa 5).
 4. PostgreSQL bloquea cliente, tarjeta y apartado, en ese orden; valida cantidad y frecuencia, consume el apartado, escribe ledger, emite recompensa si completa el ciclo y audita.
 
 **Canjear**: el cliente pulsa “Canjear” en su teléfono (confirmación del cliente) → QR con propósito `redeem` → el barista lo escanea → `redeem_reward` (atómico, una recompensa por código).
+
+## Prueba de carga local (2027-01-01)
+50 negocios, 10,000 tarjetas y 140,150 movimientos. App, base y generador en la misma PC; mezcla de página pública, tarjeta, visitas, canjes, dueño y panel, con una pausa media de un segundo por usuario.
+
+| Usuarios a la vez | Peticiones/s | Sellos/s | Visita completa p50 / p95 | Errores |
+|---|---|---|---|---|
+| 50 | 68 | 17 | 62 / 124 ms | 0 |
+| 100 | 132 | 37 | 106 / 350 ms | 0 |
+| 200 | 195 | 48 | 0.7 / 1.4 s | 1 conexión cortada |
+| 400 | 244 | 62 | 2.2 / 3.0 s | 0 |
+
+En todos los niveles cada saldo fue igual a su historial y cada sello confirmado quedó escrito una sola vez. Desde 200 usuarios los tiempos crecen más que el rendimiento: ahí empieza la fila en esta PC. Postgres usó cerca de un núcleo y a lo más 22 conexiones, sin esperas largas por candados; el proceso de Node no se midió por separado, así que no está demostrado que sea él lo primero que se satura.
+
+**Estos números no predicen la nube**: ahí cambian el servidor, la red y el tamaño contratado. Antes de crecer hay que repetirla contra un proyecto de prueba en la nube.
