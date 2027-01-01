@@ -197,7 +197,7 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare
   v_card uuid;
   v_pass public.wallet_passes;
-  v_serials text[] := '{}';
+  v_serials text[] := '{}'::text[];
   v_last bigint := 0;
 begin
   -- Siempre en el mismo orden, para que dos consultas no se esperen una a la otra.
@@ -233,7 +233,7 @@ declare
   c_repeats constant integer := 5;
   v_limit integer := least(greatest(coalesce(p_limit, 200), 1), 500);
   v_card uuid;
-  v_targets jsonb := '[]';
+  v_targets jsonb := '[]'::jsonb;
   v_total bigint;
 begin
   for v_card in
