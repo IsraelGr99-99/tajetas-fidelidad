@@ -18,7 +18,7 @@ declare
     20261029155000 20261029160000 20261029170000 20261029180000 20261030100000 20261030110000 20261030120000
     20261030130000 20261218100000 20261218110000 20261222110000 20261222120000 20261231100000 20261231110000
     20270101100000 20270101110000 20270102100000 20270103100000 20270103110000 20270104100000 20270105100000
-    20270106100000 20270107100000 20270108100000 20270109100000
+    20270106100000 20270107100000 20270108100000 20270109100000 20270110100000
   ', E' \r\n\t'), '\s+');
   -- Única migración que puede quedar pendiente: borra datos y pide autorización (ADR-042).
   v_opcional constant text := '20270103110000';
@@ -34,6 +34,7 @@ declare
     platform_list_business_access platform_list_businesses platform_reissue_owner_invitation
     platform_resolve_billing_notice platform_revoke_owner_invitation platform_search_businesses
     platform_service_status platform_set_enrollment platform_set_signups platform_set_subscription
+    platform_trial_notices_status
     publish_campaign_version reactivate_my_customer_account redeem_reward reverse_ledger_event
     revoke_staff_invitation set_business_brand set_business_card_design set_business_card_theme
     set_business_privacy set_customer_enrollment set_my_birthday_offer signup_create_business staff_claim_card
@@ -44,7 +45,8 @@ declare
     billing_add_notice billing_apply_sync billing_begin_checkout billing_begin_sync billing_check_remote
     billing_close_checkout billing_fail_sync billing_finish_event billing_finish_reconcile billing_receive_event
     billing_reconcile_batch billing_record_checkout billing_set_customer billing_sync_subscription
-    mfa_reset_begin mfa_reset_finish request_signup_code request_staff_login_code wallet_card_snapshot
+    mfa_reset_begin mfa_reset_finish request_signup_code request_staff_login_code
+    trial_notice_begin trial_notice_finish trial_notices_due wallet_card_snapshot
     wallet_class_begin wallet_class_finish wallet_due wallet_mark_synced wallet_pass_begin wallet_pass_finish
     wallet_pass_status wallet_register_pass wallet_stale_passes
   ', E' \r\n\t'), '\s+');
