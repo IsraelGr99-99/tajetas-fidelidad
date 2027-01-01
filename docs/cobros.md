@@ -5,7 +5,7 @@ Guía para conectar el cobro (ADR-044). La app ya está preparada, pero **no hay
 Los nombres de menús pueden cambiar en Stripe; se tomaron de su documentación el 30/12/2026.
 
 ## 1. Antes de tocar Stripe
-- [ ] **Precio mensual**, y si incluye IVA.
+- [x] **Precio mensual** (ADR-052): $249 MXN para los primeros 20 negocios y $349 MXN después, ambos con IVA incluido. Falta confirmarlo con el contador.
 - [ ] **Contador:** régimen, IVA, si debes emitir CFDI a cada negocio, en qué plazo, con qué datos fiscales y qué hacer con reembolsos y cancelaciones. **Los recibos de Stripe no son un CFDI** y la app no pide RFC ni factura.
 - [ ] **Abogado:** `/terminos` y `/privacidad` (hoy son borrador), renovación automática y cómo se avisa antes del primer cobro tras la prueba, cancelación, reembolsos, contracargos, y Stripe como encargado que recibe datos.
 - [ ] **Confirma con Stripe que acepta tu giro.** Consulta su [lista de negocios restringidos](https://stripe.com/legal/restricted-businesses) y pregunta a soporte. Este documento no puede asegurarlo.

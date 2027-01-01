@@ -174,7 +174,7 @@ describe("matriz de funciones por estado", () => {
     // Lecturas de la propia sesión, o acciones del panel que no dependen del estado del negocio.
     const exempt = ["claim_staff_invitations", "get_my_account_status", "get_my_birthday_offer", "get_my_signup_eligibility", "get_platform_context", "get_public_business", "get_signup_status",
       "get_staff_context", "list_birthday_customers", "platform_audit_log", "platform_authorize_billing_sync", "platform_authorize_mfa_reset", "platform_billing_overview", "platform_change_slug", "platform_clear_demo", "platform_create_business", "platform_home", "platform_list_business_access", "platform_list_businesses", "platform_reissue_owner_invitation",
-      "platform_resolve_billing_notice", "platform_revoke_owner_invitation", "platform_search_businesses", "platform_service_status", "platform_set_signups", "platform_set_subscription", "signup_create_business"];
+      "platform_resolve_billing_notice", "platform_revoke_owner_invitation", "platform_search_businesses", "platform_service_status", "platform_set_signups", "platform_set_subscription", "platform_trial_notices_status", "signup_create_business"];
     expect(rows.map((r) => r.name).filter((n) => !covered.has(n)).sort()).toEqual(exempt);
   });
 

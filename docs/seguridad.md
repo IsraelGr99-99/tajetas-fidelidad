@@ -125,6 +125,7 @@ Pruebas: `tests/db/plataforma.test.ts`, `tests/db/panel-saas.test.ts`, `src/lib/
 | Clickjacking y sniffing | `frame-ancestors 'none'`, `nosniff`, HSTS | `landing.spec.ts` |
 | Alteración del historial | Triggers append-only (ledger, auditoría, versiones de campaña) para los roles de la app | `security.test.ts` |
 | Fuga de PII | El barista ve contacto enmascarado; la auditoría no guarda tokens ni búsquedas; Google no recibe contacto | `security.test.ts`, `wallet.test.ts` |
+| Lectura entre negocios y abuso de rol, de punta a punta | Además de las pruebas de base, la CI inicia sesiones reales contra un Supabase local y comprueba que un dueño y el personal no ven ni cambian lo que no les toca | `tests/e2e/recorridos.spec.ts` |
 | Datos temporales | `private.cleanup_ephemeral()` cada hora con pg_cron | `audit-fixes.test.ts` |
 
 ## Teléfono perdido (2026-12-31, ADR-045)
@@ -229,6 +230,14 @@ Pruebas: `tests/db/reparaciones-qa.test.ts`, `tests/reparaciones-qa.test.ts`.
 | Desvío de la firma de la cuenta de servicio | direcciones de Google fijas en el código | `src/domain/wallet/config.test.ts` |
 | Simulador en producción | su sola presencia impide arrancar | `src/domain/wallet/config.test.ts` |
 | Nombre visible después de una baja | pase inactivo y sin nombre, con reintentos y prioridad | `wallet-negocio.test.ts` |
+
+## Avisos por correo y respaldos (2027-01-01, ADR-049 y ADR-050)
+- **Avisos por correo (ADR-050).** `POST /api/avisos/enviar` exige un secreto propio, comparado en tiempo constante; no usa sesión ni acepta parámetros. Las RPC `trial_notices_due`, `trial_notice_begin` y `trial_notice_finish` son solo de `service_role`; la tabla no se lee por la API con ningún rol.
+- El correo de la persona sale de Supabase Auth en el momento de enviar y va solo al proveedor. No se guarda en la tabla, ni aparece en la respuesta, los registros o el panel. De un error se guarda un código corto, nunca el mensaje.
+- La llave de Resend solo debe poder enviar, y desde un dominio. La dirección de su API es fija y no se siguen redirecciones.
+- El nombre del negocio lo escribe un usuario: se escapa en HTML y se le quitan saltos y caracteres invisibles. Solo lo reciben las personas dueñas de ese negocio.
+- Riesgo residual: quien tenga el secreto solo puede adelantar avisos que ya tocaban; no puede repetirlos, elegir a quién ni cambiar el texto.
+- **Restaurar un respaldo puede abrir la base.** La guía oficial de Supabase deja las funciones internas ejecutables sin sesión en un proyecto nuevo. Sigue `docs/migrar-supabase.md`, paso 4, y no abras la app hasta que los renglones 4 y 8 de la verificación digan ok.
 
 ## Pendientes antes de producción
 - Activar CAPTCHA en Supabase, definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `REQUIRE_CAPTCHA=true` en producción.

@@ -33,7 +33,7 @@ const ACTIONS: Record<string, string> = {
 const VIEWS: Record<string, string> = {
   "platform.home": "Abrió el inicio del panel", "platform.business_list": "Consultó la lista de negocios", "platform.business_view": "Abrió el detalle de un negocio",
   "platform.access_view": "Consultó quién tiene acceso a un negocio", "platform.audit_view": "Consultó la bitácora", "platform.service_view": "Consultó el estado del servicio",
-  "platform.billing_overview": "Consultó el resumen de cobro",
+  "platform.billing_overview": "Consultó el resumen de cobro", "platform.notices_view": "Consultó los avisos por correo",
 };
 
 export const AUDIT_KINDS = [

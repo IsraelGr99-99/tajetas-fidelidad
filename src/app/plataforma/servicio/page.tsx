@@ -5,7 +5,7 @@ import { Chip } from "@/components/platform/Chip";
 import { FeedbackProvider } from "@/components/platform/Feedback";
 import { SignupSwitch } from "@/components/platform/SignupSwitch";
 import { billingOverviewSchema } from "@/domain/billing/status";
-import { serviceRows, serviceStatusSchema } from "@/domain/platform/service";
+import { serviceRows, serviceStatusSchema, trialNoticesStatusSchema } from "@/domain/platform/service";
 import { PLATFORM_BUSINESSES_PATH } from "@/domain/staff/routes";
 import { billingConfig } from "@/lib/billing/stripe";
 import { formatDateTime } from "@/lib/format";
@@ -22,9 +22,10 @@ const requestTime = () => Date.now();
 export default async function PlatformServicePage() {
   await requirePlatformAdmin();
   const supabase = await createSupabaseServerClient();
-  const [billing, service, signups] = await Promise.all([supabase?.rpc("platform_billing_overview"), supabase?.rpc("platform_service_status"), getSignupStatus()]);
+  const [billing, service, notices, signups] = await Promise.all([supabase?.rpc("platform_billing_overview"), supabase?.rpc("platform_service_status"), supabase?.rpc("platform_trial_notices_status"), getSignupStatus()]);
   const overview = billingOverviewSchema.safeParse(billing?.data);
   const status = serviceStatusSchema.safeParse(service?.data);
+  const trialNotices = trialNoticesStatusSchema.safeParse(notices?.data);
   const failed = status.success ? status.data.failed_events : null;
 
   return (
@@ -38,7 +39,7 @@ export default async function PlatformServicePage() {
         <section aria-labelledby="conexiones" className="workspace-card p-5 sm:p-7">
           <h2 id="conexiones" className="text-xl font-bold text-slate-950">Conexiones</h2>
           <ul className="mt-2 divide-y divide-slate-200">
-            {serviceRows(readServiceFacts()).map((r) => (
+            {serviceRows(readServiceFacts(), trialNotices.success ? trialNotices.data : null).map((r) => (
               <li key={r.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
                 <div className="min-w-0"><p className="font-bold text-slate-950">{r.name}</p><p className="text-sm leading-6 text-slate-700">{r.detail}</p></div>
                 <span className="shrink-0"><Chip tone={r.tone}>{r.status}</Chip></span>
