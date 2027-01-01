@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { BillingSetup } from "@/domain/billing/config";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 /**
  * Estado del servicio (ADR-047). Recibe solo respuestas de sí o no: el valor de una llave nunca llega aquí.
@@ -31,7 +31,7 @@ function appleWalletRow(a: AppleWalletFacts, now: number): ServiceRow {
   const row = (tone: ServiceRow["tone"], status: string, detail: string): ServiceRow => ({ id: "apple-wallet", name: "Apple Wallet", tone, status, detail });
   if (a.status === "off") return row("neutral", "No", "En iPhone, los clientes usan su tarjeta desde el navegador. Los pasos están en docs/apple-wallet.md.");
   if (a.status === "incomplete") return row("warn", "Mal configurado", `Está apagado; los sellos no se afectan. ${a.problem} Revisa docs/apple-wallet.md.`);
-  const date = formatDateTime(new Date(a.validTo).toISOString());
+  const date = formatDate(new Date(a.validTo).toISOString());
   if (now >= a.validTo) return row("warn", "Certificado vencido", `Venció el ${date}. Las tarjetas guardadas siguen visibles, pero ya no se actualizan ni se pueden agregar nuevas. Renuévalo con docs/apple-wallet.md.`);
   if (now < a.validFrom) return row("warn", "Certificado aún no válido", "Su fecha de inicio todavía no llega. Revisa también el reloj del servidor.");
   const days = Math.ceil((a.validTo - now) / DAY);

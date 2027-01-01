@@ -20,7 +20,13 @@ function serial<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 let dbDown = false;
-const call: WalletDb = (fn, args) => serial(async () => {
+/** Detiene una función antes de llegar a la base, para cruzar descargas. */
+let hold: ((fn: string) => Promise<void>) | null = null;
+const call: WalletDb = async (fn, args) => {
+  await hold?.(fn);
+  return run(fn, args);
+};
+const run: WalletDb = (fn, args) => serial(async () => {
   if (dbDown) throw new Error("db_unavailable");
   const names = Object.keys(args);
   const values = names.map((n) => (args[n] !== null && typeof args[n] === "object" ? JSON.stringify(args[n]) : args[n]));
@@ -163,6 +169,37 @@ describe("recorrido completo", () => {
     expect(phone.field([...phone.passes.keys()][0], "sellos")).toBe("2 de 9");
   });
 
+  test("dos descargas cruzadas: si la vieja llega al final, el teléfono vuelve por la nueva", async () => {
+    const h = await withPhone();
+    await adjust(h.cardId, 1);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let first = true;
+    let arrived = () => {};
+    const waiting = new Promise<void>((resolve) => { arrived = resolve; });
+    hold = async (fn) => {
+      if (fn !== "wallet_apple_served" || !first) return;
+      first = false;
+      arrived();
+      await held;
+    };
+    try {
+      const old = h.phone.download(h.serial);
+      await waiting;
+      await adjust(h.cardId, 1);
+      syncWalletAfterResponse(h.cardId);
+      await settle();
+      expect(h.stamps()).toBe("2 de 9");
+      release();
+      await old;
+      expect(h.stamps()).toBe("1 de 9");
+      await settle();
+      expect(h.stamps()).toBe("2 de 9");
+    } finally {
+      hold = null;
+    }
+  });
+
   test("dos aparatos con la misma tarjeta; el token nuevo de un aparato reemplaza al viejo", async () => {
     const h = await withPhone();
     const second = new Phone(send);
@@ -275,18 +312,21 @@ describe("seguridad", () => {
 describe("avisos que fallan", () => {
   test("APNs caído: el sello queda, nada lanza y la tarea lo recupera", async () => {
     const h = await withPhone();
+    const second = await withPhone();
     const port = Number(new URL(sim.origin).port);
     await sim.stop();
+    await adjust(second.cardId, 1);
     expect(await adjust(h.cardId, 2)).toMatchObject({ ok: true });
     syncWalletAfterResponse(h.cardId);
     await settle();
     expect((await registrations(h.cardId))[0]).toMatchObject({ attempts: 1, last_error: "APNs: sin conexión" });
-    expect(await pushAppleDue()).toMatchObject({ sent: 0, failed: 0 });
+    // El que falló espera su turno; sin conexión se intenta uno solo, no todo el lote.
+    expect(await pushAppleDue()).toMatchObject({ ok: false, sent: 0, failed: 1, remaining: 1 });
     await sim.start(port);
     await forgetWaits();
-    expect(await pushAppleDue()).toMatchObject({ ok: true, sent: 1, remaining: 0 });
+    expect(await pushAppleDue()).toMatchObject({ ok: true, sent: 2, remaining: 0 });
     await settle();
-    expect(h.stamps()).toBe("2 de 9");
+    expect([h.stamps(), second.stamps()]).toEqual(["2 de 9", "1 de 9"]);
   });
 
   test("aviso perdido: se repite hasta que el aparato viene; duplicado: no cambia nada", async () => {

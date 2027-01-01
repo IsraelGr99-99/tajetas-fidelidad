@@ -36,8 +36,9 @@ const passReply = (pass: Uint8Array) => new Response(new Uint8Array(pass), {
 async function deliver({ config, db }: Deps, row: WalletRow): Promise<Uint8Array> {
   const content = row as unknown as ApplePassContent;
   const pass = await buildApplePass(config, content);
-  // Si esto falla, lo peor es un aviso de más.
-  await db("wallet_apple_served", { p_serial: content.serial, p_seq: content.seq }).catch(() => undefined);
+  // Si esto falla, lo peor es un aviso de más. Si mientras se firmaba cambió la tarjeta, se avisa otra vez: esta copia es vieja.
+  const served = await db("wallet_apple_served", { p_serial: content.serial, p_seq: content.seq }).catch(() => null);
+  if (served?.stale === true) after(() => pushAppleCard(String(served.card_id)));
   return pass;
 }
 

@@ -20,7 +20,7 @@ alter table public.wallet_passes
   add column served_at timestamptz,
   add column synced_design text;
 comment on column public.wallet_passes.update_seq is 'Solo Apple: número del último cambio visible. Crece con cada cambio de la tarjeta o del negocio.';
-comment on column public.wallet_passes.served_seq is 'Solo Apple: último cambio que algún aparato descargó.';
+comment on column public.wallet_passes.served_seq is 'Solo Apple: cambio que llevaba la última descarga terminada.';
 comment on column public.wallet_passes.synced_design is 'Solo Apple: huella del negocio (marca, regla y estado) a la que corresponde update_seq.';
 
 create table private.wallet_apple_devices (
@@ -131,13 +131,22 @@ begin
   return private.wallet_apple_content(v_pass);
 end $$;
 
-/** El pase con ese número ya se firmó y se entregó. */
+/**
+ * El pase con ese número ya se firmó y se entregó. Cuenta la última entrega que terminó, no el número mayor: dos descargas
+ * cruzadas pueden llegar al revés y dejar en el teléfono el saldo viejo. Si terminó una atrasada, `stale` pide avisar otra vez.
+ */
 create function public.wallet_apple_served(p_serial text, p_seq bigint)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_pass public.wallet_passes;
 begin
-  update public.wallet_passes set served_seq = greatest(served_seq, p_seq), served_at = clock_timestamp(), last_synced_at = clock_timestamp()
-    where platform = 'apple' and object_id = p_serial and p_seq <= update_seq;
-  return jsonb_build_object('ok', found);
+  update public.wallet_passes set served_seq = p_seq, served_at = clock_timestamp(), last_synced_at = clock_timestamp()
+    where platform = 'apple' and object_id = p_serial and p_seq <= update_seq returning * into v_pass;
+  if not found then return jsonb_build_object('ok', false); end if;
+  if p_seq < v_pass.update_seq then
+    update private.wallet_apple_registrations set retry_at = now() where card_id = v_pass.card_id and pushed_seq = v_pass.update_seq;
+  end if;
+  return jsonb_build_object('ok', true, 'stale', p_seq < v_pass.update_seq, 'card_id', v_pass.card_id);
 end $$;
 
 -- ---------------------------------------------------------------------------
