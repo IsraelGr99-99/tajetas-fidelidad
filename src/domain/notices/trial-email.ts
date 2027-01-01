@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { REDEEM_ONLY_DAYS } from "@/domain/subscription/subscription";
 import { LOCALE, TIME_ZONE } from "@/lib/format";
 
 /**
@@ -16,9 +15,13 @@ export type EmailContent = { subject: string; text: string; html: string };
 
 const day = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, day: "numeric", month: "long" });
 const full = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const date = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, dateStyle: "long" });
 const hour = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true });
 const spaces = (s: string) => s.replace(/\s+/g, " ").trim();
-const at = (iso: string) => spaces(`${full.format(new Date(iso))}, ${hour.format(new Date(iso))}`);
+/** «jueves 31 de diciembre de 2026, 2:03 p.m.» */
+const at = (iso: string) => spaces(`${full.format(new Date(iso)).replace(",", "")}, ${hour.format(new Date(iso))}`);
+/** Punto final, sin duplicar el de «p.m.». */
+const sentence = (v: string) => `${v.replace(/\.+$/, "")}.`;
 const onDay = (iso: string) => spaces(day.format(new Date(iso)));
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -26,35 +29,36 @@ const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const oneLine = (v: string) => spaces(v.replace(/[\p{Cc}\p{Cf}]/gu, " "));
 const short = (v: string, max: number) => ([...v].length > max ? `${[...v].slice(0, max - 1).join("").trimEnd()}…` : v);
 
-const PAUSED = `no se podrán sumar sellos ni registrar clientes nuevos, pero tus clientes podrán canjear durante ${REDEEM_ONLY_DAYS} días las recompensas que ya ganaron`;
-
 function copy(n: TrialNotice, name: string): { subject: string; lead: string; points: string[] } {
   const who = short(name, 60);
   const ends = at(n.trial_ends_at);
   const redeem = at(n.redeem_from);
+  const paused = `no se podrán sumar sellos ni registrar clientes nuevos, pero tus clientes podrán canjear hasta el ${spaces(date.format(new Date(n.closed_from)))} las recompensas que ya ganaron`;
   const kept = "Las tarjetas, los sellos y los datos de tu negocio se conservan. No se borran por esto.";
   if (n.kind === "redeem_soon")
     return {
       subject: `${who}: desde el ${onDay(n.redeem_from)} solo se podrán canjear recompensas`,
       lead: `La prueba gratis de ${name} ya terminó y los días adicionales terminan el ${redeem}.`,
-      points: ["Hasta ese momento todo sigue funcionando igual.", `Después ${PAUSED}.`, kept],
+      points: ["Hasta ese momento todo sigue funcionando igual.", `Después ${paused}.`, kept],
     };
   if (n.kind === "trial_ended")
     return {
       subject: `La prueba gratis de ${who} terminó; todo sigue funcionando hasta el ${onDay(n.redeem_from)}`,
       lead: `La prueba gratis de ${name} terminó el ${ends}.`,
-      points: [`Tu programa sigue funcionando igual hasta el ${redeem}.`, `Después ${PAUSED}.`, kept],
+      points: [`Tu programa sigue funcionando igual hasta el ${redeem}.`, `Después ${paused}.`, kept],
     };
   return {
     subject: `La prueba gratis de ${who} termina el ${onDay(n.trial_ends_at)}`,
     lead: `La prueba gratis de ${name} termina el ${ends}.`,
-    points: [`Tu programa no se detiene ese día: todo sigue funcionando igual hasta el ${redeem}.`, `Si para entonces no has contratado, ${PAUSED}.`, kept],
+    points: [`Tu programa no se detiene ese día: todo sigue funcionando igual hasta el ${redeem}.`, `Si para entonces no has contratado, ${paused}.`, kept],
   };
 }
 
 export function buildTrialEmail(notice: TrialNotice, appUrl: string): EmailContent {
   const name = oneLine(notice.business_name) || "tu negocio";
-  const { subject, lead, points } = copy(notice, name);
+  const { subject, ...body } = copy(notice, name);
+  const lead = sentence(body.lead);
+  const points = body.points.map(sentence);
   const link = new URL("/negocio/suscripcion", appUrl).href;
   const next = "En la página de tu suscripción puedes ver tus fechas y tus opciones para continuar.";
   const done = "Si ya contrataste, no tienes que hacer nada. Si decides no continuar, tampoco: no se te cobrará nada.";

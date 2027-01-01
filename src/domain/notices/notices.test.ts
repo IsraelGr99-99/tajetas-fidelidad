@@ -52,8 +52,9 @@ describe("contenido del correo", () => {
     expect(redeem.subject).toBe("Café Sol: desde el 20 de enero solo se podrán canjear recompensas");
     for (const m of all) {
       for (const part of [m.text, m.html]) {
-        expect(part).toMatch(/13 de enero de 2027, 11:30 p\.m\.|20 de enero de 2027, 11:30 p\.m\./);
-        expect(part).toContain("durante 60 días las recompensas que ya ganaron");
+        expect(part).toMatch(/(miércoles 13|miércoles 20) de enero de 2027, 11:30 p\.m\./);
+        expect(part).toContain("canjear hasta el 21 de marzo de 2027 las recompensas que ya ganaron");
+        expect(part).not.toContain("..");
         expect(part).toContain("se conservan");
         expect(part).toContain("Recibes este correo porque");
         expect(part).toContain("centro de México");
