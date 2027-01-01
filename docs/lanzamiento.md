@@ -3,7 +3,8 @@
 El orden importa. Cada paso dice quién lo hace y cómo saber que quedó. Nada de esto está hecho todavía en la nube. Las llaves y contraseñas las escribe siempre Israel, directo en cada servicio: nunca en un chat, un correo o el repositorio.
 
 ## 0. Decisiones de Israel (bloquean lo demás)
-- [ ] **Precio mensual** y si incluye IVA.
+- [x] **Precio mensual** (ADR-052): **$249 MXN con IVA incluido** para los primeros 20 negocios (fundadores, lo conservan mientras sigan pagando) y **$349 MXN con IVA incluido** para los demás. El tope de 20 no es automático: al llegar, cambia el precio como dice `docs/cobros.md`, sección «Cambiar el precio».
+- [ ] Confirmar con el contador el IVA, el ISR y las facturas antes de publicar el precio.
 - [ ] **Base de datos:** estrenar un proyecto de Supabase (recomendado) o actualizar el actual. Antes, mirar qué negocios y clientes tiene el actual: `docs/migrar-supabase.md`, paso 0.
 - [ ] **Abogado:** términos, privacidad de la plataforma y aviso que ven los clientes de cada negocio. Lista en la última sección.
 - [ ] **Contador:** cómo se factura la mensualidad (CFDI). La app no emite facturas.

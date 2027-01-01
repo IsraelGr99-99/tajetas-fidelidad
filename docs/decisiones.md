@@ -629,3 +629,11 @@ Completa ADR-031 y atiende H-23. Detalle y uso en `docs/ci.md`.
 - **Costo.** Otro job por PR, con seis imágenes de Docker (4.6 GB ya descomprimidas) que se bajan cada vez. No se guardan en caché por ahora; si el tiempo real en GitHub molesta, es lo primero por medir.
 
 **Defecto encontrado.** Si el cliente tocaba «Canjear mi recompensa» mientras se generaba su código de visita, la respuesta tardía cerraba la confirmación. `CardQr` ahora solo atiende el último código pedido.
+
+## 2027-01-01 · ADR-052 Precio: $249 fundador y $349 normal
+Decidido por Israel. Un solo plan mensual en MXN con IVA incluido: $249 para los primeros 20 negocios, que lo conservan mientras sigan pagando, y $349 para los siguientes.
+
+- **Costo fijo estimado:** unos $1,765 al mes (Supabase Pro, Hostinger a precio de renovación, Resend Pro, dominio, licencia de Apple y un colchón), con el dólar a $20. No incluye trabajo, soporte, publicidad, contador ni ISR.
+- **Queda por negocio**, después de IVA y de la comisión de Stripe sin su IVA: $201 a $249 y $283 a $349. Los costos se cubren con 9 o 7 negocios.
+- **Mercado:** la mediana de entrada de 11 servicios con precio en pesos fue $350, consultada este día. Casi todos incluyen Apple y Google Wallet, así que conviene subir a $349 cuando ambos funcionen. No se anuncian antes.
+- **Sin código nuevo.** El precio vive en Stripe; el cambio usa `STRIPE_PRICE_ID` y `STRIPE_ACCEPTED_PRICE_IDS`. El tope de 20 se vigila a mano. Plan anual y cobro por sucursal extra no existen.
