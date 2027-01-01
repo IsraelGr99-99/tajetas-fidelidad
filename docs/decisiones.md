@@ -659,8 +659,9 @@ La firma usa SHA-256, lleva el intermedio de Apple y la hora. OpenSSL la comprue
 
 **El aviso no lleva el saldo.** Solo le dice al iPhone que pregunte, y lo que recibe se arma en ese momento desde la base. Por eso avisos repetidos o cruzados no dejan un saldo viejo.
 - Cada cambio visible toma un número creciente al consultarse; ese número es la etiqueta del iPhone. No se usa la fecha: dos cambios en el mismo segundo serían iguales. Por lo mismo no se responde 304.
-- Un aviso aceptado que no trajo al aparato se repite hasta 5 veces, cada vez más espaciado. Uno que falló espera 15 minutos o más. Tres fallos seguidos detienen el lote. Un token que Apple da por muerto borra el aparato, salvo que lo haya renovado después.
+- Un aviso aceptado que no trajo al aparato se repite hasta 5 veces, cada vez más espaciado. Uno que falló espera 15 minutos o más. Sin conexión se intenta uno solo; con rechazos, tres seguidos detienen el lote. Un token que Apple da por muerto borra el aparato, salvo que lo haya renovado después.
 - Si la descarga falla después de preguntar, el pase se vuelve a ofrecer.
+- Si dos descargas se cruzan y la vieja termina al final, se avisa otra vez. Cuenta la última que terminó, no la más nueva.
 - Después de registrarse, cada aparato recibe un primer aviso: entre la descarga y el registro pudo entrar un sello.
 
 **El certificado también avisa.** Apple usa el mismo certificado y llave del pase para APNs; la llave `.p8` que pedía `docs/implementacion.md` no hace falta. Vencido, la app deja de ofrecer el botón, responde 503 al iPhone y retoma todo al renovarlo.
