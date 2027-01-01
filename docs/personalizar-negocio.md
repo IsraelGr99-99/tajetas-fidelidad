@@ -19,7 +19,7 @@ Para un cliente nuevo no se toca código: se da de alta el negocio y se cambian 
 | Sellos por visita, espera y visitas al día | `/negocio/programa` | 1 a 5 sellos; 0 a 1440 minutos; 1 a 20 visitas |
 | Personal, roles y sucursales | `/negocio/equipo` | |
 
-Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y textos se aplican en `/c/<slug>`, la tarjeta, el acceso y Google Wallet (nombre, programa, color, logotipos y portada).
+Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y textos se aplican en `/c/<slug>`, la tarjeta, el acceso y las tarjetas de Google y Apple Wallet (nombre, programa, colores, logotipos y portada).
 
 ## Poner en marcha un negocio
 
@@ -52,4 +52,4 @@ Mientras el registro está cerrado tampoco se muestra el formulario de acceso a 
 - **Avisar al dueño por correo desde la app.** Hoy el administrador copia el mensaje y lo envía.
 - **Archivar un negocio y transferirlo a otro dueño** desde el panel.
 - **Dominio propio, tipografía e idioma** por negocio.
-- **Apple Wallet.**
+- **Encender Apple Wallet:** falta la licencia de Apple (`docs/apple-wallet.md`).

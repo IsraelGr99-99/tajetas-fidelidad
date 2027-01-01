@@ -80,6 +80,6 @@ Si la llave se filtró, borra primero la anterior: los sellos siguen funcionando
 ## 8. Lo que conviene saber
 - **Qué recibe Google:** el número de la tarjeta, el nombre si el cliente lo dio, sellos y recompensas. Nunca correo, teléfono ni cumpleaños.
 - **El QR no va en Google Wallet.** Un código fijo se podría copiar. El cliente abre su tarjeta desde ahí y muestra el QR.
-- **iPhone:** por ahora no se ofrece; el cliente ve una frase que lo explica.
+- **iPhone:** ahí se ofrece Apple Wallet si está configurado (`docs/apple-wallet.md`); si no, el cliente ve una frase que lo explica.
 - **Un negocio suspendido o cerrado:** sus tarjetas siguen visibles y dicen que por ahora no se suman sellos. Al reactivarse, vuelven solas a lo normal.
 - **Google no permite borrar tarjetas.** Una baja queda inactiva y sin nombre; la copia del teléfono la quita el cliente.

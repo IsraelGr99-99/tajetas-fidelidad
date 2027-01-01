@@ -44,7 +44,7 @@ La API key de Resend es un secreto. Solo vive en Supabase y en el gestor de secr
 - **Teléfono**: no hay SMS gratuito real. Para demostraciones internas usa números de prueba de Supabase Auth (**Phone → Test OTP**) o el crédito de prueba de Twilio (solo números verificados). Para clientes reales se necesita un proveedor con costo por mensaje (Twilio Verify, MessageBird, Vonage).
 
 ## 2. Apple Wallet (etapa 7)
-Requiere Apple Developer Program. Crear un **Pass Type ID** (`pass.com.iautomexa.fidelidad`), generar su certificado, descargar el certificado WWDR G4 y una llave APNs (.p8). Guardar en el gestor de secretos del hosting como base64 (`APPLE_*` en `.env.example`). La llave privada nunca va a Git.
+Requiere Apple Developer Program. Crear un **Pass Type ID** (`pass.com.iautomexa.fidelidad`), generar su certificado y descargar el certificado WWDR G4. Los avisos de cambio usan ese mismo certificado y su llave; **no hace falta una llave APNs `.p8`** ([guía de Apple](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes)). Guardar en el gestor de secretos del hosting como base64 (`APPLE_*` en `.env.example`). La llave privada nunca va a Git. Pasos completos en `docs/apple-wallet.md`.
 
 ## 3. Google Wallet
 La guía completa está en `docs/google-wallet.md`: cuenta de emisor, cuenta de servicio, variables, cuentas de prueba, publicación y cambio de llave.

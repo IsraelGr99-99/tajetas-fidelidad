@@ -51,7 +51,7 @@ Los archivos van aparte: descarga `business-logos` (y `product-photos` si aún i
 1. Respaldo del paso 1, ya restaurado en otra base y con los conteos iguales.
 2. **Detén la app.** Unas migraciones piden publicar antes la app y otras después; todas juntas, solo sin nadie usándola.
 3. Aparta la destructiva: `mv supabase/migrations/20270103110000_elimina_tablas_de_venta.sql ..`
-4. `supabase db push --remote="$URL" --dry-run`. Con la nube en `20261030130000` lista **17**, de `20261218100000` a `20270110100000`. Si también aparecen `20261030120000` o `20261030130000`, es normal si no estaban. Si aparece la apartada o algo anterior, detente.
+4. `supabase db push --remote="$URL" --dry-run`. Con la nube en `20261030130000` lista **18**, de `20261218100000` a `20270111100000`. Si también aparecen `20261030120000` o `20261030130000`, es normal si no estaban. Si aparece la apartada o algo anterior, detente.
 5. El mismo mandato sin `--dry-run`. Si una falla, esa no dejó nada y las anteriores quedaron registradas: corrige la causa y repite. Nunca pegues un archivo por partes.
 6. Devuelve el archivo a su carpeta. Desde ahora `db push` pedirá `--include-all`: **no lo uses**, intentaría aplicar la destructiva.
 7. Ejecuta el guion de verificación. Esperado: ningún MAL; aviso de destructiva pendiente. Compara `conteos.txt`.

@@ -637,3 +637,41 @@ Decidido por Israel. Un solo plan mensual en MXN con IVA incluido: $249 para los
 - **Queda por negocio**, después de IVA y de la comisión de Stripe sin su IVA: $201 a $249 y $283 a $349. Los costos se cubren con 9 o 7 negocios.
 - **Mercado:** la mediana de entrada de 11 servicios con precio en pesos fue $350, consultada este día. Casi todos incluyen Apple y Google Wallet, así que conviene subir a $349 cuando ambos funcionen. No se anuncian antes.
 - **Sin código nuevo.** El precio vive en Stripe; el cambio usa `STRIPE_PRICE_ID` y `STRIPE_ACCEPTED_PRICE_IDS`. El tope de 20 se vigila a mano. Plan anual y cobro por sucursal extra no existen.
+
+## 2027-01-01 · ADR-053 Apple Wallet listo para recibir la licencia
+Completa ADR-017 y ADR-048. **No hay licencia, certificados ni iPhone**: se probó con una autoridad falsa, un APNs simulado y un teléfono simulado (`tests/apple/simulator.ts`). Guía en `docs/apple-wallet.md`.
+
+**El pase.** `storeCard` con los mismos datos y textos que Google (`src/domain/wallet/content.ts`), la marca del negocio y sus sellos dibujados en la franja, o su portada si la tiene. Sin código escaneable, por la razón de ADR-017. Una baja lo deja sin nombre y con `voided`.
+
+**Dos dependencias nuevas.** Node firma bytes, pero no arma la estructura CMS/PKCS #7 que Apple exige, y tampoco escribe zip. No se escribió criptografía propia.
+
+| Opción | Licencia | Decisión |
+|---|---|---|
+| `pkijs` 4 con `asn1js` 4 | BSD-3 | **Elegida.** Mantenida, sin vulnerabilidades conocidas en OSV y usa el WebCrypto de Node para firmar |
+| `fflate` 0.8 | MIT | **Elegida** para el zip. Sin dependencias; su única vulnerabilidad conocida es de versiones anteriores a 0.4.9 |
+| `node-forge` | BSD o GPL | Trae su propia criptografía y un historial largo de fallas de verificación |
+| `passkit-generator` | MIT | Resuelve el pase, pero depende de `node-forge` |
+| `openssl` como proceso | — | El hosting no garantiza tenerlo y habría que escribir la llave en disco |
+
+La firma usa SHA-256, lleva el intermedio de Apple y la hora. OpenSSL la comprueba en las pruebas; alterar un byte la rompe. SHA-1 solo aparece en el manifest porque Apple lo define así.
+
+**Claves que no se guardan.** La clave de cada pase es un HMAC de su número de serie con `APPLE_WALLET_TOKEN_SECRET`. Apple no permite cambiarla en un pase ya entregado, así que ese secreto no se rota: rotarlo deja sin actualizaciones a todos. Del identificador del aparato, que autentica la lista de cambios, solo se guarda la huella.
+
+**El aviso no lleva el saldo.** Solo le dice al iPhone que pregunte, y lo que recibe se arma en ese momento desde la base. Por eso avisos repetidos o cruzados no dejan un saldo viejo.
+- Cada cambio visible toma un número creciente al consultarse; ese número es la etiqueta del iPhone. No se usa la fecha: dos cambios en el mismo segundo serían iguales. Por lo mismo no se responde 304.
+- Un aviso aceptado que no trajo al aparato se repite hasta 5 veces, cada vez más espaciado. Uno que falló espera 15 minutos o más. Tres fallos seguidos detienen el lote. Un token que Apple da por muerto borra el aparato, salvo que lo haya renovado después.
+- Si la descarga falla después de preguntar, el pase se vuelve a ofrecer.
+- Después de registrarse, cada aparato recibe un primer aviso: entre la descarga y el registro pudo entrar un sello.
+
+**El certificado también avisa.** Apple usa el mismo certificado y llave del pase para APNs; la llave `.p8` que pedía `docs/implementacion.md` no hace falta. Vencido, la app deja de ofrecer el botón, responde 503 al iPhone y retoma todo al renovarlo.
+
+**En pantalla.** iPhone y iPad ven Apple; Android, Google; un equipo de escritorio, los dos. La descarga es un enlace normal porque Safari abre Wallet al recibir el archivo. La portada sigue diciendo «Próximamente».
+
+**Límites conocidos.**
+- El iPhone no dice qué aparato descarga un pase. Con la misma tarjeta en dos, si uno descarga bien y el otro falla, ese otro queda atrasado hasta el siguiente cambio o hasta que el cliente actualice a mano.
+- Cambiar `NEXT_PUBLIC_APP_URL`, el Pass Type ID o el equipo corta la actualización de las tarjetas ya guardadas.
+- Falta la insignia oficial, que debe descargar Israel aceptando su licencia.
+
+**No verificado en la documentación de Apple:** cuánto dura el certificado de un Pass Type ID (la app lee la fecha del archivo), el largo mínimo de la clave del pase (usamos 43 caracteres) y qué valor de `apns-push-type` usar con pases (no se envía ninguno).
+
+Orden de despliegue: primero `20270111100000_apple_wallet.sql` y después la app. Pruebas: `tests/apple/`, `tests/db/wallet-apple.test.ts`, `tests/wallet-screens.test.ts`, `tests/platform-screens.test.ts`.

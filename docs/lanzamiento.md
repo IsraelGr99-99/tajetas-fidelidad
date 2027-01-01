@@ -22,6 +22,7 @@ El orden importa. Cada paso dice quién lo hace y cómo saber que quedó. Nada d
 | Cloudflare Turnstile | frenar robots en el acceso | gratuito |
 | Stripe | cobrar la mensualidad | empieza en modo de prueba |
 | Google Wallet | guardar la tarjeta en el teléfono | **opcional**; se puede lanzar sin esto |
+| Apple Developer Program | lo mismo en iPhone (`docs/apple-wallet.md`) | **opcional**; licencia de pago anual |
 
 ## 3. Base de datos
 - [ ] Respaldo del proyecto actual (`docs/migrar-supabase.md`, paso 1).

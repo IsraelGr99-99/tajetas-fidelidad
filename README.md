@@ -9,7 +9,7 @@ Tarjetas de lealtad digitales de [iautomexa](https://iautomexa.com) para cualqui
 - ✅ **Etapa 3**: acceso del personal en `/entrar` (login, logout, roles y sucursal).
 - ✅ **Etapa 4**: registro de clientes con código por correo, tarjeta con historial y QR temporal en `/c/[slug]/tarjeta`.
 - ✅ **Etapa 5**: barra unificada (`/barra`), movimientos y reversos (`/movimientos`), negocio (`/negocio`: resumen de fidelidad, programa, equipo, clientes) y tarjeta del cliente en vivo.
-- ✅ **Etapa 7 (Google)**: pase de Google Wallet que se actualiza con cada sello. Apple Wallet queda para producción.
+- ✅ **Etapa 7 (Google)**: pase de Google Wallet que se actualiza con cada sello. Apple Wallet está programado y probado con certificados falsos; falta la licencia de Apple (`docs/apple-wallet.md`).
 - 🟡 **Etapa 8**: auditoría independiente y correcciones aplicadas (ver `docs/seguridad.md`); falta publicar (ver `docs/despliegue.md`).
 - ✅ **Solo sellos** (ADR-041 y ADR-042): sin catálogo, precios, folio, caja, inventario ni NFC. Falta aplicar en la nube la migración que elimina sus tablas; borra datos y tiene [pasos propios](docs/despliegue.md).
 
@@ -21,7 +21,7 @@ Tarjetas de lealtad digitales de [iautomexa](https://iautomexa.com) para cualqui
 | Personal | `/entrar` → `/barra` · `/movimientos` · `/cuenta` |
 | Administración | `/negocio` (resumen) · `/negocio/programa` · `/negocio/marca` · `/negocio/equipo` · `/negocio/clientes` |
 
-Google Wallet aparece como no configurado mientras falten sus credenciales. Apple Wallet todavía no existe.
+Google Wallet aparece como no configurado mientras falten sus credenciales. Apple Wallet tampoco aparece sin los suyos.
 
 ## Ejecutar localmente
 

@@ -29,6 +29,7 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_ACCEPTED_PRICE_IDS`, `STRIPE_LIVE_AUTHORIZED`, `STRIPE_TEST_BUSINESSES`, `BILLING_CRON_SECRET` | ver `docs/cobros.md`. Vacías: el cobro queda apagado. Llaves de prueba y reales mezcladas impiden arrancar | la llave, el secreto del webhook y el de la conciliación, **sí** |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `NOTICES_CRON_SECRET`, `NOTICES_TEST_BUSINESSES` | avisos del fin de la prueba, sección 5b. Vacías: apagados | la llave y el secreto de la tarea, **sí** |
 | `WALLET_CRON_SECRET`, `GOOGLE_WALLET_TEST_BUSINESSES` | ver `docs/google-wallet.md` | el secreto, **sí** |
+| `APPLE_TEAM_ID`, `APPLE_PASS_TYPE_ID`, `APPLE_PASS_CERT_BASE64`, `APPLE_PASS_KEY_BASE64`, `APPLE_PASS_KEY_PASSPHRASE`, `APPLE_WWDR_CERT_BASE64`, `APPLE_WALLET_TOKEN_SECRET`, `APPLE_WALLET_TEST_BUSINESSES` | ver `docs/apple-wallet.md`. Vacías: apagado. `APPLE_APNS_SIMULATOR_URL` impide arrancar | la llave, su contraseña y el secreto, **sí** |
 | `TRUSTED_IP_HEADER` | la cabecera con la IP real que **reescribe** tu hosting (Vercel: `x-vercel-forwarded-for`; Cloudflare: `cf-connecting-ip`). Obligatoria: sin ella, o si la cabecera no llega, el personal no puede pedir códigos (H-19). En Hostinger está **sin verificar**: confírmala con soporte o inspeccionando una petición antes de publicar | no |
 
 No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y desactivan la exigencia de `TRUSTED_IP_HEADER`. `ENABLE_MULTI_BUSINESS_ENROLLMENT` ya no existe: el alta de clientes de cada negocio la decide `businesses.customer_enrollment_open` en la base (ADR-033).
@@ -169,12 +170,15 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
   4. El resumen de cobro y el interruptor de registro ahora están en `/plataforma/servicio`.
   - **Para volver atrás:** publica la app anterior; las migraciones se quedan.
 - **Avisos del fin de la prueba (`20270110100000_avisos_prueba.sql`, ADR-050):** primero la migración y después la app. Los pasos para encenderlos están en la sección 5b.
+- **Apple Wallet (`20270111100000_apple_wallet.sql`, ADR-053):** primero la migración y después la app. Necesita `20270109100000`. Solo agrega columnas, dos tablas y funciones; la app anterior sigue funcionando. Aplica solo este archivo, en una transacción, y regístralo con `supabase migration repair --status applied 20270111100000`. Sin variables, queda apagado. **Para volver atrás:** vacía las variables `APPLE_*` o publica la app anterior; la migración se queda.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. `supabase/verificacion/despues-de-migrar.sql` lo revisa. Si falta: `select cron.schedule('fidelidad-limpieza-temporal', '17 * * * *', 'select private.cleanup_ephemeral()');`
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo con un negocio neutro y su programa; `db push` no ejecuta el seed. No uses `db reset` remoto ni sustituyas datos existentes.
 
 ## 5. Google Wallet
 Los pasos completos están en `docs/google-wallet.md`: cuenta de emisor, llave, cuentas de prueba, publicación y la tarea programada que llama a `/api/wallet/sincronizar` cada 10 minutos.
+
+**Apple Wallet** tiene su guía en `docs/apple-wallet.md`: licencia, certificados, variables, prueba en iPhone y renovación. Usa la misma tarea programada. Su certificado vence: `/plataforma/servicio` avisa 45 días antes. El proxy del hosting debe dejar pasar `GET`, `POST` y `DELETE` en `/api/wallet/apple/v1/` con su cabecera `Authorization`, y el servidor debe poder salir por HTTP/2 a `api.push.apple.com:443`; en Hostinger está **sin verificar**.
 
 ## 5b. Avisos del fin de la prueba (`20270110100000_avisos_prueba.sql`, ADR-050)
 Orden: **primero la migración y después la app**. Necesita `20270109100000`. Solo agrega una tabla y funciones; la app anterior sigue funcionando. Aplica solo este archivo, en una transacción, y regístralo con `supabase migration repair --status applied 20270110100000`. Sin variables, los avisos quedan apagados.
@@ -226,6 +230,7 @@ Orden: **primero la migración y después la app**. Necesita `20270109100000`. S
 - [ ] Login del personal en `/entrar`, barra con cámara (HTTPS permite usar la cámara del celular) y un sello registrado.
 - [ ] El cliente ve "¡Sello registrado!" sin recargar.
 - [ ] "Agregar a Google Wallet" con una cuenta de prueba y el pase actualizado después de otro sello.
+- [ ] Apple Wallet, si se configuró: la prueba en iPhone de `docs/apple-wallet.md`, sección 6.
 - [ ] `/negocio` solo es accesible para owner/admin; con MFA activada pide el código.
 - [ ] Cabeceras: `curl -I https://loyalty.iautomexa.com` muestra `content-security-policy` con `nonce-` y `strict-transport-security`.
 
@@ -238,4 +243,4 @@ Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de
 - Alertas de fraude interno.
 - Aviso de privacidad revisado legalmente.
 - Logotipo y programa reales de cada negocio.
-- Apple Wallet.
+- Apple Wallet: falta la licencia, los certificados, la insignia oficial y la prueba en un iPhone (`docs/apple-wallet.md`).
