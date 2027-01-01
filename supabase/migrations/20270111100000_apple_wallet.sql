@@ -25,7 +25,7 @@ comment on column public.wallet_passes.synced_design is 'Solo Apple: huella del 
 
 create table private.wallet_apple_devices (
   device_hash text primary key check (device_hash ~ '^[0-9a-f]{64}$'),
-  push_token text not null check (push_token ~ '^[0-9a-f]{32,400}$'),
+  push_token text not null check (push_token ~ '^[0-9a-f]+$' and length(push_token) between 32 and 400),
   token_at timestamptz not null default now()
 );
 alter table private.wallet_apple_devices enable row level security;
@@ -102,6 +102,7 @@ create function public.wallet_apple_issue(p_card_id uuid, p_render text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_card public.loyalty_cards;
+  v_pass public.wallet_passes;
 begin
   select * into v_card from public.loyalty_cards where id = p_card_id;
   if not found or not exists (select 1 from public.customers where id = v_card.customer_id and status = 'active') then
@@ -111,7 +112,9 @@ begin
   insert into public.wallet_passes (card_id, platform, business_id, object_id)
   values (v_card.id, 'apple', v_card.business_id, replace(gen_random_uuid()::text, '-', ''))
   on conflict (card_id, platform) do nothing;
-  return private.wallet_apple_content(private.wallet_apple_touch(p_card_id, p_render));
+  -- En dos pasos: el contenido se lee después de anotar la versión. Juntos, podría leerse uno más viejo que lo anotado.
+  v_pass := private.wallet_apple_touch(p_card_id, p_render);
+  return private.wallet_apple_content(v_pass);
 end $$;
 
 /** Pase que pide el aparato. Quien llama ya comprobó el token del pase. */
@@ -119,10 +122,13 @@ create function public.wallet_apple_pass(p_serial text, p_render text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_card uuid;
+  v_pass public.wallet_passes;
 begin
   select card_id into v_card from public.wallet_passes where platform = 'apple' and object_id = p_serial;
   if not found then return jsonb_build_object('ok', false, 'code', 'no_pass'); end if;
-  return private.wallet_apple_content(private.wallet_apple_touch(v_card, p_render));
+  -- En dos pasos, como arriba.
+  v_pass := private.wallet_apple_touch(v_card, p_render);
+  return private.wallet_apple_content(v_pass);
 end $$;
 
 /** El pase con ese número ya se firmó y se entregó. */
@@ -145,7 +151,8 @@ declare
   v_card uuid;
   v_new boolean;
 begin
-  if p_device is null or p_device !~ '^[0-9a-f]{64}$' or p_push_token is null or p_push_token !~ '^[0-9a-f]{32,400}$' then
+  if p_device is null or p_device !~ '^[0-9a-f]{64}$' or p_push_token is null
+    or p_push_token !~ '^[0-9a-f]+$' or length(p_push_token) not between 32 and 400 then
     return jsonb_build_object('ok', false, 'code', 'invalid_request');
   end if;
   select card_id into v_card from public.wallet_passes where platform = 'apple' and object_id = p_serial for update;
@@ -207,7 +214,8 @@ returns boolean language sql immutable set search_path = '' as $$
 $$;
 
 /**
- * A quién avisar. Con `p_card_id` (un sello, una baja) no espera al reintento si el cambio es nuevo. Un aviso aceptado por
+ * A quién avisar. Un cambio nuevo sale de inmediato, salvo que el envío anterior haya fallado; con `p_card_id` (un sello, una
+ * baja) sale siempre. Un aviso aceptado por
  * Apple que no trajo al aparato se repite hasta 5 veces, cada vez más espaciado; después queda guardado del lado de Apple.
  */
 create function public.wallet_apple_push_due(p_render text, p_card_id uuid default null, p_business_id uuid default null, p_limit integer default 200)
@@ -242,7 +250,7 @@ begin
       join public.loyalty_cards c on c.id = r.card_id join public.customers cu on cu.id = c.customer_id
     where (p_card_id is null or r.card_id = p_card_id) and (p_business_id is null or wp.business_id = p_business_id)
       and wp.update_seq is not null and private.wallet_apple_waiting(r, wp.update_seq, wp.served_seq)
-      and case when r.pushed_seq is distinct from wp.update_seq then p_card_id is not null or r.retry_at is null or r.retry_at <= now()
+      and case when r.pushed_seq is distinct from wp.update_seq then p_card_id is not null or r.attempts = 0 or r.retry_at <= now()
         else r.repeats < c_repeats and r.retry_at <= now() end
   ), picked as (
     -- Primero las bajas: quitar un nombre no debe esperar a que se actualicen los saldos.

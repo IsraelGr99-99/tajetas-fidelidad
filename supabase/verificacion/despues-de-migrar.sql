@@ -18,7 +18,7 @@ declare
     20261029155000 20261029160000 20261029170000 20261029180000 20261030100000 20261030110000 20261030120000
     20261030130000 20261218100000 20261218110000 20261222110000 20261222120000 20261231100000 20261231110000
     20270101100000 20270101110000 20270102100000 20270103100000 20270103110000 20270104100000 20270105100000
-    20270106100000 20270107100000 20270108100000 20270109100000 20270110100000
+    20270106100000 20270107100000 20270108100000 20270109100000 20270110100000 20270111100000
   ', E' \r\n\t'), '\s+');
   -- Única migración que puede quedar pendiente: borra datos y pide autorización (ADR-042).
   v_opcional constant text := '20270103110000';
@@ -46,7 +46,10 @@ declare
     billing_close_checkout billing_fail_sync billing_finish_event billing_finish_reconcile billing_receive_event
     billing_reconcile_batch billing_record_checkout billing_set_customer billing_sync_subscription
     mfa_reset_begin mfa_reset_finish request_signup_code request_staff_login_code
-    trial_notice_begin trial_notice_finish trial_notices_due wallet_card_snapshot
+    trial_notice_begin trial_notice_finish trial_notices_due
+    wallet_apple_forget wallet_apple_issue wallet_apple_pass wallet_apple_push_done wallet_apple_push_due
+    wallet_apple_register wallet_apple_served wallet_apple_status wallet_apple_unregister wallet_apple_updates
+    wallet_card_snapshot
     wallet_class_begin wallet_class_finish wallet_due wallet_mark_synced wallet_pass_begin wallet_pass_finish
     wallet_pass_status wallet_register_pass wallet_stale_passes
   ', E' \r\n\t'), '\s+');
