@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { NoticeRow, NoticesDb } from "@/lib/notices/db";
 import { EmailSimulator, emailSimulatorEnv } from "../email/simulator";
+import { StripeSimulator, simulatorEnv } from "../stripe/simulator";
 import { type Json, TestDb } from "./harness";
 
 /** ADR-050: la ruta real contra PostgreSQL y un Resend simulado. */
@@ -33,13 +34,20 @@ const { readNoticesSetup } = await import("@/domain/notices/config");
 const { POST } = await import("@/app/api/avisos/enviar/route");
 
 const cronSecret = randomUUID() + randomUUID();
-beforeAll(async () => { db = await TestDb.create(); });
+// Solo la configuración: estas pruebas no llaman a Stripe.
+let billingOn: Record<string, string>;
+beforeAll(async () => {
+  db = await TestDb.create();
+  const stripe = await new StripeSimulator().start();
+  billingOn = simulatorEnv(stripe);
+  await stripe.stop();
+});
 afterAll(async () => { await db.close(); });
 beforeEach(async () => {
   await db.admin("delete from private.trial_notices");
   await db.admin("update private.subscriptions set status = 'courtesy', suspended_at = null");
   sim = await new EmailSimulator().start();
-  for (const [k, v] of Object.entries({ ...emailSimulatorEnv(sim), NEXT_PUBLIC_APP_URL: "http://localhost:3335", NOTICES_CRON_SECRET: cronSecret })) vi.stubEnv(k, v);
+  for (const [k, v] of Object.entries({ ...billingOn, ...emailSimulatorEnv(sim), NEXT_PUBLIC_APP_URL: "http://localhost:3335", NOTICES_CRON_SECRET: cronSecret })) vi.stubEnv(k, v);
 });
 afterEach(async () => {
   before = async () => undefined;
@@ -288,6 +296,16 @@ describe("ruta", () => {
       expect([r.status, await r.json()]).toEqual([503, { ok: false, code: "not_configured" }]);
     }
     expect(await rows(a.id)).toEqual([]);
+  });
+
+  test("con el cobro apagado no sale ningún aviso ni se gasta su turno", async () => {
+    const a = await shop();
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    expect((await post(cronSecret)).status).toBe(503);
+    expect(sim.requests).toBe(0);
+    expect(await rows(a.id)).toEqual([]);
+    vi.stubEnv("STRIPE_SECRET_KEY", billingOn.STRIPE_SECRET_KEY);
+    expect(await sendTrialNotices()).toMatchObject({ sent: 1 });
   });
 
   test("responde solo conteos y respeta el tope por ejecución", async () => {

@@ -1,3 +1,4 @@
+import type { BillingSetup } from "@/domain/billing/config";
 import { isStrictProduction } from "@/lib/security/deployment";
 
 /**
@@ -55,6 +56,17 @@ export function readNoticesSetup(env: Env): NoticesSetup {
     status: "ready",
     config: { apiKey, from, replyTo: replyTo || null, appUrl, apiUrl: simulator || "https://api.resend.com", simulated: Boolean(simulator), onlyBusinesses: only.length ? only : null },
   };
+}
+
+/**
+ * A qué negocios se les puede escribir hoy: null = a todos; lista vacía = a nadie. El botón del correo lleva a contratar,
+ * así que nadie recibe un aviso si para su negocio el cobro dice «Aún no disponible».
+ */
+export function noticeAudience(config: NoticesConfig, billing: BillingSetup): readonly string[] | null {
+  if (billing.status !== "ready") return [];
+  const paying = billing.config.onlyBusinesses;
+  if (!paying) return config.onlyBusinesses;
+  return config.onlyBusinesses ? config.onlyBusinesses.filter((slug) => paying.has(slug)) : [...paying];
 }
 
 /** Problema que impide arrancar, o null. Una configuración incompleta solo apaga los avisos. */

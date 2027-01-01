@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { readNoticesSetup } from "@/domain/notices/config";
+import { readBillingSetup } from "@/domain/billing/config";
+import { noticeAudience, readNoticesSetup } from "@/domain/notices/config";
 import { buildTrialEmail, trialNoticeSchema } from "@/domain/notices/trial-email";
 import { createNoticesDb } from "./db";
 import { createResendSender } from "./email";
@@ -14,7 +15,7 @@ const claimSchema = trialNoticeSchema.extend({ id: z.string(), token: z.string()
 const GIVE_UP_AFTER = 3;
 
 /**
- * Manda los avisos de fin de prueba que tocan ahora (ADR-050), de uno en uno. Null = sin configurar. Lanza si la base no responde.
+ * Manda los avisos de fin de prueba que tocan ahora (ADR-050), de uno en uno. Null = sin configurar, o con el cobro apagado. Lanza si la base no responde.
  * Cada aviso se aparta y se vuelve a comprobar en la base justo antes de enviarse; dos tareas a la vez no lo repiten.
  */
 export async function sendTrialNotices(limit = 50, budgetMs = 60_000): Promise<NoticesRun | null> {
@@ -22,9 +23,11 @@ export async function sendTrialNotices(limit = 50, budgetMs = 60_000): Promise<N
   const db = setup.status === "ready" ? createNoticesDb() : null;
   if (setup.status !== "ready" || !db) return null;
   const { config } = setup;
+  const audience = noticeAudience(config, readBillingSetup(process.env));
+  if (audience?.length === 0) return null;
   const send = createResendSender(config);
   const until = Date.now() + budgetMs;
-  const due = dueSchema.parse(await db("trial_notices_due", { p_limit: limit, p_slugs: config.onlyBusinesses }));
+  const due = dueSchema.parse(await db("trial_notices_due", { p_limit: limit, p_slugs: audience }));
   const run = { sent: 0, failed: 0, retry: 0, skipped: 0, blocked: false };
   let inARow = 0;
   for (const item of due.items) {

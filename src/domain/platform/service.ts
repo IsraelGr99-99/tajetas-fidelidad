@@ -26,6 +26,7 @@ function trialEmailsRow(f: ServiceFacts, s: TrialNoticesStatus | null): ServiceR
   if (f.trialEmails === "off") return row("neutral", "No", "Los dueños solo ven dentro de la aplicación que su prueba está por terminar. Los pasos están en docs/despliegue.md.");
   if (f.trialEmails === "incomplete") return row("warn", "Mal configurado", "Falta un dato o no es válido, así que no sale ningún correo. Revisa docs/despliegue.md.");
   if (!f.serverKey) return row("warn", "Falta la llave del servidor", "Sin ella no se puede saber a quién avisar.");
+  if (f.billing.status !== "ready") return row("warn", "Esperando al cobro", "El correo está listo, pero no sale ninguno mientras los dueños no puedan contratar: el botón los llevaría a una página que dice «Aún no disponible».");
   if (!f.noticesTask) return row("warn", "Falta la tarea", "El correo está listo, pero el hosting no tiene permiso para pedir el envío. Los pasos están en docs/despliegue.md.");
   if (!s) return row("warn", "No se pudo consultar", "Están configurados, pero no se pudo revisar si hubo fallos. Actualiza la página en un momento.");
   const last = s.last_sent_at ? `El último salió el ${formatDateTime(s.last_sent_at)}.` : "Todavía no ha salido ninguno.";

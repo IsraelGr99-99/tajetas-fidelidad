@@ -121,9 +121,10 @@ describe("estado del servicio", () => {
   });
   test("avisos de la prueba: apagados, a medias, de prueba, con fallos y bien", () => {
     const fine = { ok: true as const, failed: 0, pending: 0, last_sent_at: null };
-    const notice = (change: Partial<ServiceFacts>, s: Parameters<typeof serviceRows>[1] = fine) => serviceRows({ ...facts, serverKey: true, noticesTask: true, ...change }, s).find((r) => r.id === "avisos-prueba")!;
+    const notice = (change: Partial<ServiceFacts>, s: Parameters<typeof serviceRows>[1] = fine) => serviceRows({ ...facts, billing: { status: "ready", mode: "live", simulated: false }, serverKey: true, noticesTask: true, ...change }, s).find((r) => r.id === "avisos-prueba")!;
     expect(row("avisos-prueba")).toMatchObject({ tone: "neutral", status: "No" });
     expect(notice({ trialEmails: "incomplete" })).toMatchObject({ tone: "warn", status: "Mal configurado" });
+    expect(notice({ trialEmails: "ready", billing: facts.billing })).toMatchObject({ tone: "warn", status: "Esperando al cobro" });
     expect(notice({ trialEmails: "ready", noticesTask: false })).toMatchObject({ tone: "warn", status: "Falta la tarea" });
     expect(notice({ trialEmails: "ready", serverKey: false })).toMatchObject({ tone: "warn" });
     expect(notice({ trialEmails: "ready" }, null)).toMatchObject({ tone: "warn", status: "No se pudo consultar" });

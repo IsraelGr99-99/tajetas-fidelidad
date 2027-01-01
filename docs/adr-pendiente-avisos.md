@@ -49,7 +49,7 @@ Orden de despliegue: primero `20270110100000_avisos_prueba.sql` y después la ap
 ### Avisos del fin de la prueba (`20270110100000_avisos_prueba.sql`, ADR-050)
 Orden: **primero la migración y después la app**. Necesita `20270109100000`. Solo agrega una tabla y funciones; la app anterior sigue funcionando. Aplica solo este archivo, en una transacción, y regístralo con `supabase migration repair --status applied 20270110100000`. Sin variables, los avisos quedan apagados.
 
-**No los enciendas antes que el cobro.** Mientras `/negocio/suscripcion` diga «Aún no disponible», el correo llevaría a una página donde no se puede contratar.
+**Salen solo con el cobro encendido.** Mientras `/negocio/suscripcion` diga «Aún no disponible» no se manda ninguno, aunque estén configurados: la tarea responde 503 y el panel dice «Esperando al cobro». Con Stripe en modo de prueba solo los reciben los negocios de `STRIPE_TEST_BUSINESSES`.
 
 1. **Dominio.** Usa en Resend un subdominio verificado (SPF y DKIM; conviene DMARC). Puede ser el de los códigos de acceso. Uno aparte, por ejemplo `avisos.tu-dominio.com`, evita que una queja sobre los avisos afecte la llegada de los códigos. Deja **apagados** *open tracking* y *click tracking*: así vienen de fábrica y se configuran por dominio.
 2. **Llave.** Crea una con permiso **Sending access** limitada a ese dominio, distinta de la que usa Supabase, para poder retirarla sin dejar a nadie sin códigos.

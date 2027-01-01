@@ -1,9 +1,22 @@
 import { describe, expect, test } from "vitest";
-import { noticesConfigError, readNoticesSetup } from "./config";
+import type { BillingConfig } from "@/domain/billing/config";
+import { type NoticesConfig, noticeAudience, noticesConfigError, readNoticesSetup } from "./config";
 import { NOTICE_KINDS, type TrialNotice, buildTrialEmail } from "./trial-email";
 
 type Env = Record<string, string | undefined>;
 const env = (extra: Env = {}): Env => ({ NEXT_PUBLIC_APP_URL: "https://loyalty.test", RESEND_API_KEY: "valor-de-prueba", EMAIL_FROM: "Loyalty <avisos@correo.test>", ...extra });
+
+describe("a quién se le puede escribir", () => {
+  const audience = (mine: string[] | null, paying: string[] | null) => noticeAudience({ onlyBusinesses: mine } as NoticesConfig, { status: "ready", config: { onlyBusinesses: paying && new Set(paying) } as BillingConfig });
+  test("a nadie si no puede contratar; si hay dos listas, solo quien está en ambas", () => {
+    expect(noticeAudience({ onlyBusinesses: null } as NoticesConfig, { status: "off", reason: "missing" })).toEqual([]);
+    expect(audience(null, null)).toBeNull();
+    expect(audience(["a"], null)).toEqual(["a"]);
+    expect(audience(null, ["b"])).toEqual(["b"]);
+    expect(audience(["a", "b"], ["b", "c"])).toEqual(["b"]);
+    expect(audience(["a"], ["b"])).toEqual([]);
+  });
+});
 
 describe("configuración de los avisos", () => {
   test("sin variables queda apagado; a medias o mal escrito también, y no impide arrancar", () => {
