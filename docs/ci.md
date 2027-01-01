@@ -1,21 +1,60 @@
 # Integración continua y protección de `main`
 
-El flujo vive en `.github/workflows/ci.yml` (ADR-031). Corre en cada *pull request* y en cada *push* a `main`.
+El flujo vive en `.github/workflows/ci.yml` (ADR-031 y ADR-051). Corre en cada *pull request* y en cada *push* a `main`.
 
 ## Qué revisa
 
 | Job (nombre del check) | Pasos | Falla si… |
 |---|---|---|
 | `Check, build y e2e` | `npm ci`, `npm run check` (tsc + eslint + vitest con PGlite), `npm run build`, Chromium de Playwright y `npm run test:e2e` con `CI=true` | Cualquier paso falla. Si fallan las e2e, sube `playwright-report/` y `test-results/` como artefacto (7 días) |
+| `Recorridos con Supabase local` | Supabase local desechable con todas las migraciones y la semilla, `db lint`, build con esa base y todas las e2e | Una migración no aplica desde cero, falta la semilla, una función SQL tiene un error o aviso, o falla una prueba. Solo sube capturas de pantalla (7 días) |
 | `npm audit (alto o crítico)` | `npm audit --audit-level=high` | Hay una vulnerabilidad alta o crítica, aunque sea de desarrollo |
 | `Detección de secretos (gitleaks)` | gitleaks 8.30.1 (binario oficial, SHA-256 verificado) sobre **todo** el historial | Encuentra algo con forma de secreto. La salida va con `--redact` |
 
-- **Sin secretos ni Supabase.** El workflow no lee `secrets.*`, no tiene `.env.local` y no se conecta a ningún proyecto de Supabase. Las e2e que necesitan Supabase (`credenciales inválidas…`, `código por correo…` en `tests/e2e/staff-auth.spec.ts`) se omiten solas porque faltan `NEXT_PUBLIC_SUPABASE_URL` o `SUPABASE_SECRET_KEY`. No agregues secretos del proyecto real a GitHub: ahí hay datos de negocios reales. Para cubrir esos flujos, usar Supabase local con Docker (H-23).
-- **Formularios de acceso.** Sin configuración pública de Supabase, `/entrar` y `/c/[slug]/tarjeta/acceso` muestran el estado honesto de "no configurado" en lugar del formulario. `tests/e2e/env.ts` detecta ese caso. Las pruebas que validan el formulario en el navegador (`valida el correo…`, `correo por defecto…`, `validación local: campos vacíos`) se omiten en la CI, y en su lugar corren dos pruebas que comprueban el estado no configurado. Con `.env.local` local se ejecutan las originales. Hoy la CI no cubre esa validación del formulario; recuperarla requiere Supabase local (H-23).
+- **Sin secretos ni proyectos reales.** El workflow no lee `secrets.*`, no tiene `.env.local` y no se conecta a ningún Supabase en la nube. No agregues secretos del proyecto real a GitHub.
+- **Con y sin base.** `Check, build y e2e` corre sin Supabase y comprueba el estado honesto de "no configurado"; `Recorridos con Supabase local` corre las mismas pruebas con una base real y, además, los recorridos críticos. Lo que se omite en cada uno está en la tabla de abajo.
+- **PR desde un fork.** El evento es `pull_request`, nunca `pull_request_target`: su código corre con un token de solo lectura y sin secretos. Las únicas llaves que puede ver son las de una base vacía que desaparece con el runner.
 - **Permisos mínimos:** `contents: read`. `actions/checkout` no deja credenciales guardadas (`persist-credentials: false`).
 - **Concurrencia:** un push nuevo a un PR cancela la ejecución anterior del mismo PR. En `main` no se cancela, para que cada commit fusionado conserve su resultado.
 - **Node 22** (igual que `engines`), con caché de npm.
 - `npm audit` puede quedar en rojo hasta fusionar la actualización de Next (H-01, H-24). Es intencional: no lo desactives ni bajes el umbral para que pase.
+
+### Qué se omite y por qué
+
+59 pruebas anteriores y 5 recorridos, cada una en `movil` y `escritorio`: 128 en total.
+
+| Motivo | Sin Supabase | Con Supabase |
+|---|---|---|
+| Solo aplica al otro tamaño de pantalla (`landing.spec.ts`) | 6 | 6 |
+| Necesita Supabase configurado (6 pruebas) | 12 | 0 |
+| Recorridos críticos (5 pruebas) | 10 | 0 |
+| Comprueba el estado sin configurar (4 pruebas) | 0 | 8 |
+| **Omitidas / ejecutadas** | **28 / 100** | **14 / 114** |
+
+### Recorridos con Supabase local
+
+`tests/e2e/recorridos.spec.ts` (ayudas en `base-local.ts`) cubre: registro del dueño con segundo paso, diseño, regla y apertura a clientes; tarjeta del cliente, sellos y canje con la cámara; separación entre negocios, también llamando directo a la API; límites del personal; y entrada del administrador de plataforma. Cada prueba crea sus propios datos, así que pueden correr a la vez y repetirse.
+
+Crean cuentas y abren el registro de negocios. Por eso solo se activan si existe `E2E_DB_CONTAINER` y todas las direcciones son de este equipo: con el `.env.local` de un proyecto en la nube se omiten.
+
+Para correrlos en tu equipo, con Docker y Supabase CLI 3.8.0 en el PATH (Git Bash):
+
+```bash
+export CI_SUPABASE_PORT_BASE=34510 GITHUB_ENV=../supabase-ci.env   # puertos 34510 a 34514
+node scripts/ci-supabase.mjs preparar ../supabase-ci
+(cd ../supabase-ci && supabase start --exclude realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null)
+node scripts/ci-supabase.mjs comprobar ../supabase-ci
+node scripts/ci-supabase.mjs entorno ../supabase-ci > /dev/null
+set -a; . ../supabase-ci.env; NEXT_PUBLIC_APP_URL=http://localhost:3100; set +a
+npm run build && npx playwright test recorridos
+(cd ../supabase-ci && supabase stop --no-backup) && rm -r ../supabase-ci ../supabase-ci.env
+```
+
+La copia de `config.toml` cambia el `project_id`, los puertos y los límites de envío de correos; el archivo del repositorio no se toca.
+
+**Para subir de versión la CLI**, cambia juntos `SUPABASE_CLI_VERSION` y `SUPABASE_CLI_SHA256` con el valor de `checksums.txt` en su [release](https://github.com/supabase/cli/releases). La versión fija también las imágenes de Docker.
+
+**Si falla**, baja el artefacto `recorridos-…` con las capturas y repite el recorrido en tu equipo: ahí sí se guarda la traza.
 
 ### Si gitleaks marca algo
 
@@ -38,7 +77,7 @@ Esto **no** está configurado por la CI ni por ningún agente. Hazlo a mano cuan
      - *Require conversation resolution before merging.*
    - **Require status checks to pass**:
      - *Require branches to be up to date before merging.*
-     - Agrega los tres checks: `Check, build y e2e`, `npm audit (alto o crítico)` y `Detección de secretos (gitleaks)`.
+     - Agrega los checks `Check, build y e2e`, `npm audit (alto o crítico)` y `Detección de secretos (gitleaks)`. Agrega también `Recorridos con Supabase local` cuando lleve varios PR seguidos en verde.
    - Opcional: **Require linear history**, si quieres fusionar solo con *squash* o *rebase*.
 5. **Bypass list:** déjala vacía. Si necesitas una salida de emergencia, agrégate solo a ti con modo *For pull requests only*.
 6. Guarda y prueba con un PR que rompa algo a propósito, como una prueba fallida. El botón de fusionar debe quedar bloqueado.
