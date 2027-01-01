@@ -11,6 +11,7 @@ Para un cliente nuevo no se toca código: se da de alta el negocio y se cambian 
 | Condiciones del programa | `/negocio/marca` | 1000 caracteres, admite saltos de línea |
 | Responsable, domicilio y correo de privacidad | `/negocio/marca` | Son públicos. Si faltan, el aviso lo dice |
 | Logotipo | `/negocio/programa` | JPG, PNG o WebP de hasta 2 MB. Para Google Wallet, PNG cuadrado de 660×660 o más |
+| Logotipo ancho, portada y dibujo del sello | `/negocio/programa` | Opcionales. 1280×400 y 1032×812; la app los ajusta. El dibujo se elige de una lista |
 | Colores (fondo, acento y texto) | `/negocio/programa` | Texto y fondo con contraste 4.5:1; acento y fondo con 3:1. Si no, no se guarda |
 | Sellos necesarios y recompensa | `/negocio/programa` | 1 a 50 sellos; 160 caracteres. Cada cambio crea una versión nueva |
 | Qué compras suman sello | `/negocio/programa` | 280 caracteres. Lo ven el cliente y el personal antes de sumar |
@@ -18,7 +19,7 @@ Para un cliente nuevo no se toca código: se da de alta el negocio y se cambian 
 | Sellos por visita, espera y visitas al día | `/negocio/programa` | 1 a 5 sellos; 0 a 1440 minutos; 1 a 20 visitas |
 | Personal, roles y sucursales | `/negocio/equipo` | |
 
-Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y textos se aplican en `/c/<slug>`, la tarjeta, el acceso y Google Wallet (nombre, programa, color y logotipo).
+Los textos son texto plano: no se acepta HTML, CSS ni JavaScript. Los colores y textos se aplican en `/c/<slug>`, la tarjeta, el acceso y Google Wallet (nombre, programa, color, logotipos y portada).
 
 ## Poner en marcha un negocio
 

@@ -135,6 +135,7 @@ const MATRIX: Record<string, [Prepare, string, string]> = {
   get_billing_status: [async () => () => db.rpc(owner, "get_billing_status", [IDS.business, "2026-12-31", "2026-12-31"]), YES, YES],
   authorize_billing: [async () => { await db.rpc(owner, "accept_platform_terms", [IDS.business, "2026-12-31", "2026-12-31"]); return () => db.rpc(owner, "authorize_billing", [IDS.business, "checkout", "2026-12-31", "2026-12-31"]); }, YES, YES],
   set_business_card_theme: [async () => () => db.rpc(owner, "set_business_card_theme", [IDS.business, "#172b4d", "#f6bb54", "#ffffff", null]), NO, NO],
+  set_business_card_design: [async () => () => db.rpc(owner, "set_business_card_design", [IDS.business, "#172b4d", "#f6bb54", "#ffffff", "check", "{}"]), NO, NO],
   "set_customer_enrollment (abrir)": [async () => { await db.admin("update public.businesses set privacy_responsible = 'Ana Ruiz', privacy_address = 'Calle 1', privacy_email = 'datos@correo.test' where id = $1", [IDS.business]); return () => db.rpc(owner, "set_customer_enrollment", [IDS.business, true, true]); }, NO, NO],
   "set_customer_enrollment (cerrar)": [async () => async () => { const r = await db.rpc(owner, "set_customer_enrollment", [IDS.business, false]); await db.admin("update public.businesses set customer_enrollment_open = true where id = $1", [IDS.business]); return r; }, YES, YES],
   business_summary: [async () => () => db.rpc(owner, "business_summary", [IDS.business]), YES, YES],
@@ -172,8 +173,8 @@ describe("matriz de funciones por estado", () => {
     const covered = new Set(Object.keys(MATRIX).map((k) => k.split(" ")[0]));
     // Lecturas de la propia sesión, o acciones del panel que no dependen del estado del negocio.
     const exempt = ["claim_staff_invitations", "get_my_account_status", "get_my_birthday_offer", "get_my_signup_eligibility", "get_platform_context", "get_public_business", "get_signup_status",
-      "get_staff_context", "list_birthday_customers", "platform_authorize_billing_sync", "platform_authorize_mfa_reset", "platform_billing_overview", "platform_change_slug", "platform_clear_demo", "platform_create_business", "platform_list_business_access", "platform_list_businesses", "platform_reissue_owner_invitation",
-      "platform_resolve_billing_notice", "platform_revoke_owner_invitation", "platform_set_signups", "platform_set_subscription", "signup_create_business"];
+      "get_staff_context", "list_birthday_customers", "platform_audit_log", "platform_authorize_billing_sync", "platform_authorize_mfa_reset", "platform_billing_overview", "platform_change_slug", "platform_clear_demo", "platform_create_business", "platform_home", "platform_list_business_access", "platform_list_businesses", "platform_reissue_owner_invitation",
+      "platform_resolve_billing_notice", "platform_revoke_owner_invitation", "platform_search_businesses", "platform_service_status", "platform_set_signups", "platform_set_subscription", "signup_create_business"];
     expect(rows.map((r) => r.name).filter((n) => !covered.has(n)).sort()).toEqual(exempt);
   });
 

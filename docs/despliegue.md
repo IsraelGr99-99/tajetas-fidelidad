@@ -119,7 +119,7 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
   2. Respalda y aplícala con poco uso. No cambia filas de negocios, tarjetas ni movimientos: **todos los negocios existentes quedan en cortesía**, sin vencimiento. Si alguna función no tiene la forma esperada, se detiene sin cambiar nada.
   3. Comprueba: `select status, count(*) from private.subscriptions group by 1;` muestra solo `courtesy`, con el total de negocios, y `select signups_open from private.platform_settings;` devuelve `f`.
   4. Publica la app. Con la app anterior solo deja de funcionar `/negocio/nuevo`, que ya no existe en la nueva.
-  5. El registro sigue cerrado. Antes de abrirlo en `/plataforma`: textos legales definitivos en `/terminos` y `/privacidad` (y sus versiones en `src/domain/business/onboarding.ts`), CAPTCHA activo, `TRUSTED_IP_HEADER` y límites de correo suficientes. Las plantillas *Confirm sign up* y *Magic link* de Supabase deben incluir `{{ .Token }}`: la primera llega a quien se registra por primera vez.
+  5. El registro sigue cerrado. Antes de abrirlo en `/plataforma/servicio`: textos legales definitivos en `/terminos` y `/privacidad` (y sus versiones en `src/domain/business/onboarding.ts`), CAPTCHA activo, `TRUSTED_IP_HEADER` y límites de correo suficientes. Las plantillas *Confirm sign up* y *Magic link* de Supabase deben incluir `{{ .Token }}`: la primera llega a quien se registra por primera vez.
   6. **Los negocios que des de alta desde el panel empiezan con 14 días de prueba**, contados desde que los creas. Mientras no haya cobro, da cortesía a los que ya acordaste.
 
   Se comprobó en Supabase local, con el mismo recorrido de sellos, canje y reverso: la app nueva sin la migración funciona y muestra el registro cerrado, y la app anterior con la migración aplicada también funciona.
@@ -136,7 +136,7 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
 - **Cobro (`20270105100000_cobro.sql`, ADR-044):** orden **primero la migración y después la app**. Necesita `20270104100000`.
   1. Respalda y aplica solo este archivo, en una transacción; regístralo con `supabase migration repair --status applied 20270105100000`. No cambia el estado de ningún negocio.
   2. Comprueba: `select count(*) from private.billing_accounts;` devuelve 0.
-  3. Publica la app **sin** variables de Stripe. `/negocio/suscripcion` dice «Aún no disponible» y `/plataforma`, «Cobro: sin configurar».
+  3. Publica la app **sin** variables de Stripe. `/negocio/suscripcion` dice «Aún no disponible» y `/plataforma/servicio`, «Cobro: sin configurar».
   4. Conecta Stripe según `docs/cobros.md`, primero en un entorno de prueba aparte.
   5. Programa la conciliación (`docs/cobros.md`, sección 4).
 
@@ -158,14 +158,18 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
   El aviso de privacidad cambió de versión. Los cumpleaños ya guardados no se muestran al personal hasta que cada cliente acepte el texto nuevo en su tarjeta.
 
   **Para volver atrás:** publica la app anterior; la migración se queda. No borres `private.mfa_resets`: es la constancia de cada recuperación. No restaures la versión anterior de `private.mfa_satisfied()`: volvería a aceptar sesiones cerradas.
+- **Etapa 4 (ADR-046, 047 y 048):** `20270107100000_diseno_tarjeta.sql`, `20270108100000_panel_saas.sql` y `20270109100000_wallet_negocio.sql`, en ese orden. **Primero las migraciones y después la app**: la app nueva no funciona sin las columnas de diseño.
+  1. Necesitan `20270106100000`. No borran nada ni cambian datos. `supabase db push` aplica **todas** las pendientes, incluida la destructiva `20270103110000`: mientras no esté autorizada, aplica cada archivo por separado, en una transacción, y regístralo con `supabase migration repair --status applied <versión>`.
+  2. La app anterior sigue funcionando con las tres aplicadas.
+  3. Google Wallet no aparece hasta configurarlo (`docs/google-wallet.md`). Si ya usabas `GOOGLE_WALLET_MODE=demo`, anota en `GOOGLE_WALLET_TEST_BUSINESSES` los negocios que lo prueban, o deja de ofrecerse.
+  4. El resumen de cobro y el interruptor de registro ahora están en `/plataforma/servicio`.
+  - **Para volver atrás:** publica la app anterior; las migraciones se quedan.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
 - **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo con un negocio neutro y su programa; `db push` no ejecuta el seed. No uses `db reset` remoto ni sustituyas datos existentes.
 
-## 5. Google Wallet para tus amigos
-- En modo `demo`, agrega cada cuenta de Google que vaya a probar en **Google Pay & Wallet Console → Google Wallet API → Test accounts**.
-- El enlace del pase abrirá `https://loyalty.iautomexa.com/c/<slug>/tarjeta`.
-- Para que cualquiera pueda guardarlo: *Request publishing access* y luego `GOOGLE_WALLET_MODE=public`.
+## 5. Google Wallet
+Los pasos completos están en `docs/google-wallet.md`: cuenta de emisor, llave, cuentas de prueba, publicación y la tarea programada que llama a `/api/wallet/sincronizar` cada 10 minutos.
 
 ## 6. Verificación después de publicar
 - [ ] Solo hay acceso por invitación a la consola; ninguna contraseña de owner/admin se comparte con prospectos. La portada pública deja claro qué funciones aún no están integradas.

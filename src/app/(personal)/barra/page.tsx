@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { can } from "@/domain/staff/permissions";
 import { NO_ACCESS_PATH } from "@/domain/staff/routes";
+import { DEFAULT_CARD_THEME } from "@/domain/loyalty/branding";
+import { readBusinessProfile } from "@/lib/customer/business";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireStaffWithBranch } from "@/lib/staff/session";
 import { Notice } from "@/components/staff/OperationParts";
 import { BarFlow } from "./BarFlow";
@@ -25,5 +28,8 @@ export default async function BarPage() {
       </div>
     );
   }
-  return <BarFlow branchName={activeBranch.name} />;
+  // Solo es apariencia: si no se puede leer, se trabaja igual con los colores neutros.
+  const supabase = await createSupabaseServerClient();
+  const profile = supabase ? await readBusinessProfile(supabase, membership.business_id).catch(() => null) : null;
+  return <BarFlow branchName={activeBranch.name} theme={profile?.theme ?? { ...DEFAULT_CARD_THEME, businessName: membership.business_name }} />;
 }

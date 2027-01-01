@@ -1,12 +1,15 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CardQr } from "@/components/customer/CardQr";
 import { BirthdayOfferPreferences } from "@/components/customer/BirthdayOfferPreferences";
 import { AccountControls } from "@/components/customer/DeleteAccount";
 import { WalletSection } from "@/components/customer/WalletSection";
+import { BrandMark } from "@/components/loyalty/BrandMark";
 import { PassportCard } from "@/components/loyalty/PassportCard";
 import { PendingRewards, RewardTerms } from "@/components/loyalty/PendingRewards";
 import { describeHistoryEntry } from "@/domain/customer/card";
+import { isAppleMobile } from "@/domain/wallet/device";
 import { customerPaths } from "@/domain/customer/business-route";
 import { countOf, describeBalance, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
 import { formatDateTime } from "@/lib/format";
@@ -25,7 +28,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
   const { card, customer, campaign, history, program, pending_rewards: pendingRewards } = session.card;
   // Lo ya ganado conserva el texto de su versión; la regla vigente solo describe lo que viene.
   const nextReward = card.rewards_balance > 0 ? (pendingRewards[0]?.description ?? null) : null;
-  const wallet = await walletStatusForCard(card.id);
+  const wallet = await walletStatusForCard(card.id, businessSlug);
   const supabase = await createSupabaseServerClient();
   const birthdayResult = await supabase?.rpc("get_my_birthday_offer", { p_business_slug: businessSlug });
   const birthday = birthdayResult?.data?.ok ? birthdayResult.data : null;
@@ -37,7 +40,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
       <header className="border-b border-slate-200 bg-white/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-4">
         <Link href={paths.home} aria-label={`${theme.businessName}, ir al inicio`} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-3 focus-visible:outline-blue-500">
-          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-lg font-black" style={{ backgroundColor: theme.background, color: theme.text, borderColor: `${theme.text}33` }}>{theme.businessName.slice(0, 1)}</span>
+          <BrandMark theme={theme} />
           <span className="min-w-0"><span className="block break-words text-sm font-bold text-slate-900">{theme.businessName}</span><span className="block text-xs text-slate-600">Tarjeta de fidelidad</span></span>
         </Link>
         <form action={customerSignOutAction.bind(null, businessSlug)}>
@@ -95,7 +98,7 @@ export async function MyCardView({ businessSlug, searchParams }: { businessSlug:
           <p className="rounded-2xl bg-papel p-5 text-tabaco">El programa de fidelidad está en pausa. Tus sellos siguen guardados.</p>
         )}
 
-        <WalletSection {...wallet} businessSlug={businessSlug} />
+        {wallet.offered || wallet.hasGooglePass ? <WalletSection {...wallet} apple={isAppleMobile((await headers()).get("user-agent"))} businessSlug={businessSlug} /> : null}
 
         {birthday ? <BirthdayOfferPreferences optedIn={Boolean(birthday.opted_in)} needsRenewal={birthday.needs_renewal === true} month={birthday.month ?? null} day={birthday.day ?? null} businessSlug={businessSlug} />
           : <p className="rounded-2xl bg-papel p-5 text-sm text-tabaco/75">Las preferencias de cumpleaños no están disponibles en este momento.</p>}

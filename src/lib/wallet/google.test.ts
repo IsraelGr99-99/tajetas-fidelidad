@@ -1,96 +1,71 @@
-import { createVerify, generateKeyPairSync } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
+import type { WalletConfig } from "@/domain/wallet/config";
 
 vi.mock("server-only", () => ({}));
-const { buildLoyaltyClass, buildLoyaltyObject, saveUrl, signJwt } = await import("./google");
+const { buildLoyaltyClass, buildLoyaltyObject, shortText } = await import("./google");
 
-// Llave de prueba generada al momento (nunca una credencial real).
-const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-
-const config = {
-  issuerId: "3388000000000000000",
-  serviceAccount: { client_email: "wallet@proyecto.iam.gserviceaccount.com", private_key: pem, token_uri: "https://oauth2.googleapis.com/token" },
-  mode: "demo" as const,
-  appUrl: "https://fidelidad-demo.iautomexa.com",
-  logoUrl: "https://example.supabase.co/storage/v1/object/public/marca/logo.png",
-  supabaseUrl: "https://example.supabase.co",
+const config: WalletConfig = {
+  issuerId: "3388000000000000000", clientEmail: "wallet@proyecto.test", privateKey: "", mode: "demo", appUrl: "https://loyalty.test",
+  supabaseUrl: "https://example.supabase.co", logoUrl: "https://example.supabase.co/logo.png", tokenUrl: "", apiUrl: "", saveUrl: "", simulated: false, onlyBusinesses: null,
 };
-
+const business = {
+  business_slug: "estudio-uno", business_name: "Estudio Uno", program_name: "Tarjeta de sellos", background_color: "#0b3d2e", logo_path: null as string | null,
+  stamps_required: 9, reward_description: "Una recompensa de cortesía", program: "open" as const,
+};
 const card = {
-  card_id: "c1",
-  public_serial: "0123456789abcdef0123456789abcdef",
-  version: 3,
-  stamps_balance: 4,
-  rewards_balance: 1,
-  display_name: "Lucía",
-  customer_active: true,
-  business_slug: "estudio-uno",
-  business_name: "Estudio Uno",
-  program_name: "Tarjeta de sellos",
-  background_color: "#0b3d2e",
-  logo_path: null as string | null,
-  stamps_required: 9,
-  reward_description: "Una recompensa de cortesía",
+  public_serial: "0123456789abcdef0123456789abcdef", version: 3, stamps_balance: 4, rewards_balance: 1, display_name: "Lucía" as string | null, customer_active: true, stamps_required: 9,
 };
+const ids = { objectId: "3388.tarjeta-x", classId: "3388.negocio-x" };
+const STORAGE = "https://example.supabase.co/storage/v1/object/public/business-logos/";
 
-describe("Google Wallet", () => {
-  test("el JWT está firmado con RS256 y se verifica con la llave pública", () => {
-    const jwt = signJwt({ hello: "mundo" }, pem);
-    const [h, p, s] = jwt.split(".");
-    expect(JSON.parse(Buffer.from(h, "base64url").toString())).toEqual({ alg: "RS256", typ: "JWT" });
-    const verifier = createVerify("RSA-SHA256");
-    verifier.update(`${h}.${p}`);
-    expect(verifier.verify(publicKey, Buffer.from(s, "base64url"))).toBe(true);
+describe("clase del negocio", () => {
+  test("lleva marca, regla y enlace: lo que cambia para todos a la vez", () => {
+    const k = buildLoyaltyClass(config, "3388.negocio-x", business);
+    expect(k).toMatchObject({
+      id: "3388.negocio-x", issuerName: "Estudio Uno", programName: "Tarjeta de sellos", hexBackgroundColor: "#0b3d2e", reviewStatus: "UNDER_REVIEW",
+      programLogo: { sourceUri: { uri: config.logoUrl } }, wideProgramLogo: null, heroImage: null,
+      linksModuleData: { uris: [{ uri: "https://loyalty.test/c/estudio-uno/tarjeta" }] },
+    });
+    expect(k.textModulesData[0]).toMatchObject({ id: "regla", body: "Al juntar 9 sellos: Una recompensa de cortesía." });
   });
 
-  test("el enlace de guardado referencia solo el id del objeto", () => {
-    const url = saveUrl(config, "3388000000000000000.tarjeta-x");
-    expect(url.startsWith("https://pay.google.com/gp/v/save/")).toBe(true);
-    const payload = JSON.parse(Buffer.from(url.split("/").pop()!.split(".")[1], "base64url").toString());
-    expect(payload).toMatchObject({
-      aud: "google",
-      typ: "savetowallet",
-      iss: config.serviceAccount.client_email,
-      origins: [config.appUrl],
-      payload: { loyaltyObjects: [{ id: "3388000000000000000.tarjeta-x" }] },
+  test("imágenes opcionales del diseño, siempre por HTTPS", () => {
+    const withImages = { ...business, logo_path: "n/logo.png", wide_logo_path: "n/ancho.png", cover_path: "n/portada.png" };
+    expect(buildLoyaltyClass(config, "x", withImages)).toMatchObject({
+      programLogo: { sourceUri: { uri: `${STORAGE}n/logo.png` } }, wideProgramLogo: { sourceUri: { uri: `${STORAGE}n/ancho.png` } }, heroImage: { sourceUri: { uri: `${STORAGE}n/portada.png` } },
     });
+    expect(() => buildLoyaltyClass({ ...config, supabaseUrl: "http://127.0.0.1:1" }, "x", withImages)).toThrow(/HTTPS/);
+    expect(() => buildLoyaltyClass({ ...config, logoUrl: null }, "x", business)).toThrow(/logotipo/);
   });
 
-  test("el objeto no lleva contacto ni código escaneable y muestra el progreso", () => {
-    const obj = buildLoyaltyObject(config, card);
-    expect(obj).toMatchObject({
-      id: "3388000000000000000.tarjeta-0123456789abcdef0123456789abcdef",
-      classId: "3388000000000000000.estudio-uno-fidelidad",
-      state: "ACTIVE",
-      accountId: "01234567",
-      accountName: "Lucía",
-      loyaltyPoints: { label: "Sellos", balance: { string: "4 de 9" } },
-      secondaryLoyaltyPoints: { label: "Recompensas", balance: { int: 1 } },
-    });
-    expect(obj).not.toHaveProperty("barcode");
-    expect(obj.linksModuleData.uris[0].uri).toBe("https://fidelidad-demo.iautomexa.com/c/estudio-uno/tarjeta");
-    expect(buildLoyaltyObject(config, { ...card, customer_active: false }).state).toBe("INACTIVE");
+  test("negocio cerrado o en solo canje: el pase no promete sellos", () => {
+    for (const program of ["closed", "redeem_only"] as const) expect(buildLoyaltyClass(config, "x", { ...business, program }).textModulesData[0].body).toMatch(/no está sumando sellos/);
+  });
+
+  test("textos largos: 20 caracteres, sin partir un emoji", () => {
+    expect([...shortText("Panadería y Pastelería La Esperanza")]).toHaveLength(20);
+    expect(shortText("🍞".repeat(25))).toBe(`${"🍞".repeat(19)}…`);
+  });
+});
+
+describe("objeto de la tarjeta", () => {
+  test("muestra el progreso, sin contacto ni código escaneable", () => {
+    const o = buildLoyaltyObject(ids, card);
+    expect(o).toMatchObject({ state: "ACTIVE", accountId: "01234567", accountName: "Lucía", loyaltyPoints: { balance: { string: "4 de 9" } }, secondaryLoyaltyPoints: { balance: { int: 1 } } });
+    expect(o).not.toHaveProperty("barcode");
+    expect(buildLoyaltyObject(ids, { ...card, stamps_balance: 10, stamps_required: 12 }).loyaltyPoints.balance.string).toBe("10/12");
+  });
+
+  test("un correo o teléfono escrito como nombre no sale de Loyalty; en una baja, tampoco el nombre", () => {
+    for (const display_name of ["ana@correo.test", "222 123 4567", "Ana 2221234567", "", null]) expect(buildLoyaltyObject(ids, { ...card, display_name }).accountName).toBe("Cliente");
+    expect(buildLoyaltyObject(ids, { ...card, display_name: "Ana 2" }).accountName).toBe("Ana 2");
+    expect(buildLoyaltyObject(ids, { ...card, customer_active: false, pending_rewards: [{ reward_description: "Pan" }] })).toMatchObject({ state: "INACTIVE", accountName: "Cliente", textModulesData: [] });
   });
 
   test("lo ya ganado conserva su texto aunque el negocio cambie la regla", () => {
     const pending = ["Vieja", "Intermedia", "Tercera"].map((reward_description) => ({ reward_description }));
-    const modules = buildLoyaltyObject(config, { ...card, rewards_balance: 5, pending_rewards: pending }).textModulesData;
-    expect(modules[0]).toMatchObject({ id: "por-canjear", body: "1. Vieja\n2. Intermedia\n3. Tercera\nY 2 más." });
-    expect(modules[1]).toMatchObject({ id: "regla", header: "Tu próxima recompensa", body: "Al juntar 9 sellos: Una recompensa de cortesía." });
-    expect(buildLoyaltyObject(config, { ...card, rewards_balance: 0, pending_rewards: [] }).textModulesData.map((m) => m.id)).toEqual(["regla", "como-usar"]);
-  });
-
-  test("la clase lleva la marca del negocio: programa, color y logotipo", () => {
-    expect(buildLoyaltyClass(config, card)).toMatchObject({
-      reviewStatus: "UNDER_REVIEW", hexBackgroundColor: "#0b3d2e", issuerName: "Estudio Uno", programName: "Tarjeta de sellos",
-      programLogo: { sourceUri: { uri: config.logoUrl } },
-    });
-    expect(buildLoyaltyClass({ ...config, logoUrl: null }, { ...card, logo_path: "negocio/logo.png" }).programLogo.sourceUri.uri)
-      .toBe("https://example.supabase.co/storage/v1/object/public/business-logos/negocio/logo.png");
-  });
-
-  test("la clase exige logotipo público", () => {
-    expect(() => buildLoyaltyClass({ ...config, logoUrl: null }, card)).toThrow(/LOGO_URL/);
+    expect(buildLoyaltyObject(ids, { ...card, rewards_balance: 5, pending_rewards: pending }).textModulesData).toEqual([
+      { id: "por-canjear", header: "Por canjear", body: "1. Vieja\n2. Intermedia\n3. Tercera\nY 2 más." },
+    ]);
   });
 });

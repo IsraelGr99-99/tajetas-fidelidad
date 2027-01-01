@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type QrResult, issueQrAction } from "@/app/tarjeta/actions";
 import { PassportCard } from "@/components/loyalty/PassportCard";
 import { browserPage, createPollMemory, startCardPoller } from "@/domain/customer/card-polling";
 import { type CardStatus, describeCardChange } from "@/domain/customer/card-status";
 import { type ProgramState, customerNotice } from "@/domain/subscription/subscription";
-import type { CardTheme } from "@/domain/loyalty/branding";
+import { type CardTheme, readableTextOn } from "@/domain/loyalty/branding";
 
 type Purpose = "identify" | "redeem";
 type View =
@@ -174,20 +174,24 @@ export function CardQr({
   const notice = customerNotice(program, rewardsAvailable);
   const isRedeem = (view.state === "ready" || view.state === "loading" || view.state === "scanned") && view.purpose === "redeem";
 
+  // Los colores del negocio cumplen AA entre sí, así que aquí el texto nunca se atenúa. El canje se ve distinto a propósito.
+  const colors = isRedeem ? { background: "var(--color-arcilla-texto)", color: "var(--color-crema)" } : { background: theme.background, color: theme.text };
+  const main = isRedeem ? undefined : { backgroundColor: theme.secondary, color: readableTextOn(theme.secondary) };
   return (
     <section
       aria-labelledby="qr-titulo"
-      className={`relative rounded-[2rem] p-4 text-crema transition-colors duration-500 sm:p-8 ${isRedeem ? "bg-arcilla-texto" : "bg-tabaco"}`}
+      className="relative rounded-[2rem] p-4 transition-colors duration-500 sm:p-8 [&_:focus-visible]:outline-current"
+      style={{ ...colors, boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent)" }}
     >
       {/* Muescas de pase de abordar */}
-      <span aria-hidden="true" className="absolute -left-3 top-24 h-6 w-6 rounded-full bg-crema" />
-      <span aria-hidden="true" className="absolute -right-3 top-24 h-6 w-6 rounded-full bg-crema" />
+      <span aria-hidden="true" className="absolute -left-3 top-24 h-6 w-6 rounded-full bg-[#f3f6fb]" />
+      <span aria-hidden="true" className="absolute -right-3 top-24 h-6 w-6 rounded-full bg-[#f3f6fb]" />
       <div className="flex items-center justify-between gap-3">
         <h2 id="qr-titulo" className="text-xl sm:text-2xl">
           {isRedeem ? "Código para canjear" : notice ? "Tu tarjeta" : "Muestra este código al pagar"}
         </h2>
         {view.state === "ready" ? (
-          <span className="shrink-0 rounded-full bg-crema/10 px-3 py-1 text-xs font-semibold tabular-nums" aria-live="off">
+          <span className="shrink-0 rounded-full border border-current px-3 py-1 text-xs font-semibold tabular-nums" aria-live="off">
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </span>
         ) : null}
@@ -210,15 +214,15 @@ export function CardQr({
               </span>
             )}
           </div>
-          <p className="mt-4 text-center text-sm text-crema/80">
+          <p className="mt-4 text-center text-sm">
             {isRedeem ? "Muéstralo cuando vayas a recibir tu recompensa." : "Cambia cada 2 minutos y solo sirve una vez."}
           </p>
           {isRedeem ? (
-            <button type="button" onClick={goHome} className="mx-auto mt-3 block text-sm text-crema/85 underline underline-offset-4">
+            <button type="button" onClick={goHome} className="mx-auto mt-3 block min-h-11 px-3 text-sm underline underline-offset-4">
               {program === "open" ? "Volver al código normal" : "Volver"}
             </button>
           ) : rewardsAvailable > 0 ? (
-            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} className="btn btn-primario mt-5 w-full">
+            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} style={main} className="btn btn-primario mt-5 w-full">
               Canjear mi recompensa
             </button>
           ) : null}
@@ -226,9 +230,9 @@ export function CardQr({
       ) : null}
 
       {view.state === "scanned" ? (
-        <div role="status" className="mt-5 rounded-3xl bg-crema/10 p-6 text-center">
+        <div role="status" className="mt-5 rounded-3xl border border-current p-6 text-center">
           <p className="font-display text-2xl">Código escaneado</p>
-          <p className="mt-2 text-crema/80">{view.purpose === "redeem" ? "El personal está preparando tu recompensa…" : "El personal está registrando tu visita…"}</p>
+          <p className="mt-2">{view.purpose === "redeem" ? "El personal está preparando tu recompensa…" : "El personal está registrando tu visita…"}</p>
           <button type="button" onClick={goHome} className="mt-3 min-h-11 px-3 text-sm underline underline-offset-4">
             ¿No se registró? Mostrar un código nuevo
           </button>
@@ -236,40 +240,26 @@ export function CardQr({
       ) : null}
 
       {view.state === "celebrate" ? (
-        <div role="status" className="mt-5 space-y-4">
-          <div className="text-center">
-            <p className="font-display text-3xl text-mostaza">{view.message}</p>
-            <p className="mt-1 text-crema/85">{view.detail}</p>
-          </div>
-          <PassportCard
-            theme={theme}
-            program={program}
-            stampsBalance={view.after}
-            stampsRequired={view.required}
-            rewardsAvailable={view.rewards}
-            rewardDescription={view.nextReward ?? "Tu recompensa"}
-            highlightFrom={view.after > view.before ? view.before : view.after}
-            highlightReward={view.reward}
-          />
-          <button type="button" onClick={goHome} className="btn btn-primario w-full">
+        <Celebration view={view} theme={theme} program={program}>
+          <button type="button" onClick={goHome} style={main} className="btn btn-primario w-full">
             Listo
           </button>
-        </div>
+        </Celebration>
       ) : null}
 
       {view.state === "confirm_redeem" ? (
-        <div role="group" aria-labelledby="confirmar-canje" className="mt-5 rounded-2xl bg-crema/10 p-5">
+        <div role="group" aria-labelledby="confirmar-canje" className="mt-5 rounded-2xl border border-current p-5">
           <p id="confirmar-canje" className="font-semibold">
             ¿Canjear 1 recompensa ahora?
           </p>
           {nextReward ? <p className="mt-2 break-words font-display text-xl">{nextReward}</p> : null}
-          {rewardsAvailable > 1 ? <p className="mt-1 text-sm leading-6 text-crema/80">Es la primera que ganaste. Las demás se quedan en tu tarjeta.</p> : null}
-          <p className="mt-2 text-sm leading-6 text-crema/80">Se genera un código de canje. Muéstralo al personal al recibir tu recompensa.</p>
+          {rewardsAvailable > 1 ? <p className="mt-1 text-sm leading-6">Es la primera que ganaste. Las demás se quedan en tu tarjeta.</p> : null}
+          <p className="mt-2 text-sm leading-6">Se genera un código de canje. Muéstralo al personal al recibir tu recompensa.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => request("redeem")} className="btn btn-primario">
+            <button type="button" onClick={() => request("redeem")} style={main} className="btn btn-primario">
               Sí, canjear
             </button>
-            <button type="button" onClick={goHome} className="btn btn-contorno">
+            <button type="button" onClick={goHome} className="btn border border-current">
               Ahora no
             </button>
           </div>
@@ -279,9 +269,9 @@ export function CardQr({
       {view.state === "resting" && notice ? (
         <div className="mt-5">
           <p className="font-semibold">{notice.title}</p>
-          <p className="mt-1 leading-7 text-crema/80">{notice.detail}</p>
+          <p className="mt-1 leading-7">{notice.detail}</p>
           {program === "redeem_only" && rewardsAvailable > 0 ? (
-            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} className="btn btn-primario mt-5 w-full">
+            <button type="button" onClick={() => setView({ state: "confirm_redeem" })} style={main} className="btn btn-primario mt-5 w-full">
               Canjear mi recompensa
             </button>
           ) : null}
@@ -290,8 +280,8 @@ export function CardQr({
 
       {view.state === "paused" ? (
         <div className="mt-5 text-center">
-          <p className="leading-7 text-crema/80">Pausamos el código para cuidar tu tarjeta.</p>
-          <button type="button" onClick={() => request(view.purpose)} className="btn btn-primario mt-4 w-full">
+          <p className="leading-7">Pausamos el código para cuidar tu tarjeta.</p>
+          <button type="button" onClick={() => request(view.purpose)} style={main} className="btn btn-primario mt-4 w-full">
             Mostrar código
           </button>
         </div>
@@ -302,11 +292,37 @@ export function CardQr({
           <p role="alert" className="rounded-xl bg-crema px-4 py-3 text-sm text-alerta">
             {view.message}
           </p>
-          <button type="button" onClick={goHome} className="btn btn-contorno mt-4 w-full">
+          <button type="button" onClick={goHome} className="btn border border-current mt-4 w-full">
             Reintentar
           </button>
         </div>
       ) : null}
     </section>
+  );
+}
+
+type CelebrateView = Extract<View, { state: "celebrate" }>;
+
+/** El sello recién puesto. Sin la portada: el avance debe verse sin desplazarse. */
+export function Celebration({ view, theme, program, children }: { view: Omit<CelebrateView, "state">; theme: CardTheme; program: ComponentProps<typeof PassportCard>["program"]; children: ReactNode }) {
+  return (
+    <div role="status" className="mt-5 space-y-4">
+      <div className="text-center">
+        <p className="font-display text-3xl">{view.message}</p>
+        <p className="mt-1">{view.detail}</p>
+      </div>
+      <PassportCard
+        theme={theme}
+        hideCover
+        program={program}
+        stampsBalance={view.after}
+        stampsRequired={view.required}
+        rewardsAvailable={view.rewards}
+        rewardDescription={view.nextReward ?? "Tu recompensa"}
+        highlightFrom={view.after > view.before ? view.before : view.after}
+        highlightReward={view.reward}
+      />
+      {children}
+    </div>
   );
 }

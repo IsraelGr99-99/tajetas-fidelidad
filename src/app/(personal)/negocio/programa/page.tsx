@@ -8,7 +8,9 @@ import { isFirstRule, missingProgramData } from "@/domain/loyalty/campaign";
 import { countOf, describeStampRule, stampsText } from "@/domain/loyalty/stamps";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { isPaused } from "@/domain/subscription/subscription";
-import { readBusinessProfile } from "@/lib/customer/business";
+import { EMPTY_BRAND } from "@/domain/customer/business-profile";
+import { businessQr } from "@/lib/business-qr";
+import { readBusinessProfile, readPublicBusiness } from "@/lib/customer/business";
 import { formatDateTime } from "@/lib/format";
 import { requireCapability } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -40,7 +42,12 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
   const requestedPage = typeof rawPage === "string" && /^[1-9]\d{0,3}$/.test(rawPage) ? Number(rawPage) : 1;
   const { membership } = await requireCapability("manage_campaigns");
   const supabase = await createSupabaseServerClient();
-  const profile = supabase ? await readBusinessProfile(supabase, membership.business_id).catch(() => null) : null;
+  // La regla y los textos publicados: la vista previa enseña lo que ya ve el cliente.
+  const [profile, published, qr] = await Promise.all([
+    supabase ? readBusinessProfile(supabase, membership.business_id).catch(() => null) : null,
+    supabase ? readPublicBusiness(supabase, membership.business_slug).catch(() => null) : null,
+    businessQr(membership.business_slug),
+  ]);
   const theme = profile?.theme ?? { ...DEFAULT_CARD_THEME, businessName: membership.business_name };
   const campaign = await supabase?.from("campaigns").select("id, name").eq("business_id", membership.business_id).eq("is_active", true).maybeSingle();
   const versions = campaign?.data
@@ -77,9 +84,9 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
         {membership.role === "owner" ? <Link href="/negocio/suscripcion" className="inline-flex min-h-11 items-center font-semibold text-blue-700 underline underline-offset-4">Ver mi suscripción</Link> : null}
       </Notice></div> : null}
 
-      <SectionNav label="Secciones del programa" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-programa", label: "Cambiar regla" }, { href: "#historial-programa", label: "Historial" }]} />
+      <SectionNav label="Secciones del programa" stickyFrom="xl" items={[{ href: "#diseno-tarjeta", label: "Diseño de tarjeta" }, { href: "#vigente", label: "Regla actual" }, { href: "#editar-programa", label: "Cambiar regla" }, { href: "#historial-programa", label: "Historial" }]} />
 
-      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="No pudimos abrir el diseño de tu tarjeta. Actualiza la página; si sigue igual, escríbenos." /> : <CardThemeForm initial={theme} locked={paused} />}</div>
+      <div id="diseno-tarjeta" className="scroll-mt-24">{supabase && !profile ? <Notice tone="error" title="No pudimos abrir el diseño de tu tarjeta. Actualiza la página; si sigue igual, escríbenos." /> : <CardThemeForm initial={theme} context={{ rule: published?.rule ?? null, brand: profile?.brand ?? EMPTY_BRAND, qr: { svg: qr.svg, url: qr.url } }} locked={paused} />}</div>
 
       {!current ? (
         <Notice tone="error" title="No hay un programa activo." />

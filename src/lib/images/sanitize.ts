@@ -1,5 +1,6 @@
 import "server-only";
 import type { Sharp, SharpOptions } from "sharp";
+import { COVER, type CardImage, WIDE_LOGO } from "./sizes";
 
 /**
  * Convierte bytes no confiables en una imagen REHECHA (H-14, ADR-037).
@@ -55,15 +56,19 @@ async function loadSharp() {
   }
 }
 
-/** Logotipo cuadrado en PNG, sin deformar y con transparencia. */
-function encode(pipeline: Sharp): Sharp {
-  return pipeline
-    .ensureAlpha()
-    .resize(LOGO_SIZE, LOGO_SIZE, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png({ compressionLevel: 9 });
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
+
+/** PNG sin deformar. Los logotipos caben completos y con transparencia; la portada se recorta al centro. */
+async function encode(pipeline: Sharp, kind: CardImage): Promise<Buffer> {
+  // Con paleta de 256 colores una foto pesa cerca de la cuarta parte y nunca llega al límite del bucket: un byte por píxel.
+  if (kind === "cover") return pipeline.flatten({ background: "#ffffff" }).resize({ ...COVER, fit: "cover" }).png({ palette: true, effort: 7 }).toBuffer();
+  const size = kind === "wide_logo" ? WIDE_LOGO : { width: LOGO_SIZE, height: LOGO_SIZE };
+  const resized = pipeline.ensureAlpha().resize({ ...size, fit: "contain", background: CLEAR });
+  const output = await resized.clone().png({ compressionLevel: 9 }).toBuffer();
+  return output.length <= MAX_IMAGE_BYTES ? output : resized.clone().png({ palette: true, effort: 7 }).toBuffer();
 }
 
-export async function sanitizeImage(bytes: Uint8Array, declaredType: string): Promise<SanitizeResult> {
+export async function sanitizeImage(bytes: Uint8Array, declaredType: string, kind: CardImage = "logo"): Promise<SanitizeResult> {
   if (bytes.length > MAX_IMAGE_BYTES) return { ok: false, reason: "too_large" };
   const format = sniffFormat(bytes);
   if (!format) return { ok: false, reason: "unsupported" };
@@ -83,7 +88,7 @@ export async function sanitizeImage(bytes: Uint8Array, declaredType: string): Pr
     if (metadata.width * metadata.height > MAX_IMAGE_PIXELS) return { ok: false, reason: "too_many_pixels" };
 
     // sharp convierte a sRGB y descarta todos los metadatos si no se pide conservarlos.
-    const output = await encode(sharp(bytes, options).timeout({ seconds: TIMEOUT_SECONDS })).toBuffer();
+    const output = await encode(sharp(bytes, options).timeout({ seconds: TIMEOUT_SECONDS }), kind);
     return { ok: true, image: { bytes: output, contentType: "image/png", extension: "png" } };
   } catch {
     return { ok: false, reason: "corrupt" };
@@ -97,5 +102,5 @@ export const IMAGE_REJECTION_MESSAGES: Record<ImageRejection, string> = {
   animated: "No se aceptan imágenes animadas. Usa una imagen fija.",
   too_many_pixels: "La imagen es demasiado grande (más de 25 megapíxeles). Redúcela e inténtalo de nuevo.",
   corrupt: "La imagen está dañada o incompleta. Prueba con otra.",
-  unavailable: "Por ahora no podemos recibir imágenes. Guarda tus colores sin logo y avísanos para corregirlo.",
+  unavailable: "Por ahora no podemos recibir imágenes. Guarda tu diseño sin imágenes nuevas y avísanos para corregirlo.",
 };

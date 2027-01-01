@@ -3,60 +3,85 @@
 import { revalidatePath } from "next/cache";
 import { customerPaths } from "@/domain/customer/business-route";
 import { rpcErrorMessage } from "@/domain/loyalty/messages";
-import { contrastRatio, isHexColor } from "@/domain/loyalty/branding";
+import { STAMP_ICONS, accentStandsOut, isHexColor, textReads } from "@/domain/loyalty/branding";
 import { IMAGE_REJECTION_MESSAGES, MAX_IMAGE_BYTES, sanitizeImage } from "@/lib/images/sanitize";
+import { CARD_IMAGES, type CardImage } from "@/lib/images/sizes";
 import { createLogoStorage, STORAGE_NOT_CONFIGURED } from "@/lib/images/storage";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { refreshWalletDesignAfterResponse } from "@/lib/wallet/sync";
 
 export type CardThemeState = { ok: boolean; message: string };
 
+const IMAGE_NAMES: Record<CardImage, string> = { logo: "Logotipo cuadrado", wide_logo: "Logotipo ancho", cover: "Foto de portada" };
+const fail = (message: string): CardThemeState => ({ ok: false, message });
+
+/**
+ * Guarda el diseño completo. Campos: `background`, `secondary`, `text`, `stampIcon`; un archivo por cada imagen nueva
+ * (`logo`, `wide_logo`, `cover`) y `remove` con el nombre de cada imagen que se quita. Lo que no viene se conserva.
+ */
 export async function saveCardTheme(_previous: CardThemeState, formData: FormData): Promise<CardThemeState> {
   const session = await getStaffSession();
   if (session.status !== "staff" || !["owner", "admin"].includes(session.membership.role)) {
-    return { ok: false, message: "Solo el propietario o administrador puede cambiar la tarjeta." };
+    return fail("Solo el propietario o administrador puede cambiar la tarjeta.");
   }
-  if (session.membership.mfa_pending) return { ok: false, message: "Confirma tu identidad en dos pasos antes de cambiar la tarjeta." };
-  const background = String(formData.get("background") ?? "");
-  const secondary = String(formData.get("secondary") ?? "");
-  const text = String(formData.get("text") ?? "");
-  if (![background, secondary, text].every(isHexColor)) return { ok: false, message: "Elige colores válidos." };
-  if (contrastRatio(background, text) < 4.5) return { ok: false, message: "El texto necesita más contraste con el fondo. Elige un color más claro u oscuro." };
-  if (contrastRatio(background, secondary) < 3) return { ok: false, message: "El acento debe destacar más sobre el fondo de la tarjeta." };
+  if (session.membership.mfa_pending) return fail("Confirma tu identidad en dos pasos antes de cambiar la tarjeta.");
+  const colors = { background: String(formData.get("background") ?? ""), secondary: String(formData.get("secondary") ?? ""), text: String(formData.get("text") ?? "") };
+  if (!Object.values(colors).every(isHexColor)) return fail("Elige colores válidos.");
+  if (!textReads(colors)) return fail("El texto no se lee bien sobre el fondo. Toca «Corregir colores» o elige un color más claro u oscuro.");
+  if (!accentStandsOut(colors)) return fail("Los sellos casi no se distinguen del fondo. Toca «Corregir colores» o elige otro color de sello.");
+  const stampIcon = STAMP_ICONS.find((icon) => icon === formData.get("stampIcon"));
+  if (!stampIcon) return fail("Elige un dibujo para el sello.");
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { ok: false, message: "El servicio no está disponible en este momento. Inténtalo más tarde." };
+  if (!supabase) return fail("El servicio no está disponible en este momento. Inténtalo más tarde.");
   const businessId = session.membership.business_id;
-  const { data: business, error: readError } = await supabase.from("businesses").select("card_logo_path").eq("id", businessId).single();
-  if (readError || !business) return { ok: false, message: "No pudimos abrir el diseño de tu tarjeta. Actualiza la página e inténtalo de nuevo." };
 
-  const removeLogo = formData.get("intent") === "remove-logo";
-  const file = formData.get("logo");
-  const newLogo = !removeLogo && file instanceof File && file.size > 0 ? file : null;
+  const files = CARD_IMAGES.flatMap((kind) => {
+    const file = formData.get(kind);
+    return file instanceof File && file.size > 0 ? [{ kind, file }] : [];
+  });
+  const removed = CARD_IMAGES.filter((kind) => formData.getAll("remove").includes(kind) && !files.some((f) => f.kind === kind));
   // Rol, segundo paso y negocio ya se verificaron con la sesión del usuario.
-  const storage = newLogo || removeLogo ? createLogoStorage(businessId) : null;
-  if ((newLogo || removeLogo) && !storage) return { ok: false, message: STORAGE_NOT_CONFIGURED };
+  const storage = files.length || removed.length ? createLogoStorage(businessId) : null;
+  if ((files.length || removed.length) && !storage) return fail(STORAGE_NOT_CONFIGURED);
 
-  let logoPath: string | null = removeLogo ? null : business.card_logo_path;
-  let uploaded: string | null = null;
-  if (newLogo && storage) {
-    if (newLogo.size > MAX_IMAGE_BYTES) return { ok: false, message: IMAGE_REJECTION_MESSAGES.too_large };
-    const safe = await sanitizeImage(new Uint8Array(await newLogo.arrayBuffer()), newLogo.type);
-    if (!safe.ok) return { ok: false, message: IMAGE_REJECTION_MESSAGES[safe.reason] };
-    const upload = await storage.upload(safe.image);
-    if (!upload.ok) return upload;
-    logoPath = uploaded = upload.path;
+  // Primero se revisan todas: una imagen mala no deja otra subida a medias.
+  const safe = [];
+  for (const { kind, file } of files) {
+    const result = file.size > MAX_IMAGE_BYTES ? { ok: false as const, reason: "too_large" as const }
+      : await sanitizeImage(new Uint8Array(await file.arrayBuffer()), file.type, kind);
+    if (!result.ok) return fail(`${IMAGE_NAMES[kind]}: ${IMAGE_REJECTION_MESSAGES[result.reason]}`);
+    safe.push({ kind, image: result.image });
   }
 
-  const { data, error } = await supabase.rpc("set_business_card_theme", {
-    p_business_id: businessId, p_background: background, p_secondary: secondary, p_text: text, p_logo_path: logoPath,
+  const images: Partial<Record<CardImage, string | null>> = Object.fromEntries(removed.map((kind) => [kind, null]));
+  const uploaded: string[] = [];
+  const discard = () => Promise.all(uploaded.map((path) => storage?.remove(path)));
+  for (const { kind, image } of safe) {
+    const upload = await storage!.upload(image);
+    if (!upload.ok) {
+      await discard();
+      return upload;
+    }
+    uploaded.push(images[kind] = upload.path);
+  }
+
+  const { data, error } = await supabase.rpc("set_business_card_design", {
+    p_business_id: businessId, p_background: colors.background, p_secondary: colors.secondary, p_text: colors.text, p_stamp_icon: stampIcon, p_images: images,
   });
   if (error || !data?.ok) {
-    if (uploaded) await storage?.remove(uploaded);
-    if (!error && data?.code === "subscription_required") return { ok: false, message: rpcErrorMessage(data.code, session.membership.role) };
-    return { ok: false, message: "No se pudo guardar el diseño. Actualiza la página e inténtalo de nuevo; si sigue igual, escríbenos." };
+    // Sin código no hubo respuesta: quizá sí se guardó. Es mejor dejar un archivo de sobra que una tarjeta sin su imagen.
+    if (!error || error.code) await discard();
+    if (!error && data?.code === "subscription_required") return fail(rpcErrorMessage(data.code, session.membership.role));
+    return fail("No se pudo guardar el diseño. Actualiza la página e inténtalo de nuevo; si sigue igual, escríbenos.");
   }
-  if (data.previous_logo && data.previous_logo !== logoPath) await storage?.remove(data.previous_logo);
+  // Los archivos anteriores se borran solo cuando la tarjeta ya no los usa.
+  if (Array.isArray(data.replaced) && data.replaced.length) {
+    const cleanup = storage ?? createLogoStorage(businessId);
+    await Promise.all(data.replaced.map((path: string) => cleanup?.remove(path)));
+  }
+  refreshWalletDesignAfterResponse(businessId);
   revalidatePath("/negocio/programa");
   revalidatePath(customerPaths(session.membership.business_slug).home, "layout");
   return { ok: true, message: "Diseño guardado. También se verá en las tarjetas existentes." };

@@ -1,4 +1,5 @@
 import { billingConfigError } from "@/domain/billing/config";
+import { readWalletSetup, walletConfigError } from "@/domain/wallet/config";
 import { captchaConfigError } from "@/lib/security/deployment";
 
 /**
@@ -17,4 +18,9 @@ export function register() {
   // ADR-044: llaves de prueba y reales mezcladas, o el simulador en producción, impiden arrancar.
   const billing = billingConfigError(process.env);
   if (billing) throw new Error(billing);
+  // ADR-048: el simulador de Google Wallet en producción impide arrancar; una configuración incompleta solo apaga Wallet.
+  const wallet = walletConfigError(process.env);
+  if (wallet) throw new Error(wallet);
+  const setup = readWalletSetup(process.env);
+  if (setup.status === "incomplete") console.warn(`Google Wallet apagado: ${setup.problem} (docs/google-wallet.md)`);
 }

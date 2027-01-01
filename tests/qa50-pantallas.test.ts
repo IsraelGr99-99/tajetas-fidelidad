@@ -6,7 +6,7 @@ import { renderToStaticMarkup as html } from "react-dom/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { BillingStatus } from "@/domain/billing/status";
 import { contractExplanation, contractView } from "@/domain/billing/status";
-import { businessBrandSchema } from "@/domain/customer/business-profile";
+import { EMPTY_BRAND, businessBrandSchema } from "@/domain/customer/business-profile";
 import { type HistoryEntry, describeHistoryEntry } from "@/domain/customer/card";
 import { describeCardChange } from "@/domain/customer/card-status";
 import { OTP_MINUTES, RESEND_SECONDS } from "@/domain/customer/contact";
@@ -26,7 +26,8 @@ const role = { value: "owner" };
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, replace() {} }), redirect: (to: string) => { throw new Error(`redirect ${to}`); }, notFound: () => { throw new Error("404"); } }));
-vi.mock("@/lib/wallet/sync", () => ({ syncWalletAfterResponse: () => undefined }));
+const walletDesign = vi.fn();
+vi.mock("@/lib/wallet/sync", () => ({ syncWalletAfterResponse: () => undefined, refreshWalletDesignAfterResponse: (id: string) => walletDesign(id) }));
 vi.mock("@/app/tarjeta/actions", () => ({ enrollAction: async () => ({ error: null }) }));
 vi.mock("@/actions/bar", () => ({}));
 vi.mock("@/actions/staff-login", () => ({}));
@@ -258,7 +259,7 @@ describe("QA-20: programa cerrado", () => {
 describe("QA-22 y QA-26: formularios de Programa", () => {
   const current = { campaignId: "c", name: "Mi programa", rewardDescription: "Un corte", rewardConditions: null, stampConditions: null, stampsRequired: 9, stampsPerPurchase: 1, minSecondsBetweenEarns: 600, maxEarnsPerDay: 3 };
   test("en pausa quedan desactivados y remiten a la explicación", () => {
-    for (const page of [html(createElement(CampaignForm, { current, locked: true })), html(createElement(CardThemeForm, { initial: DEFAULT_CARD_THEME, locked: true }))]) {
+    for (const page of [html(createElement(CampaignForm, { current, locked: true })), html(createElement(CardThemeForm, { initial: DEFAULT_CARD_THEME, context: { rule: null, brand: EMPTY_BRAND, qr: { svg: "data:,", url: "https://ejemplo.test/c/x" } }, locked: true }))]) {
       expect(page).toMatch(/<fieldset[^>]*disabled=""[^>]*aria-describedby="programa-en-pausa"/);
     }
     expect(html(createElement(CampaignForm, { current }))).not.toContain('disabled=""');
@@ -278,6 +279,8 @@ describe("QA-22 y QA-26: formularios de Programa", () => {
     latest.mockReturnValue({ version: 4, stamp_conditions: "Cortes" });
     expect(await publishCampaignAction(idle, form(rule))).toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
     expect(rpc).toHaveBeenCalledTimes(1);
+    // ADR-048: solo la regla que sí se publicó actualiza la clase de Google Wallet del negocio.
+    expect(walletDesign.mock.calls).toEqual([["b"]]);
   });
 });
 

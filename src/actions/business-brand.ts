@@ -6,6 +6,7 @@ import { rpcErrorMessage } from "@/domain/loyalty/messages";
 import { customerPaths } from "@/domain/customer/business-route";
 import { getStaffSession } from "@/lib/staff/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { refreshWalletDesignAfterResponse } from "@/lib/wallet/sync";
 
 export type BrandState = { ok: boolean; message: string };
 
@@ -38,6 +39,7 @@ export async function saveBusinessBrand(_previous: BrandState, formData: FormDat
   if (error || !data?.ok) return { ok: false, message: "No se pudo guardar. Revisa tu internet e inténtalo de nuevo; si sigue igual, escríbenos." };
   revalidatePath("/negocio", "layout");
   revalidatePath(customerPaths(session.membership.business_slug).home, "layout");
+  refreshWalletDesignAfterResponse(session.membership.business_id);
   const joined = /\S\s*\n\s*\S/.test(read("description"));
   return { ok: true, message: `Cambios guardados. Ya se ven en tu página pública.${joined ? " La descripción quedó en un solo párrafo." : ""}` };
 }

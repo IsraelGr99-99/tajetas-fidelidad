@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { codeResult, deviceName, sixDigits, verifyAnyDevice } from "@/domain/auth/devices";
 import { UNCONFIGURED_PROFILE } from "@/domain/customer/business-profile";
 import { type PublicBusiness, inkOnPaper, parsePublicRule, sampleBalance } from "@/domain/customer/public-rule";
-import { contrastRatio } from "@/domain/loyalty/branding";
+import { DEFAULT_CARD_THEME, contrastRatio } from "@/domain/loyalty/branding";
 import { describeAvailable, describeEarnLimit } from "@/domain/loyalty/stamps";
 
 /** ADR-045: pantallas y servidor de las reparaciones de QA. Las reglas de la base están en tests/db/reparaciones-qa.test.ts. */
@@ -160,7 +160,7 @@ describe("QA-05: regla vigente en la página y el cartel", () => {
   });
 
   test("el cartel lleva regla, sellos, logotipo y color legible sobre papel", async () => {
-    const theme = { businessName: "Barbería Sol", background: "#fff3b0", secondary: "#7a1f3d", text: "#000000", logoUrl: "https://logos.test/l.png" };
+    const theme = { ...DEFAULT_CARD_THEME, businessName: "Barbería Sol", background: "#fff3b0", secondary: "#7a1f3d", text: "#000000", logoUrl: "https://logos.test/l.png" };
     const poster = html(await BusinessPoster({ slug: "x", profile: profile({ theme }), backHref: "/" }));
     expect(poster).toContain("Junta 8 sellos y gana");
     expect(poster.match(/<span[^>]*rounded-full/g)).toHaveLength(8);
@@ -209,7 +209,7 @@ describe("QA-17: espera y máximo en la barra", () => {
     ok: true as const, purpose: "identify" as const, hold: "h", holdExpiresAt: "2999-01-01T00:00:00Z", displayName: "Ana", contactMasked: null, stampsBalance: 2, rewardsBalance: 0,
     stampsRequired: 9, rewardDescription: "Un corte", rewardConditions: null, stampConditions: "Cortes", pendingRewards: [], earnPreview: [{ stampsAdded: 1, rewardIssued: false, stampsBalance: 3 }], earnLimit: limit,
   };
-  const bar = (over: object) => html(createElement(BarFlow, { branchName: "Centro", initialClaim: { ...claim, ...over } as Parameters<typeof BarFlow>[0]["initialClaim"] }));
+  const bar = (over: object) => html(createElement(BarFlow, { branchName: "Centro", theme: DEFAULT_CARD_THEME, initialClaim: { ...claim, ...over } as Parameters<typeof BarFlow>[0]["initialClaim"] }));
   const disabled = (page: string) => /<button[^>]*disabled=""[^>]*>Sumar 1 sello/.test(page);
 
   test("en espera o con el máximo del día «Sumar» está desactivado y dice desde cuándo", () => {

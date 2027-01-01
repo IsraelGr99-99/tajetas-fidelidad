@@ -357,8 +357,8 @@ describe("nadie puede listar negocios", () => {
       const r = await publicBusiness(userId, "negocio-b");
       expect(r).toMatchObject({ ok: true, business: { name: "negocio-b", customer_enrollment_open: true } });
       expect(Object.keys(r.business as Json).sort()).toEqual([
-        "brand_cta", "brand_description", "brand_headline", "brand_terms", "card_background_color", "card_logo_path", "card_secondary_color",
-        "card_text_color", "customer_enrollment_open", "name", "privacy_address", "privacy_email", "privacy_responsible", "program", "rule",
+        "brand_cta", "brand_description", "brand_headline", "brand_terms", "card_background_color", "card_cover_path", "card_logo_path", "card_secondary_color",
+        "card_stamp_icon", "card_text_color", "card_wide_logo_path", "customer_enrollment_open", "name", "privacy_address", "privacy_email", "privacy_responsible", "program", "rule",
       ]);
       expect(JSON.stringify(r)).not.toContain(B.id);
     }

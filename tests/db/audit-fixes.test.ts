@@ -148,9 +148,9 @@ describe("I5: inventario de funciones ejecutables", () => {
       "public.my_card_status",
       "public.set_my_birthday_offer", "public.get_my_birthday_offer", "public.enroll_customer_with_birthday",
       "public.get_my_account_status", "public.disable_my_customer_account", "public.reactivate_my_customer_account",
-      "public.set_business_card_theme", "public.set_business_brand",
+      "public.set_business_card_theme", "public.set_business_card_design", "public.set_business_brand",
       // ADR-038: comprueban dentro `private.is_platform_admin()` (tabla + aal2 + factor).
-      "public.get_platform_context", "public.platform_list_businesses", "public.platform_get_business", "public.platform_create_business",
+      "public.get_platform_context", "public.platform_home", "public.platform_search_businesses", "public.platform_service_status", "public.platform_audit_log", "public.platform_list_businesses", "public.platform_get_business", "public.platform_create_business",
       "public.platform_reissue_owner_invitation", "public.platform_revoke_owner_invitation", "public.platform_set_enrollment",
       "public.platform_change_slug", "public.platform_clear_demo", "public.platform_set_subscription", "public.platform_set_signups",
       // ADR-043: el alta exige registro abierto, correo confirmado y aal2; abrir el registro de clientes, ser dueño.

@@ -68,6 +68,8 @@ Pruebas: `tests/db/enrollment-closed.test.ts`, `src/lib/security/deployment.test
 
 Pruebas: `src/lib/images/sanitize.test.ts`, `src/actions/image-upload.test.ts`, `tests/db/storage.test.ts`.
 
+- **Diseño de la tarjeta (ADR-046).** Logotipo ancho y portada siguen las mismas reglas: los rehace `sharp`, salen en PNG y los sube el servidor. La base solo acepta rutas `<negocio>/<UUID v4>.png` del propio negocio. El archivo sustituido se borra después de guardar; si la base no respondió no se borra nada: puede quedar un archivo suelto, nunca una tarjeta sin imagen. La bitácora anota qué campos cambiaron, no sus valores.
+
 ## Administrador de la plataforma (2026-12-31, ADR-038)
 
 Quien opera Loyalty (iautomexa) da de alta negocios en `/plataforma`. No es el rol `admin` de un negocio ni pertenece a ninguno.
@@ -97,7 +99,9 @@ update private.platform_admins set active = false where user_id = '<uuid>';
 - Este límite es de la app: quien además tenga acceso al SQL Editor de Supabase puede leer todo.
 - Con el registro de clientes abierto no se pueden vaciar los datos de privacidad (`privacy_incomplete`, desde ADR-043).
 
-Pruebas: `tests/db/plataforma.test.ts`, `src/lib/platform/session.test.ts`, `tests/e2e/staff-auth.spec.ts`.
+**Consultas (ADR-047).** Inicio, lista, bitácora y servicio dejan una constancia cada 10 minutos por persona y tipo de consulta; abrir el detalle de un negocio, cada vez. El panel solo recibe conteos: nunca datos de los clientes de un negocio.
+
+Pruebas: `tests/db/plataforma.test.ts`, `tests/db/panel-saas.test.ts`, `src/lib/platform/session.test.ts`, `tests/e2e/staff-auth.spec.ts`.
 
 ## Controles vigentes
 
@@ -217,6 +221,14 @@ Pruebas: `tests/db/reparaciones-qa.test.ts`, `tests/reparaciones-qa.test.ts`.
 - `20270103110000_elimina_tablas_de_venta.sql` borra datos. Se detiene si hay filas y no se confirmó en la misma sesión, pero **no comprueba que exista un respaldo**: eso depende de quien la aplica.
 - Las fotos de producto siguen siendo públicas por su dirección hasta retirar el bucket `product-photos` a mano (`docs/despliegue.md`). Nadie puede listarlas ni escribir en él con su sesión.
 - `purchases.reference_hash` conserva el HMAC del folio de compras anteriores. Sin el pepper no se puede relacionar con un ticket.
+
+## Google Wallet (2026-12-31, ADR-048)
+| Riesgo | Control | Prueba |
+|---|---|---|
+| Lectura o uso de Wallet desde el navegador | tablas y funciones solo para `service_role` | `wallet-negocio.test.ts` |
+| Desvío de la firma de la cuenta de servicio | direcciones de Google fijas en el código | `src/domain/wallet/config.test.ts` |
+| Simulador en producción | su sola presencia impide arrancar | `src/domain/wallet/config.test.ts` |
+| Nombre visible después de una baja | pase inactivo y sin nombre, con reintentos y prioridad | `wallet-negocio.test.ts` |
 
 ## Pendientes antes de producción
 - Activar CAPTCHA en Supabase, definir `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `REQUIRE_CAPTCHA=true` en producción.
