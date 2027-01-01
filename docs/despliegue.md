@@ -229,7 +229,7 @@ Orden: **primero la migración y después la app**. Necesita `20270109100000`. S
 - [ ] `/negocio` solo es accesible para owner/admin; con MFA activada pide el código.
 - [ ] Cabeceras: `curl -I https://loyalty.iautomexa.com` muestra `content-security-policy` con `nonce-` y `strict-transport-security`.
 
-Despliega solo commits de `main` con la CI en verde. La protección de rama se describe en `docs/ci.md`.
+Despliega solo commits de `main` con la CI en verde. Antes de aplicar migraciones en producción, el check `Recorridos con Supabase local` del commit debe estar en verde: prueba que todas aplican desde cero. No prueba que apliquen sobre los datos que ya existen en producción. La protección de rama se describe en `docs/ci.md`.
 
 ## 7. Qué no está listo para producción
 Revisa `docs/seguridad.md` → *Pendientes antes de producción* y `docs/hoja-de-ruta.md`. En resumen:

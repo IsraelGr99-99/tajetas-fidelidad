@@ -125,6 +125,7 @@ Pruebas: `tests/db/plataforma.test.ts`, `tests/db/panel-saas.test.ts`, `src/lib/
 | Clickjacking y sniffing | `frame-ancestors 'none'`, `nosniff`, HSTS | `landing.spec.ts` |
 | Alteración del historial | Triggers append-only (ledger, auditoría, versiones de campaña) para los roles de la app | `security.test.ts` |
 | Fuga de PII | El barista ve contacto enmascarado; la auditoría no guarda tokens ni búsquedas; Google no recibe contacto | `security.test.ts`, `wallet.test.ts` |
+| Lectura entre negocios y abuso de rol, de punta a punta | Además de las pruebas de base, la CI inicia sesiones reales contra un Supabase local y comprueba que un dueño y el personal no ven ni cambian lo que no les toca | `tests/e2e/recorridos.spec.ts` |
 | Datos temporales | `private.cleanup_ephemeral()` cada hora con pg_cron | `audit-fixes.test.ts` |
 
 ## Teléfono perdido (2026-12-31, ADR-045)
