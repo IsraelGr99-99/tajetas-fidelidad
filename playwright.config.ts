@@ -7,6 +7,9 @@ try {
   // Sin `.env.local`: las pruebas que requieren Supabase se omiten.
 }
 
+/** En la CI con base real no se guardan trazas: incluirían llaves y sesiones, y el artefacto lo puede bajar cualquiera con lectura. */
+const withDatabaseInCi = Boolean(process.env.CI && process.env.E2E_DB_CONTAINER);
+
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
@@ -23,7 +26,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     locale: "es-MX",
     timezoneId: "America/Mexico_City",
-    trace: "retain-on-failure",
+    trace: withDatabaseInCi ? "off" : "retain-on-failure",
+    screenshot: withDatabaseInCi ? "only-on-failure" : "off",
     navigationTimeout: 45_000,
   },
   projects: [
