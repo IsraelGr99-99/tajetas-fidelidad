@@ -1,10 +1,12 @@
 # Despliegue en `loyalty.iautomexa.com`
 
-Guía para publicar la demo en **Hostinger** con Next.js como servidor Node 22+. No basta un hosting de archivos estáticos porque la app tiene rutas y acciones de servidor. Esta fase es una **demo guiada con acceso por invitación**, no un SaaS de autoservicio. El Supabase de pruebas actual puede contener cuentas reales de prueba: no compartas credenciales de propietario ni abras la consola a visitantes anónimos.
+Referencia técnica para publicar en **Hostinger** con Next.js como servidor Node 22+. No basta un hosting de archivos estáticos porque la app tiene rutas y acciones de servidor.
+
+**Empieza por `docs/lanzamiento.md`**: dice en qué orden se hace cada cosa. Para la base, `docs/migrar-supabase.md`.
 
 ## 1. Proyecto en el hosting
 1. Confirma el plan: [Hostinger ofrece Node.js Web Apps en Business Web Hosting y Cloud](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/). En VPS el despliegue es manual. Si el plan no muestra **Web App**, no publiques esta aplicación como sitio estático.
-2. En hPanel: **Websites → Create Website → Web App → Import Git Repository**. Usa este flujo de Node.js, no el menú Git para sitios PHP/HTML. Conecta `IsraelGr99-99/tajetas-fidelidad` y selecciona la rama validada de la demo (actualmente `feat/ui-landing`; `main` solo tras integrarla). [Guía oficial de Hostinger](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/).
+2. En hPanel: **Websites → Create Website → Web App → Import Git Repository**. Usa este flujo de Node.js, no el menú Git para sitios PHP/HTML. Conecta `IsraelGr99-99/tajetas-fidelidad` y selecciona la rama `main`. [Guía oficial de Hostinger](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/).
 3. Confirma Next.js como framework; usa `npm run build` (este proyecto compila con Webpack) y `npm run start` si Hostinger solicita comandos. Selecciona Node 22.x. [Hostinger indica usar Webpack para Next.js 16.3.3+ por GLIBC](https://www.hostinger.com/support/how-to-fix-next-js-16-turbopack-build-errors-on-hostinger/). Revisa el log de despliegue antes de conectar el dominio.
 
 ## 2. Variables de entorno (Production)
@@ -25,6 +27,8 @@ Configúralas en **Website Dashboard → Environment variables** de la Node.js W
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ver paso 4 | no |
 | `REQUIRE_CAPTCHA` | `true`. Con ella, el build y el arranque fallan si falta la Site Key de Turnstile (H-20). Debe estar definida **también al compilar** para que el error aparezca en el log del build. `next start` también lee `next.config.mjs`: deja `NEXT_PUBLIC_TURNSTILE_SITE_KEY` definida en el entorno de ejecución, no solo en el build | no |
 | `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_ACCEPTED_PRICE_IDS`, `STRIPE_LIVE_AUTHORIZED`, `STRIPE_TEST_BUSINESSES`, `BILLING_CRON_SECRET` | ver `docs/cobros.md`. Vacías: el cobro queda apagado. Llaves de prueba y reales mezcladas impiden arrancar | la llave, el secreto del webhook y el de la conciliación, **sí** |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `NOTICES_CRON_SECRET`, `NOTICES_TEST_BUSINESSES` | avisos del fin de la prueba, sección 5b. Vacías: apagados | la llave y el secreto de la tarea, **sí** |
+| `WALLET_CRON_SECRET`, `GOOGLE_WALLET_TEST_BUSINESSES` | ver `docs/google-wallet.md` | el secreto, **sí** |
 | `TRUSTED_IP_HEADER` | la cabecera con la IP real que **reescribe** tu hosting (Vercel: `x-vercel-forwarded-for`; Cloudflare: `cf-connecting-ip`). Obligatoria: sin ella, o si la cabecera no llega, el personal no puede pedir códigos (H-19). En Hostinger está **sin verificar**: confírmala con soporte o inspeccionando una petición antes de publicar | no |
 
 No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y desactivan la exigencia de `TRUSTED_IP_HEADER`. `ENABLE_MULTI_BUSINESS_ENROLLMENT` ya no existe: el alta de clientes de cada negocio la decide `businesses.customer_enrollment_open` en la base (ADR-033).
@@ -102,7 +106,7 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
      union all select 'expenses', count(*) from public.expenses
      union all select 'nfc_devices', count(*) from public.nfc_devices;
      ```
-  2. Respalda esquema y datos (`supabase db dump --linked --file …` y otra vez con `--data-only --use-copy`). **Restaura el respaldo en una base aparte y compara los conteos**: un archivo que no se ha restaurado no cuenta como respaldo.
+  2. Respalda como dice `docs/migrar-supabase.md`, paso 1: el esquema y los datos solos no bastan para restaurar. **Restaura el respaldo en una base aparte y compara los conteos**: un archivo que no se ha restaurado no cuenta como respaldo.
   3. Con poco uso, aplica el archivo en una sola sesión, con la confirmación antes. En el SQL Editor: pega primero esta línea y debajo el archivo completo, y ejecuta todo junto. Con `psql`:
      ```bash
      psql "$URL_DE_LA_BASE" -1 -v ON_ERROR_STOP=1 \
@@ -164,14 +168,43 @@ No definas `CI` ni `E2E` en el hosting: marcan el servidor como de pruebas y des
   3. Google Wallet no aparece hasta configurarlo (`docs/google-wallet.md`). Si ya usabas `GOOGLE_WALLET_MODE=demo`, anota en `GOOGLE_WALLET_TEST_BUSINESSES` los negocios que lo prueban, o deja de ofrecerse.
   4. El resumen de cobro y el interruptor de registro ahora están en `/plataforma/servicio`.
   - **Para volver atrás:** publica la app anterior; las migraciones se quedan.
+- **Avisos del fin de la prueba (`20270110100000_avisos_prueba.sql`, ADR-050):** primero la migración y después la app. Los pasos para encenderlos están en la sección 5b.
 - **Authentication → Rate Limits:** con SMTP propio, sube "emails per hour" según tu plan de Resend. Mantén los demás límites.
-- **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. Si no aparece, créalo con `select private.cleanup_ephemeral()` cada hora.
+- **Integrations → Cron:** confirma que existe el trabajo `fidelidad-limpieza-temporal`. `supabase/verificacion/despues-de-migrar.sql` lo revisa. Si falta: `select cron.schedule('fidelidad-limpieza-temporal', '17 * * * *', 'select private.cleanup_ephemeral()');`
 - **Datos de ejemplo:** `supabase/seed.sql` prepara un proyecto nuevo con un negocio neutro y su programa; `db push` no ejecuta el seed. No uses `db reset` remoto ni sustituyas datos existentes.
 
 ## 5. Google Wallet
 Los pasos completos están en `docs/google-wallet.md`: cuenta de emisor, llave, cuentas de prueba, publicación y la tarea programada que llama a `/api/wallet/sincronizar` cada 10 minutos.
 
+## 5b. Avisos del fin de la prueba (`20270110100000_avisos_prueba.sql`, ADR-050)
+Orden: **primero la migración y después la app**. Necesita `20270109100000`. Solo agrega una tabla y funciones; la app anterior sigue funcionando. Aplica solo este archivo, en una transacción, y regístralo con `supabase migration repair --status applied 20270110100000`. Sin variables, los avisos quedan apagados.
+
+**Salen solo con el cobro encendido.** Mientras `/negocio/suscripcion` diga «Aún no disponible» no se manda ninguno, aunque estén configurados: la tarea responde 503 y el panel dice «Esperando al cobro». Con Stripe en modo de prueba solo los reciben los negocios de `STRIPE_TEST_BUSINESSES`.
+
+1. **Dominio.** Usa en Resend un subdominio verificado (SPF y DKIM; conviene DMARC). Puede ser el de los códigos de acceso. Uno aparte, por ejemplo `avisos.tu-dominio.com`, evita que una queja sobre los avisos afecte la llegada de los códigos. Deja **apagados** *open tracking* y *click tracking*: así vienen de fábrica y se configuran por dominio.
+2. **Llave.** Crea una con permiso **Sending access** limitada a ese dominio, distinta de la que usa Supabase, para poder retirarla sin dejar a nadie sin códigos.
+3. **Cuota.** La capa gratuita permite [100 correos al día y 3,000 al mes](https://resend.com/docs/knowledge-base/account-quotas-and-limits). Resend no aclara si SMTP y API comparten cuota; **suponlo así**: demasiados avisos podrían dejar sin códigos de acceso a los clientes. Antes de tener muchas pruebas a la vez, contrata un plan o usa otra cuenta.
+4. **Variables** en el hosting:
+
+| Variable | Valor |
+|---|---|
+| `RESEND_API_KEY` | la llave del paso 2 |
+| `EMAIL_FROM` | `Loyalty <avisos@tu-subdominio>` |
+| `EMAIL_REPLY_TO` | opcional: un correo que sí lees |
+| `NOTICES_CRON_SECRET` | 32 caracteres o más, en hexadecimal (`openssl rand -hex 24`), distinto de los otros dos |
+| `NOTICES_TEST_BUSINESSES` | al principio, el enlace de un negocio tuyo; vacía para todos |
+
+   `NEXT_PUBLIC_APP_URL` debe ser la dirección pública con https. No definas `EMAIL_SIMULATOR_URL`.
+5. **Tarea.** Cada hora, `0 15-23,0-1 * * *`. Hostinger usa hora UTC: equivale a cada hora entre las 9 a. m. y las 7 p. m. del centro de México. Usa el mismo comando de la conciliación (`docs/cobros.md`, sección 4), con este secreto y la dirección `/api/avisos/enviar`.
+   - **Por qué cada hora y no una vez al día:** cada aviso vale entre 1 y 5 días, así que una vez al día casi siempre bastaría, pero una ejecución perdida dejaría a alguien sin su aviso y no habría reintentos el mismo día. De noche no se escribe a nadie.
+   - Cada llamada manda hasta 50 correos en un minuto como máximo; `remaining` dice cuántos faltan.
+   - Respuestas: 200 correcto; 401 secreto equivocado; 503 sin configurar; 500 algo falló y se reintenta. Solo lleva conteos.
+6. **Prueba.** Con `NOTICES_TEST_BUSINESSES` puesto y un negocio tuyo al que le falten menos de 3 días, ejecuta la tarea. Revisa que llegue a la bandeja principal en Gmail y Outlook, y que `/plataforma/servicio` lo muestre. Después vacía la variable.
+
+**Para apagarlos:** quita `RESEND_API_KEY` y `EMAIL_FROM`, o detén la tarea. **Para volver atrás:** publica la app anterior; la migración se queda. No borres `private.trial_notices`: se volverían a mandar los avisos vigentes.
+
 ## 6. Verificación después de publicar
+- [ ] `supabase/verificacion/despues-de-migrar.sql` sin ningún **MAL**.
 - [ ] Solo hay acceso por invitación a la consola; ninguna contraseña de owner/admin se comparte con prospectos. La portada pública deja claro qué funciones aún no están integradas.
 - [ ] Datos personales de pruebas revisados antes de dar acceso a cualquier tercero; si el entorno contiene datos no ficticios, no dar acceso a la consola hasta separarlos.
 - [ ] Un negocio marcado `is_demo` muestra el aviso de demostración en su consola.

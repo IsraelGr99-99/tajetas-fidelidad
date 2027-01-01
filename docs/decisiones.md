@@ -540,3 +540,78 @@ La documentación no aclara si un objeto puede cambiar de clase ni cómo reinten
 **Configuración.** Un dato mal escrito apaga Wallet y lo avisa en el registro; solo el simulador en producción o un secreto de tarea inválido impiden arrancar. Las direcciones de Google son fijas: no se toman del archivo de la cuenta.
 
 **Límites conocidos.** Si Google aplica tarde una petición que ya dimos por agotada, el pase puede mostrar un estado viejo hasta el siguiente movimiento. Cambiar de emisor deja sin actualizar los pases del anterior.
+
+## 2027-01-01 · ADR-049 Llegar a la versión actual en un proyecto de Supabase nuevo, con un camino de vuelta ensayado
+
+**Decisión propuesta: ruta B, proyecto nuevo y limpio.** El proyecto actual se respalda, se deja intacto y se pausa; volver atrás es apuntar la app otra vez a él. La ruta A (actualizar el actual) también funciona y queda escrita por si Israel quiere conservar algo de la demo.
+
+| | A. Actualizar el actual | B. Proyecto nuevo |
+|---|---|---|
+| Esquema final | el mismo | el mismo: 5332 líneas idénticas, permisos incluidos |
+| Datos de la demo | se conservan | no pasan |
+| Migración que borra datos | hay que apartarla o autorizarla | se aplica sobre tablas vacías: no borra nada |
+| Migraciones en la nube | 16 o más sobre un punto de partida **sin confirmar** | las 46, desde cero |
+| Volver atrás | restaurar un respaldo | cambiar variables y recompilar |
+| Trabajo manual | respaldo, ensayo, ventana sin app | configurar Auth, correo, CAPTCHA y primer administrador |
+
+A solo conviene si hay algo que conservar, y se sabe que no: lo de la nube es una demo. **Falta que Israel lo confirme viendo la lista de negocios y el número de clientes.** Cuando haya clientes reales B deja de ser opción, y cada cambio irá por A.
+
+**Qué no se sabe de la nube.** El supuesto era que tiene hasta `20261030130000`. Ningún documento lo afirma: lo último que Israel informó son `20261030100000` y `20261030110000` (`respaldo-tarjetas-fotos.md`), y `multitenant-preview.md` dice que la `130000` **no** se aplicó. Además hay dos proyectos: el de pruebas y el de demostración (`demo-aislada.md`), que sí tiene ventas y gastos sintéticos. El primer paso es siempre `migration list`.
+
+**Ensayo** (Supabase local propio, Postgres 17.12, CLI 3.8.0, datos sintéticos: 6 negocios, 3000 clientes, 53 846 movimientos, 43 060 compras, 3024 cuentas de Auth, 18 archivos).
+- Las 16 migraciones no destructivas tardan unos 0.25 s en total, ninguna más de 40 ms. Todas las filas anteriores conservan conteo y hash; lo único que cambia son los formatos permitidos en dos buckets. 0 saldos descuadrados. Después se sella, se canjea una recompensa anterior, el dueño entra con contraseña y segundo paso, y los logotipos abren.
+- **`supabase db push` se detiene en `20270103110000`** si hay filas, sin cambiar nada, y bloquea las seis siguientes. Con ese archivo apartado se aplican sin problema. Aplicarlo después, con la confirmación, deja exactamente el mismo esquema.
+- La destructiva borra 13 tablas: `products`, `product_categories`, `product_recipes`, `stock_items`, `stock_balances`, `stock_movements`, `stock_unit_changes`, `pos_sales`, `pos_sale_lines`, `sales_imports`, `sales_lines`, `expenses` y `nfc_devices`; además, una vista y cuatro funciones internas. Compras, partidas, movimientos y saldos quedan igual.
+- **Fallo a la mitad.** La CLI aplica cada archivo en una transacción: un archivo roto no dejó nada, ni su registro. Sin transacción, 14 de las 17 quedan a medias y no se pueden repetir: nunca se ejecutan por partes.
+- **Dos veces.** Solo `20261218100000` y `20261222120000` se pueden repetir. Las demás fallan en la primera instrucción repetida y no cambian nada.
+- **Candados.** `20270101100000` bloquea 26 tablas de la app y `storage.objects` a la vez; `20270102100000` recorre todo `ledger_events` con la tabla bloqueada. Son milisegundos, pero solo la destructiva tiene tiempo de espera máximo: si otra sesión tiene una transacción abierta, las demás esperan y hacen fila delante de la app. Por eso A se hace con la app detenida.
+
+**Hallazgo: el procedimiento oficial de restauración abre la base.** En un proyecto nuevo, Supabase concede por defecto a `anon` y `authenticated` todo lo que se crea en `public`, y el volcado solo anota concesiones, no lo que se había quitado. Tras restaurar la versión actual siguiendo la [guía oficial](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore), un visitante sin sesión podía ejecutar **las 89 funciones** de `public` en lugar de 2, entre ellas `billing_apply_sync` y `mfa_reset_finish`; se comprobó por la API con `wallet_stale_passes`, que devolvió identificadores de tarjetas. RLS siguió protegiendo las tablas. Se evita quitando esos permisos por defecto **antes** de cargar el esquema; con eso, esquema y permisos quedan idénticos al original. Las migraciones desde cero no tienen el problema. Supabase [anunció](https://supabase.com/docs/guides/api/securing-your-api) que dejará de conceder por defecto: el paso vale en los dos casos, y las migraciones no dependen de esas concesiones (probado en PGlite).
+
+**Qué más no trae el volcado oficial** (comprobado): el trabajo de `pg_cron`, las políticas propias sobre `storage.objects`, el historial de migraciones y los archivos de Storage (18 de 18 faltaban). Sí trae cuentas, contraseñas, factores TOTP y los registros de los archivos. La restauración completa tardó entre 8 y 11 segundos con un respaldo de 50 MB. Los mandatos de `docs/migrar-supabase.md` para respaldar, restaurar y actualizar se ejecutaron tal cual contra el ensayo.
+
+**Respaldos por plan** ([documentación](https://supabase.com/docs/guides/platform/backups), 1/1/2027). Gratuito: ninguno administrado, solo lo que se exporte a mano; se pausa tras una semana con poca actividad y admite dos proyectos activos. Pro: diario, 7 días. Team: 14. Enterprise: hasta 30. PITR es un complemento de pago (cerca de 100 USD al mes por 7 días) y sustituye a los diarios. **Ninguno incluye los archivos de Storage.** Restaurar en el mismo proyecto lo deja fuera de servicio mientras tanto; restaurar en uno nuevo exige plan de pago y copia también los trabajos de `pg_cron`, que empiezan a correr solos. **Antes del primer cliente real hace falta Pro**, más una copia propia de los archivos.
+
+**Verificación.** `supabase/verificacion/despues-de-migrar.sql` hace 20 revisiones de solo lectura y no muestra datos personales. Sobre la restauración sin corregir marcó 8 en MAL, incluidos los permisos abiertos. `tests/db/verificacion.test.ts` obliga a mantener sus listas al día.
+
+**Sin verificar.** Nada se ejecutó en la nube: ni el estado real, ni los tiempos, ni `--remote`. Tampoco la copia de archivos con `supabase storage cp` (el ensayo usó la API) ni la restauración dentro de un proyecto que ya tiene datos. En la nube, los factores TOTP podrían no servir en otro proyecto: hay que probar uno antes de contar con ello.
+
+## 2027-01-01 · ADR-050 Avisos por correo del fin de la prueba
+Hallazgo QA-11: quien no abría la aplicación no se enteraba de que su prueba terminaba. **No hay cuenta ni llave de Resend para esto**: todo se probó contra `tests/email/simulator.ts`, no contra el servicio real.
+
+**Cuatro avisos, uno a la vez.** La base calcula cuál toca según la hora; los demás no existen.
+
+| Aviso | Desde | Hasta |
+|---|---|---|
+| Faltan 3 días | 72 h antes de terminar | 24 h antes |
+| Falta 1 día | 24 h antes | que termine |
+| Terminó la prueba | que termina (empieza la gracia) | 48 h antes de solo canje |
+| Está por pasar a solo canje | 48 h antes de solo canje | solo canje |
+
+Por eso, al encenderlo por primera vez o después de una caída larga, cada persona recibe a lo más el aviso vigente, nunca los anteriores. Pasado a solo canje ya no se escribe.
+
+**A quién.** Personas dueñas activas con correo confirmado, cada una por separado, solo si el negocio sigue en `trial`. Quedan fuera cortesía, suspendidos, demostraciones y quien ya contrató, aunque su prueba siga corriendo (pasa a `active`). Los cobros fallidos, el primer cobro y las tarjetas por vencer los avisa Stripe (`docs/cobros.md`, sección 1): aquí no se repiten. Excepción deliberada: si un negocio canceló, recibió cortesía y luego una prueba nueva, sí recibe avisos, porque volverá a quedarse sin servicio.
+
+**Una sola vez.** `private.trial_notices` tiene una fila por negocio, persona, aviso y fecha de término. Quien envía aparta la fila 60 segundos; otra tarea simultánea la encuentra ocupada. Si la prueba se extiende, la fecha cambia y los avisos nuevos sí aplican. Todo se vuelve a comprobar en la base justo antes de enviar.
+
+**Cuando no se sabe si salió.** Si se corta la conexión, se repite con la misma llave de idempotencia y Resend no manda otro. [Recuerda la llave 24 horas](https://resend.com/docs/dashboard/emails/idempotency-keys), así que a las 23 sin confirmar se abandona: se prefiere un aviso de menos que uno repetido. Por eso el correo usa fechas y no «faltan 3 días»: el mismo aviso produce siempre el mismo texto, y un reintento tardío no miente.
+
+**Fallos** ([errores de Resend](https://resend.com/docs/api-reference/errors)).
+
+| Tipo | Ejemplos | Qué pasa |
+|---|---|---|
+| Pasajero | sin respuesta, 5xx, 429 por velocidad | se repite a los 15 min, 30 min, 1 h… hasta 8 intentos; tres seguidos detienen esa ejecución |
+| Definitivo | dirección rechazada | no se repite |
+| Del servicio | llave, dominio sin verificar, cuota agotada | se detiene al primero y no gasta intentos; sigue solo al corregirse |
+
+**Proveedor.** Resend, que ya se usaba para los códigos, con `fetch` y sin dependencia nueva, detrás de `EmailSender` (`src/lib/notices/email.ts`). Cambiar de proveedor es escribir otra función.
+
+**El correo.** Texto y HTML, sin imágenes, rastreadores ni precio, con un solo botón a `/negocio/suscripcion`. No promete que se pueda pagar: dice «tus opciones para continuar». Explica qué pasa con las tarjetas y por qué se recibe. El nombre del negocio se escapa y se limpia.
+
+**Configuración.** Sin variables queda apagado. Un dato mal escrito lo apaga y se avisa en el registro; el simulador en producción o un secreto de tarea corto o repetido impiden arrancar. Sin una dirección pública con https no se envía nada real. `NOTICES_TEST_BUSINESSES` limita los avisos a unos negocios para probar.
+
+**Panel.** `/plataforma/servicio` dice si están configurados, cuántos fallaron en 7 días y cuándo salió el último. Nunca a quién.
+
+**Límites conocidos.** Entre la última comprobación y la entrega pasan milisegundos: quien contrate justo ahí recibe el aviso, que dice «Si ya contrataste, no tienes que hacer nada». Si Stripe tarda en confirmar el pago, igual. Que Resend acepte un correo no significa que llegó: los rebotes se ven en su panel, no aquí. Si la tarea deja de correr, el panel solo muestra la fecha del último envío.
+
+Orden de despliegue: primero `20270110100000_avisos_prueba.sql` y después la app. Pruebas: `tests/db/avisos-prueba.test.ts`, `src/domain/notices/notices.test.ts`, `tests/platform-screens.test.ts`.
