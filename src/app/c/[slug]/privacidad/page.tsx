@@ -3,6 +3,7 @@ import { PrivacyDocument } from "@/components/legal/PrivacyDocument";
 import { missingPrivacyData } from "@/domain/customer/business-profile";
 import { customerPaths } from "@/domain/customer/business-route";
 import { getCustomerBusiness } from "@/lib/customer/business";
+import { appleWalletConfig } from "@/lib/wallet/apple";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -79,6 +80,14 @@ export default async function BusinessPrivacyPage({ params }: Props) {
           nombre (si lo diste), el número de tu tarjeta, si sigue activa, tus sellos y tus recompensas; nunca tu correo, tu teléfono ni tu cumpleaños. Si después desactivas o eliminas
           tu tarjeta, le pedimos a Google que la marque como inactiva y quite tu nombre; la copia que guardaste en tu teléfono la borras tú desde Google Wallet. Solo reciben lo necesario para prestar ese servicio.
         </p>
+        {/* Solo si está encendido: no se anuncia algo que no existe. */}
+        {appleWalletConfig() ? (
+          <p>
+            Si decides agregarla a Apple Wallet, tu iPhone guarda una copia con esos mismos datos. Para actualizarla conservamos una huella del identificador de tu aparato y la dirección
+            que Apple le da para recibir avisos; a Apple solo le pedimos que le avise que hay un cambio, sin decirle cuál. Si desactivas o eliminas tu tarjeta, tu copia se marca como no
+            válida y sin tu nombre en cuanto tu iPhone se conecte; si eliminas tus datos, después olvidamos tu aparato, a más tardar en 90 días.
+          </p>
+        ) : null}
       </section>
     </PrivacyDocument>
   );

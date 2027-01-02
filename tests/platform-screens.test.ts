@@ -104,7 +104,7 @@ describe("bitácora", () => {
 });
 
 describe("estado del servicio", () => {
-  const facts: ServiceFacts = { billing: { status: "off", reason: "missing" }, reconcileTask: false, captchaSiteKey: false, captchaRequired: false, googleWallet: "off", walletTask: false, serverKey: false, trialEmails: "off", noticesTask: false };
+  const facts: ServiceFacts = { billing: { status: "off", reason: "missing" }, reconcileTask: false, captchaSiteKey: false, captchaRequired: false, googleWallet: "off", appleWallet: { status: "off" }, walletTask: false, serverKey: false, trialEmails: "off", noticesTask: false };
   const row = (id: string, change: Partial<ServiceFacts> = {}) => serviceRows({ ...facts, ...change }).find((r) => r.id === id)!;
   test("sin configurar lo dice; lo que no se puede comprobar no se da por bueno", () => {
     expect(row("cobro").status).toBe("No");
@@ -118,6 +118,21 @@ describe("estado del servicio", () => {
     expect(row("wallet-tarea")).toBeUndefined();
     expect(row("wallet-tarea", { googleWallet: "public" })).toMatchObject({ tone: "warn", status: "No" });
     expect(row("wallet-tarea", { googleWallet: "public", walletTask: true })).toMatchObject({ tone: "ok" });
+  });
+  test("Apple Wallet: apagado, mal escrito, vigente, por vencer y vencido", () => {
+    const now = Date.parse("2027-01-01T18:00:00Z");
+    const ready = { status: "ready" as const, simulated: false, limited: false, validFrom: now - 86_400_000, validTo: now + 300 * 86_400_000 };
+    const apple = (appleWallet: ServiceFacts["appleWallet"]) => serviceRows({ ...facts, appleWallet }, null, now).find((r) => r.id === "apple-wallet")!;
+    expect(row("apple-wallet")).toMatchObject({ tone: "neutral", status: "No" });
+    expect(apple({ status: "incomplete", problem: "Falta APPLE_TEAM_ID." })).toMatchObject({ tone: "warn", status: "Mal configurado", detail: expect.stringContaining("Falta APPLE_TEAM_ID.") });
+    expect(apple(ready)).toMatchObject({ tone: "ok", status: "Sí, para todos", detail: expect.stringContaining("2027") });
+    expect(apple({ ...ready, limited: true })).toMatchObject({ tone: "warn", status: "Sí, solo de prueba" });
+    expect(apple({ ...ready, simulated: true })).toMatchObject({ tone: "warn", status: "Sí, simulado" });
+    expect(apple({ ...ready, validTo: now + 45 * 86_400_000 })).toMatchObject({ tone: "warn", status: "Vence en 45 días" });
+    expect(apple({ ...ready, validTo: now + 1000 })).toMatchObject({ status: "Vence en 1 día" });
+    expect(apple({ ...ready, validTo: now })).toMatchObject({ tone: "warn", status: "Certificado vencido", detail: expect.stringContaining("ya no se actualizan") });
+    expect(apple({ ...ready, validFrom: now + 1 })).toMatchObject({ tone: "warn", status: "Certificado aún no válido" });
+    expect(row("wallet-tarea", { appleWallet: ready })).toMatchObject({ tone: "warn", status: "No" });
   });
   test("avisos de la prueba: apagados, a medias, de prueba, con fallos y bien", () => {
     const fine = { ok: true as const, failed: 0, pending: 0, last_sent_at: null };

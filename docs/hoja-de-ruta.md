@@ -10,7 +10,7 @@
 | 5b | Rediseño | ✅ hecho | Navegación con rutas cortas y barra unificada con apartado; tarjeta en vivo; código del personal solo a correos autorizados |
 | 5c | Caja, inventario, catálogo y finanzas | ❌ retirado | El producto es solo sellos (ADR-035, ADR-041, ADR-042). Falta aplicar en la nube las migraciones de retiro |
 | 6 | NFC | ❌ retirado | ADR-042 |
-| 7 | Apple Wallet y Google Wallet | 🟡 Google ✅ · Apple ⏳ | Adaptadores con estado “no configurado”; con credenciales: pase firmado, web service de Apple, objeto de Google actualizado al cambiar el ledger |
+| 7 | Apple Wallet y Google Wallet | 🟡 Google ✅ · Apple: código listo, sin licencia ni prueba en iPhone | Adaptadores con estado “no configurado”; con credenciales: pase firmado, web service de Apple, objeto de Google actualizado al cambiar el ledger |
 | 8 | Auditoría, hardening y despliegue | 🟡 auditoría y correcciones ✅ · despliegue ⏳ | Auditoría independiente sin hallazgos altos abiertos; pruebas de concurrencia en Supabase; CSP con nonce; plan de despliegue aprobado |
 
 ## Antes de abrir al público

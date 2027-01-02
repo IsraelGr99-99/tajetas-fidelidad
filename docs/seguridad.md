@@ -231,6 +231,20 @@ Pruebas: `tests/db/reparaciones-qa.test.ts`, `tests/reparaciones-qa.test.ts`.
 | Simulador en producción | su sola presencia impide arrancar | `src/domain/wallet/config.test.ts` |
 | Nombre visible después de una baja | pase inactivo y sin nombre, con reintentos y prioridad | `wallet-negocio.test.ts` |
 
+## Apple Wallet (2027-01-01, ADR-053)
+| Riesgo | Control | Prueba |
+|---|---|---|
+| Descargar o registrar el pase de otra persona | número de serie al azar de 128 bits y clave por pase calculada con HMAC; se compara en tiempo constante y antes de tocar la base | `wallet-apple.test.ts`, `tests/apple/pass.test.ts` |
+| Robo de la base | no guarda la clave del pase ni el identificador del aparato, solo su huella. Sí guarda el token de avisos, que sin el certificado no sirve | `wallet-apple.test.ts` |
+| Lectura o uso desde el navegador | tablas y funciones solo para `service_role`; la descarga toma la tarjeta de la sesión, nunca de la dirección | `wallet-apple.test.ts`, `tests/apple/download.test.ts` |
+| Desvío de los avisos o de la llave | dirección de Apple fija; el simulador impide arrancar en producción | `tests/apple/pass.test.ts` |
+| Pase copiado para sellar o canjear | sin código escaneable, igual que Google (ADR-017) | `tests/apple/pass.test.ts` |
+| Abuso del servicio web, que es público | cuerpo de 16 KB como máximo, entradas validadas, límites por pase, aparato y registro; hasta 10 aparatos por tarjeta | `wallet-apple.test.ts` |
+| Datos en los registros | los mensajes del iPhone se acortan y se les quitan correos, números de serie y tokens; los errores de APNs solo guardan número y motivo | `tests/apple/pass.test.ts` |
+| Nombre visible después de una baja | pase sin nombre y no válido, con prioridad y reintentos; el aparato se olvida un día después de recibirlo o a los 90 días | `wallet-apple.test.ts` |
+
+Riesgos residuales: quien tenga el archivo del pase puede leerlo y descargarlo actualizado, pero no sellar ni canjear; por eso se quita el botón de compartir. Los límites por minuto viven en la memoria de cada instancia. Una copia en un iPhone sin conexión conserva el nombre hasta que se conecte.
+
 ## Avisos por correo y respaldos (2027-01-01, ADR-049 y ADR-050)
 - **Avisos por correo (ADR-050).** `POST /api/avisos/enviar` exige un secreto propio, comparado en tiempo constante; no usa sesión ni acepta parámetros. Las RPC `trial_notices_due`, `trial_notice_begin` y `trial_notice_finish` son solo de `service_role`; la tabla no se lee por la API con ningún rol.
 - El correo de la persona sale de Supabase Auth en el momento de enviar y va solo al proveedor. No se guarda en la tabla, ni aparece en la respuesta, los registros o el panel. De un error se guarda un código corto, nunca el mensaje.

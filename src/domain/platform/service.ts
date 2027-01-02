@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { BillingSetup } from "@/domain/billing/config";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 /**
  * Estado del servicio (ADR-047). Recibe solo respuestas de sí o no: el valor de una llave nunca llega aquí.
@@ -8,9 +8,11 @@ import { formatDateTime } from "@/lib/format";
  */
 export type ServiceFacts = {
   billing: { status: "ready"; mode: "test" | "live"; simulated: boolean } | { status: "off"; reason: "missing" | "live_not_authorized" } | { status: "invalid" };
-  reconcileTask: boolean; captchaSiteKey: boolean; captchaRequired: boolean; googleWallet: "off" | "incomplete" | "demo" | "public"; walletTask: boolean; serverKey: boolean;
+  reconcileTask: boolean; captchaSiteKey: boolean; captchaRequired: boolean; googleWallet: "off" | "incomplete" | "demo" | "public"; appleWallet: AppleWalletFacts; walletTask: boolean; serverKey: boolean;
   trialEmails: "off" | "incomplete" | "simulated" | "limited" | "ready"; noticesTask: boolean;
 };
+/** `problem` nombra la variable que hay que revisar, nunca su valor. */
+export type AppleWalletFacts = { status: "off" } | { status: "incomplete"; problem: string } | { status: "ready"; simulated: boolean; limited: boolean; validFrom: number; validTo: number };
 export type ServiceRow = { id: string; name: string; tone: "ok" | "warn" | "neutral"; status: string; detail: string };
 
 /** Lo que dice la base de los envíos. Null = no se pudo consultar. */
@@ -20,6 +22,24 @@ export type TrialNoticesStatus = z.infer<typeof trialNoticesStatusSchema>;
 /** De la configuración completa se queda solo con lo que se puede mostrar. */
 export const billingFacts = (setup: BillingSetup): ServiceFacts["billing"] =>
   setup.status === "ready" ? { status: "ready", mode: setup.config.mode, simulated: setup.config.simulator !== null } : setup.status === "off" ? setup : { status: "invalid" };
+
+/** Renovar el certificado toma días si falta un acceso: se avisa con margen. */
+export const APPLE_WARN_DAYS = 45;
+const DAY = 86_400_000;
+
+function appleWalletRow(a: AppleWalletFacts, now: number): ServiceRow {
+  const row = (tone: ServiceRow["tone"], status: string, detail: string): ServiceRow => ({ id: "apple-wallet", name: "Apple Wallet", tone, status, detail });
+  if (a.status === "off") return row("neutral", "No", "En iPhone, los clientes usan su tarjeta desde el navegador. Los pasos están en docs/apple-wallet.md.");
+  if (a.status === "incomplete") return row("warn", "Mal configurado", `Está apagado; los sellos no se afectan. ${a.problem} Revisa docs/apple-wallet.md.`);
+  const date = formatDate(new Date(a.validTo).toISOString());
+  if (now >= a.validTo) return row("warn", "Certificado vencido", `Venció el ${date}. Las tarjetas guardadas siguen visibles, pero ya no se actualizan ni se pueden agregar nuevas. Renuévalo con docs/apple-wallet.md.`);
+  if (now < a.validFrom) return row("warn", "Certificado aún no válido", "Su fecha de inicio todavía no llega. Revisa también el reloj del servidor.");
+  const days = Math.ceil((a.validTo - now) / DAY);
+  if (days <= APPLE_WARN_DAYS) return row("warn", `Vence en ${days} ${days === 1 ? "día" : "días"}`, `El certificado vence el ${date}. Al vencer, las tarjetas guardadas dejan de actualizarse. Renuévalo con docs/apple-wallet.md.`);
+  if (a.simulated) return row("warn", "Sí, simulado", "Ningún aviso llega a Apple. Solo sirve para pruebas en este equipo.");
+  if (a.limited) return row("warn", "Sí, solo de prueba", `Solo lo ofrecen los negocios anotados para probar. El certificado vence el ${date}.`);
+  return row("ok", "Sí, para todos", `Los clientes pueden agregar su tarjeta a Apple Wallet. El certificado vence el ${date}.`);
+}
 
 function trialEmailsRow(f: ServiceFacts, s: TrialNoticesStatus | null): ServiceRow {
   const row = (tone: ServiceRow["tone"], status: string, detail: string): ServiceRow => ({ id: "avisos-prueba", name: "Avisos del fin de la prueba", tone, status, detail });
@@ -39,7 +59,7 @@ function trialEmailsRow(f: ServiceFacts, s: TrialNoticesStatus | null): ServiceR
   return row("ok", "Sí", `Sin fallos en los últimos 7 días. ${last}`);
 }
 
-export function serviceRows(f: ServiceFacts, notices: TrialNoticesStatus | null = null): ServiceRow[] {
+export function serviceRows(f: ServiceFacts, notices: TrialNoticesStatus | null = null, now = Date.now()): ServiceRow[] {
   const b = f.billing;
   const billing: Pick<ServiceRow, "tone" | "status" | "detail"> =
     b.status === "ready" ? b.mode === "live" ? { tone: "ok", status: "Sí, cobros reales", detail: "Los dueños pueden contratar y pagar con su tarjeta." }
@@ -61,9 +81,10 @@ export function serviceRows(f: ServiceFacts, notices: TrialNoticesStatus | null 
       : f.googleWallet === "incomplete" ? { id: "google-wallet", name: "Google Wallet", tone: "warn", status: "Mal configurado", detail: "Falta un dato o no es válido, así que está apagado. Los sellos no se afectan. Revisa docs/google-wallet.md." }
       : f.googleWallet === "demo" ? { id: "google-wallet", name: "Google Wallet", tone: "warn", status: "Sí, en demostración", detail: "Solo pueden guardarla las cuentas de prueba que registres con Google." }
       : { id: "google-wallet", name: "Google Wallet", tone: "ok", status: "Sí, para todos", detail: "Los clientes pueden guardar su tarjeta en Google Wallet." },
-    ...(f.googleWallet === "demo" || f.googleWallet === "public" ? [f.walletTask
-      ? { id: "wallet-tarea", name: "Permiso para actualizar Google Wallet", tone: "ok" as const, status: "Sí", detail: "La tarea del hosting puede poner al día las tarjetas guardadas que se atrasen." }
-      : { id: "wallet-tarea", name: "Permiso para actualizar Google Wallet", tone: "warn" as const, status: "No", detail: "Sin él, una tarjeta guardada que se atrase no se corrige sola. Los pasos están en docs/google-wallet.md." }] : []),
+    appleWalletRow(f.appleWallet, now),
+    ...(f.googleWallet === "demo" || f.googleWallet === "public" || f.appleWallet.status === "ready" ? [f.walletTask
+      ? { id: "wallet-tarea", name: "Permiso para actualizar las tarjetas en Wallet", tone: "ok" as const, status: "Sí", detail: "La tarea del hosting puede poner al día las tarjetas guardadas que se atrasen." }
+      : { id: "wallet-tarea", name: "Permiso para actualizar las tarjetas en Wallet", tone: "warn" as const, status: "No", detail: "Sin él, una tarjeta guardada que se atrase no se corrige sola. Los pasos están en docs/google-wallet.md." }] : []),
     f.serverKey
       ? { id: "llave", name: "Llave del servidor", tone: "ok", status: "Sí", detail: "Permite subir logotipos, recuperar accesos y registrar cobros." }
       : { id: "llave", name: "Llave del servidor", tone: "warn", status: "No", detail: "Sin ella no se pueden subir logotipos, recuperar accesos ni registrar cobros." },

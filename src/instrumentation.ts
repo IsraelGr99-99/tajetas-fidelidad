@@ -1,5 +1,6 @@
 import { billingConfigError } from "@/domain/billing/config";
 import { noticesConfigError, readNoticesSetup } from "@/domain/notices/config";
+import { appleWalletConfigError, readAppleWalletSetup } from "@/domain/wallet/apple-config";
 import { readWalletSetup, walletConfigError } from "@/domain/wallet/config";
 import { captchaConfigError } from "@/lib/security/deployment";
 
@@ -24,6 +25,11 @@ export function register() {
   if (wallet) throw new Error(wallet);
   const setup = readWalletSetup(process.env);
   if (setup.status === "incomplete") console.warn(`Google Wallet apagado: ${setup.problem} (docs/google-wallet.md)`);
+  // ADR-053: igual con Apple Wallet.
+  const apple = appleWalletConfigError(process.env);
+  if (apple) throw new Error(apple);
+  const appleSetup = readAppleWalletSetup(process.env);
+  if (appleSetup.status === "incomplete") console.warn(`Apple Wallet apagado: ${appleSetup.problem} (docs/apple-wallet.md)`);
   // ADR-050: lo mismo para los avisos por correo.
   const notices = noticesConfigError(process.env);
   if (notices) throw new Error(notices);

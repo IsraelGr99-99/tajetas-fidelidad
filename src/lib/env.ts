@@ -19,15 +19,7 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: optional,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optional,
   SUPABASE_SECRET_KEY: optional,
-  APPLE_TEAM_ID: optional,
-  APPLE_PASS_TYPE_ID: optional,
-  APPLE_PASS_CERT_BASE64: optional,
-  APPLE_PASS_KEY_BASE64: optional,
-  APPLE_PASS_KEY_PASSPHRASE: optional,
-  APPLE_WWDR_CERT_BASE64: optional,
-  APPLE_APNS_KEY_ID: optional,
-  APPLE_APNS_KEY_BASE64: optional,
-  // Google Wallet se valida aparte (src/domain/wallet/config.ts): un dato mal escrito solo apaga Wallet.
+  // Google y Apple Wallet se validan aparte (src/domain/wallet): un dato mal escrito solo apaga Wallet.
   GOOGLE_WALLET_ISSUER_ID: optional,
   GOOGLE_WALLET_SERVICE_ACCOUNT_JSON_BASE64: optional,
   /** Cabecera con la IP real que reescribe el hosting (H-19). Obligatoria en producción estricta. */

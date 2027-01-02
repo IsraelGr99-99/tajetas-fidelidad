@@ -1,8 +1,10 @@
 import "server-only";
 import { after } from "next/server";
 import { type WalletConfig, renderKey, walletAppliesTo } from "@/domain/wallet/config";
+import type { BusinessSnapshot, CardSnapshot } from "@/domain/wallet/content";
+import { appleWalletConfig, pushAppleBusiness, pushAppleCard } from "./apple";
 import { type WalletDb, createWalletDb } from "./db";
-import { type BusinessSnapshot, type CardSnapshot, WalletError, buildLoyaltyClass, buildLoyaltyObject, googleWalletConfig, upsert } from "./google";
+import { WalletError, buildLoyaltyClass, buildLoyaltyObject, googleWalletConfig, upsert } from "./google";
 
 /**
  * Orden de los envíos a Google (ADR-048). Google no ordena escrituras simultáneas, así que lo hace la base:
@@ -101,10 +103,11 @@ export async function syncGoogleWallet(cardId: string): Promise<void> {
   if (d) await syncPass(d, cardId).catch(() => undefined);
 }
 
-/** Programa la actualización después de responder: ni la barra ni el cliente esperan a Google. */
+/** Programa la actualización después de responder: ni la barra ni el cliente esperan a Google ni a Apple, ni uno al otro. */
 export function syncWalletAfterResponse(cardId: string | null | undefined) {
-  if (!cardId || !googleWalletConfig()) return;
-  after(() => syncGoogleWallet(cardId));
+  if (!cardId) return;
+  if (googleWalletConfig()) after(() => syncGoogleWallet(cardId));
+  if (appleWalletConfig()) after(() => pushAppleCard(cardId));
 }
 
 /** Pases que se corrigen enseguida al cambiar la regla; el resto, por tandas en la tarea programada. */
@@ -126,8 +129,8 @@ export async function refreshWalletDesign(businessId: string): Promise<void> {
 }
 
 export function refreshWalletDesignAfterResponse(businessId: string) {
-  if (!googleWalletConfig()) return;
-  after(() => refreshWalletDesign(businessId));
+  if (googleWalletConfig()) after(() => refreshWalletDesign(businessId));
+  if (appleWalletConfig()) after(() => pushAppleBusiness(businessId));
 }
 
 export type WalletRun = { ok: boolean; classes: number; passes: number; failed: number; remaining: number };
@@ -169,7 +172,7 @@ export async function createGoogleWalletPass(cardId: string): Promise<CreateResu
   if (!d) return { ok: false, code: "not_configured" };
   const r = await syncPass(d, cardId, { create: true, rounds: 1, roundMs: INTERACTIVE_MS });
   if (r.outcome === "synced" && r.objectId) {
-    if (r.more) syncWalletAfterResponse(cardId);
+    if (r.more) after(() => syncGoogleWallet(cardId));
     return { ok: true, objectId: r.objectId };
   }
   return { ok: false, code: r.code ?? "google_unavailable" };
@@ -184,7 +187,7 @@ export async function walletStatusForCard(cardId: string, businessSlug: string):
   if (!d) return hidden;
   try {
     const s = await d.db("wallet_pass_status", { p_card_id: cardId, p_issuer: d.config.issuerId });
-    if (s.due) syncWalletAfterResponse(cardId);
+    if (s.due) after(() => syncGoogleWallet(cardId));
     const offered = walletAppliesTo(d.config, businessSlug) && s.open === true && (s.has_logo === true || d.config.logoUrl !== null);
     return { offered, testMode: d.config.mode === "demo", hasGooglePass: s.saved === true };
   } catch {
